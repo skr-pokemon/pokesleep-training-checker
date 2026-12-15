@@ -1,6 +1,29 @@
 // 種族・フォームを同順位で照合する。未読の有効枠には残る各サイズを最大1回許容。
 const SpeciesCandidates = (() => {
-  const skills = [...new Set(dex5.map(k=>db[k][6]))].sort((a,b)=>a.localeCompare(b,'ja'))
+  // 画面の括弧内は効果名。種族マスターには括弧の前の固有名が入っている。
+  const effects = {
+    サイコブレイク:'きのみゾーン', つきのひかり:'げんきチャージS',
+    きょううん:'食材セレクトS', きのみジュース:'げんきオールS',
+    ビルドアップ:'料理アシストS', プレゼント:'食材ゲットS',
+    かいりきバサミ:'食材セレクトS', プラス:'食材ゲットS',
+    マイナス:'料理パワーアップS', いやしのはどう:'げんきエールS',
+    りゅうせいぐん:'きのみバースト', たくわえる:'エナジーチャージS',
+    マジカルフレイム:'料理アドバンスS', はどうだん:'ゆめのかけらゲットS',
+    みかづきのいのり:'げんきオールS', ナイトメア:'エナジーチャージM',
+    ほっぺすりすり:'げんきエールS', ばけのかわ:'きのみバースト',
+  }
+  const boosts = {でんき:243, ほのお:244, みず:245}
+  const versatile = ['エナジーチャージS','エナジーチャージM','ゆめのかけらゲットS',
+    '食材ゲットS','げんきチャージS','げんきエールS','げんきオールS','料理チャンスS',
+    '料理パワーアップS','おてつだいサポートS','ゆびをふる','きのみバースト']
+  const labels = new Map(dex5.map(k=>[db[k][6],{name:db[k][6]}]))
+  function alias(name,effect,key) {
+    labels.set(name+'('+effect+')',{name,key})
+  }
+  for (const [name,effect] of Object.entries(effects)) alias(name,effect)
+  for (const [type,key] of Object.entries(boosts)) alias('おてつだいブースト',type,key)
+  for (const effect of versatile) alias('オールマイティー',effect)
+  const skills = [...labels.keys()].sort((a,b)=>a.localeCompare(b,'ja'))
   const inventory = new Map([['最大所持数アップS',6],['最大所持数アップM',12],['最大所持数アップL',18]])
   const ribbons = [0,1,3,6,8]
 
@@ -17,8 +40,9 @@ const SpeciesCandidates = (() => {
   }
 
   function find(skill,capacity,level,subs,time,nature) {
-    if (!skill) return {reason:'メインスキル名を選ぶか、全種族から選択してください。'}
-    const bySkill = dex5.filter(k=>db[k][6]===skill)
+    const label = labels.get(skill?.normalize('NFKC'))
+    if (!label) return {reason:'メインスキル名を選ぶか、全種族から選択してください。'}
+    const bySkill = dex5.filter(k=>db[k][6]===label.name && (!label.key || k===label.key))
     if (!Number.isInteger(level) || level<1 || level>100)
       return {keys:bySkill, skipped:'レベルが未入力のため、スキル名のみで照合しています。'}
     const hasCapacity = Number.isInteger(capacity) && capacity>0

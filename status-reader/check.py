@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods, skillLabel])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -84,7 +84,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      g.fillText(tablet?'秒ごと':shortCard?'1時間13分3秒ごと':'36分37秒ごと',tablet?726:486,tablet?199:shortCard?431:391)
      number(capacity+'個',tablet?585:486,capY,40)
      g.font='bold 32px "Noto Sans CJK JP", sans-serif'
-     g.fillText(tablet?'エナジーチャージS':shortCard?'げんきチャージS':'料理チャンスS',tablet?397:288,mainY)
+     g.fillText(skillLabel || (tablet?'エナジーチャージS':shortCard?'げんきチャージS':'料理チャンスS'),tablet?397:288,mainY)
      number('Lv.',tablet?1011:945,mainY,32)
      number(main,tablet?1063:1000,mainY,32)
    }
@@ -142,7 +142,8 @@ def test(page, args, expected, numeric=None):
         want=['','',''] if args[0] else ['1','13','3'] if len(args)>7 and args[7] else ['0','36','37']
         assert clock==want,(args[:3],clock,want)
         main = 'エナジーチャージS' if args[0] else 'げんきチャージS' if len(args)>7 and args[7] else '料理チャンスS'
-        assert page.input_value('#skillName') == main, page.input_value('#skillName')
+        if len(args)>12: main=args[12]
+        assert page.input_value('#skillName') == main, (main,page.input_value('#skillName'))
         assert page.text_content('#reference') == f"SP {extra[1] or '未検出'} ／ 最大所持数 {extra[2] or '未検出'}", page.text_content('#reference')
         nick = args[10] if len(args)>10 else 'AAA' if args[0] else 'ABA勇敢' if len(args)>7 and args[7] else ''
         value = page.get_by_label('ニックネーム',exact=True).input_value()
@@ -224,6 +225,27 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert page.is_hidden('#results') and page.locator('#rows canvas').count()==0
         test(page,[False,1,'8','',[],0,True],[])
         print('PASS',width)
+    # 効果名を含む表示と、種族データの短いスキル名の両方を検査する。
+    assert page.evaluate('''() => {
+        const keys=skill=>SpeciesCandidates.find(skill,null,1,[]).keys.join()
+        return keys('おてつだいブースト')==='243,244,245'
+            && keys('おてつだいブースト（みず）')==='245'
+            && keys('おてつだいブースト(でんき)')==='243'
+            && keys('おてつだいブースト(ほのお)')==='244'
+            && keys('プレゼント(食材ゲットS)')==='225'
+            && keys('オールマイティー(きのみバースト)')==='151'
+            && keys('たくわえる(エナジーチャージS)')==='425,426'
+            && SpeciesCandidates.skills.every(name=>keys(name))
+    }''')
+    labels=page.evaluate("SpeciesCandidates.skills.filter(s=>s.includes('('))")
+    for i,label in enumerate(labels):
+        test(page,[i%2==0,1,'14','ゆうかん',[],0,False,False,False,None,'AAA','ABA',label],
+             ['14','ゆうかん']+['']*5)
+        page.locator('#basis summary').click()
+        page.click('#noCapacity')
+        assert page.locator('#matches button').count()>0
+        assert page.is_disabled('#handoff')
+    print('PASS',len(labels),'special main skill labels')
     # 辞書の全項目、1桁と2桁、未検出、複数の画面幅を確認する。
     natures, subs = page.evaluate('[names,fullSubs]')
     for i,nature in enumerate(natures):

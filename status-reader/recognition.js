@@ -1,5 +1,5 @@
 // 端末のフォントで辞書を描き、文字領域の濃淡分布を比較する。
-// 一般の文章を認識するOCRではなく、対象は数字・性格・サブスキルに限定。
+// 一般の文章を認識するOCRではなく、数字・性格・スキルなどの欄ごとに照合する。
 const StatusReader = (() => {
   const cache = new Map()
   // 文字の薄い未解放枠では、暗い側の5%点と背景の中央値の中間で分ける。
@@ -63,7 +63,7 @@ const StatusReader = (() => {
   function templates(text, digit) {
     if (cache.has(text)) return cache.get(text)
     const canvas = document.createElement('canvas')
-    canvas.width = digit ? 60 : 480
+    canvas.width = digit ? 60 : Math.max(480,40*text.length+8)
     canvas.height = 60
     const c = canvas.getContext('2d', {willReadFrequently:true})
     const forms = []
