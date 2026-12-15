@@ -156,6 +156,11 @@ function showFood(result) {
   const normal=document.createElement('div')
   normal.id='regular'
   normal.append(select,note)
+  if (result.thirdUnknown) {
+    const hint=document.createElement('small')
+    hint.id='thirdFoodHint'
+    normal.append(hint)
+  }
   food.append(header,icons,normal)
 }
 
@@ -310,7 +315,18 @@ function selectSpecies() {
   const pattern=document.getElementById('pattern')
   for (const option of pattern.options)
     option.disabled=!!key && db[key][5]==='―' && option.value.includes('C')
-  if (pattern.selectedOptions[0]?.disabled) pattern.value=''
+  if (pattern.selectedOptions[0]?.disabled) {
+    pattern.value=''
+    pattern.onchange()
+  }
+  const hint=document.getElementById('thirdFoodHint')
+  if (hint) {
+    hint.textContent=''
+    if (key && !special) {
+      const [b,c]=db[key].slice(4,6)
+      hint.textContent='Lv.60の食材を確認してください。AAB は'+b+(c==='―' ? 'です。' : '、AAC は'+c+'です。')
+    }
+  }
   draftError.textContent=''
   markChoice()
 }

@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods, skillLabel, joined61])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods, skillLabel, joined61, overlap])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -80,6 +80,10 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      write('x'+(i+1),x+44,y+67,20,'#aa5817')
      if(i>0) write('Lv.'+(30*i),x,y-64,23,'#aa5817')
    })
+   if(overlap){
+     fill('#ffffff',482,183,143,58)
+     fill('#da896e',482,241,143,3)
+   }
    for(const [start,title] of [[tablet?484:shortCard?732:693,'メインスキル・サブスキル'],[tablet?1480:shortCard?1784:1776,'詳細ステータス']]){
      fill(green,left,start,width,tablet?59:62)
      write(title,left+240,start+30,34,'white')
@@ -299,6 +303,28 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             assert 'BかC' in page.inner_text('#food')
             page.select_option('#pattern',pattern)
             assert '手動選択' in page.inner_text('#food')
+    # JPEG圧縮で薄くなった個体カードの縁が先頭の食材に重なる。
+    for pattern in ('AAA','AAC'):
+        args=[False,1,'14','ゆうかん',[],0,False,True,False,None,'AAA',pattern,'げんきチャージS',False,True]
+        test(page,args,['14','ゆうかん']+['']*5)
+        assert '隠れています' in page.inner_text('#food')
+        assert page.input_value('#pattern') == ('AAA' if pattern=='AAA' else '')
+    page.select_option('#chosen','354')
+    assert 'AAB はあったかジンジャー、AAC はあじわいキノコ' in page.inner_text('#food')
+    assert page.input_value('#pattern') == ''
+    # 同じ色と幅でも、四角と円の輪郭を区別する。
+    assert page.evaluate('''()=>{
+     const canvas=document.createElement('canvas')
+     canvas.width=1000;canvas.height=160
+     const ctx=canvas.getContext('2d')
+     ctx.fillStyle='#fffbdb'
+     ctx.fillRect(0,0,1000,160)
+     ctx.fillStyle='#bf6b36'
+     ctx.fillRect(455,40,80,80)
+     ctx.beginPath();ctx.arc(679,80,40,0,2*Math.PI);ctx.fill()
+     ctx.fillRect(823,40,80,80)
+     return Ingredients.scan(ctx,{left:0,width:1000,y:80}).value
+    }''') == 'ABA'
     print('PASS food patterns, partial crops, locked slots, missing icon, correction')
     assert page.locator('#extra').evaluate('el=>!el.open')
     assert page.locator('#extra input').count()==0

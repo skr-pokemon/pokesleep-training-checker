@@ -16,16 +16,20 @@ const Ingredients = (() => {
     g.imageSmoothingQuality='high'
     g.drawImage(canvas,0,0,size,size)
     const pixels=g.getImageData(0,0,size,size).data
-    // 固定カードの赤い下辺が先頭の食材に重なる場合は、その行まで除外。
+    // 縮小するとJPEGの細い枠線が背景に溶けるため、元の解像度で探す。
+    // 個体カードの下辺は先頭枠の左端から横に延びる。赤い食材の誤検出を避ける。
     let first=4
     if (!index) {
-      for (let j=0;j<size;j++) {
+      const source=c.getImageData(0,0,side,side).data
+      for (let row=0;row<side;row++) {
         let red=0
-        for (let i=0;i<size;i++) {
-          const k=4*(j*size+i)
-          if (pixels[k]>220 && pixels[k+1]<175 && pixels[k+2]<145) red++
+        for (let i=0;i<side;i++) {
+          const k=4*(row*side+i)
+          const r=source[k], g=source[k+1], b=source[k+2]
+          if (r>=195 && r-g>55 && g>=90 && g-b>=5 && g-b<55) red++
+          if (i===Math.floor(side*.1) && red<side*.06) break
         }
-        if (red>size*.78) first=j+2
+        if (red>side*.78) first=Math.max(first,Math.ceil((row+1)*size/side)+1)
       }
     }
     // 上の鍵と下の個数表示を除き、薄黄色の背景からの色差を比較する。
@@ -43,22 +47,36 @@ const Ingredients = (() => {
 
   function compare(a,b) {
     // 色の濃さに左右されにくいコサイン類似度。位置の丸め誤差を許容する。
-    let best=-1
+    let best=-1, shape=null
     for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
       let aa=0,bb=0,ab=0,shared=0
+      let edgeA=0,edgeB=0,cross=0
       const shift=4*(dy*size+dx)
       for (let k=0;k<a.vector.length;k+=4) {
         if (!a.vector[k+3] || !b.vector[k+shift+3]) continue
         shared++
         for (let c=0;c<3;c++) {
           const u=a.vector[k+c], v=b.vector[k+shift+c]
+          // 隣り合う画素の差で輪郭を比較。隠れた部分との境界は含めない。
+          for (const step of [4,4*size]) {
+            if (!a.vector[k+step+3] || !b.vector[k+shift+step+3]) continue
+            const du=u-a.vector[k+c+step], dv=v-b.vector[k+shift+c+step]
+            edgeA+=du*du; edgeB+=dv*dv; cross+=du*dv
+          }
           aa+=u*u; bb+=v*v; ab+=u*v
         }
       }
-      if (shared>=240 && Math.min(aa,bb)>shared*110)
-        best=Math.max(best,ab/Math.sqrt(aa*bb))
+      if (shared<240 || Math.min(aa,bb)<=shared*110) continue
+      best=Math.max(best,ab/Math.sqrt(aa*bb))
+      if (Math.min(edgeA,edgeB)>shared*75)
+        shape=Math.max(shape ?? -1,cross/Math.sqrt(edgeA*edgeB))
     }
-    if (best<0 || (best>.77 && best<.87)) return null
+    // 近い色でも輪郭が明確に違う場合は別食材。輪郭が弱い場合は保留する。
+    if (best>.77 && best<.92) {
+      if (shape!==null && shape<.45) return false
+      if (best<.87 || shape===null || shape<.65) return null
+    }
+    if (best<0) return null
     return best>=.87
   }
 
@@ -70,15 +88,16 @@ const Ingredients = (() => {
       equal[i]===null || (p[a]===p[b])===equal[i]))
     const partial=slots.some(s=>s.partial)
     const value=candidates.length===1 && !equal.includes(null) ? candidates[0] : ''
+    const thirdUnknown=candidates.length===2 && candidates.includes('AAC') && candidates.includes('AAB')
     let note
     if (value) note='画像内の形と色から推定しました。'
-    else if (candidates.length===2 && candidates.includes('AAC') && candidates.includes('AAB'))
+    else if (thirdUnknown)
       note='候補は AAB と AAC です。3枠目がBかCか、種族の食材一覧で確認してください。'
     else if (candidates.length && candidates.length<patterns.length)
       note='候補は '+candidates.join(' / ')+' です。'
     else note='食材を判別できません。画像を確認して選択してください。'
     if (partial) note='画像の一部が隠れています。'+note
-    return {slots,value,note,patterns}
+    return {slots,value,note,patterns,thirdUnknown}
   }
   return {scan}
 })()
