@@ -250,6 +250,35 @@ assert(!selectionResult({...all[1],T:14},[75,0,1,0,70]).qualified)
 assert(readBox(roleFixture(908,30,'AAA',[14,13]),'TEST','txt',true))
 assert.equal(selectionResult(all[0],[90,0,0,2,50]).upgrade.length,2)
 setPolicy('food',policies.food.presets[1])
+// 速度特化で置き換えられるのはおてボのみ。銀種の試算も同じ条件を使う。
+const strict16 = [50,50,1,0,70,1,3,50]
+const loose16 = [50,50,1,0,70,1,2,50]
+const fast16 = {berry:true,T:15,ss:[0,13,7,31,31]}
+const onlyM16 = {...fast16,ss:[0,7,31,31,31]}
+const onlyS16 = {...fast16,ss:[0,13,31,31,31]}
+assert.equal(selectionResult(fast16,strict16).route,'速度特化型')
+assert.equal(selectionResult(early14,strict16).route,'おてボ型')
+assert(!selectionResult(fast16,policies.berry.presets[2]).qualified)
+assert(!selectionResult(onlyM16,strict16).qualified)
+assert.equal(selectionResult(onlyM16,loose16).route,'速度特化型')
+assert(!selectionResult({...fast16,T:0,mint:true},loose16).qualified)
+assert(!selectionResult({...fast16,ss:[7,13,6,0,31]},strict16).qualified)
+assert(!selectionResult({...fast16,ss:[0,13,6,7,31]},strict16).qualified)
+assert(!selectionResult(onlyM16,[50,50,1,3,50,1,2,50]).qualified)
+assert.equal(selectionResult(onlyS16,loose16).upgradeRoute,'速度特化型')
+assert.equal(selectionResult(onlyS16,strict16).upgrade.length,0)
+assert.equal(selectionResult({...onlyS16,ss:[0,13,31,31,7]},loose16).upgrade.length,0)
+setPolicy('berry',[25,50,2,0,70])
+assert.deepEqual(readPolicies().berry,[25,50,2,0,70,0,3,50])
+setPolicy('berry',strict16)
+assert(readBox(roleFixture(26,20,'AAA',[0,13,7]),'TEST','txt',true))
+const before16=all[0].lv
+persist5();boot5()
+assert.equal(all[0].selection.route,'速度特化型')
+assert(roleRow(roleGroups(all,true).get('ウブのみ')[0],true).includes('速度特化型'))
+assert(selectionPanel(all[0]).includes('速度特化型'))
+setPolicy('berry',policies.berry.presets[1]);refresh()
+assert.equal(before16,all[0].lv)
 const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
 assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
 assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)

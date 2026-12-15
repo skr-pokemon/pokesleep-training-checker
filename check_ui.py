@@ -93,6 +93,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.select_option("#berryPreset","2")
         p.click("#berryCustom summary")
         assert p.input_value("#berryBonus") == "50"
+        p.check("#allowFast")
+        assert p.input_value("#fastSkills") == "3"
+        assert p.input_value("#fastBy") == "50"
+        p.select_option("#fastSkills","2")
+        p.select_option("#fastBy","25")
+        assert "おてボの代わり" in p.inner_text("#berrySummary")
         p.select_option("#berrySpeed","2")
         p.select_option("#berryDeadline","25")
         assert p.input_value("#berryPreset") == "-1"
@@ -106,7 +112,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.input_value("#berryDeadline") == "25"
         assert p.input_value("#foodPreset") == "-1"
         p.click("#berryCustom summary")
+        assert p.is_checked("#allowFast")
+        assert p.input_value("#fastSkills") == "2" and p.input_value("#fastBy") == "25"
         p.click("#berryReset")
+        assert not p.is_checked("#allowFast") and p.is_disabled("#allowFast")
         assert p.input_value("#berryPreset") == "1"
         p.click("#foodCustom summary")
         assert p.evaluate("all[0].pick") == "とくせんエッグ"

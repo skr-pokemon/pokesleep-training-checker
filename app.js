@@ -469,13 +469,14 @@ function roleGroups(rows, berry) {
 }
 
 function selectionPanel(p) {
-  const {checks,met,upgrade} = p.selection
+  const {checks,met,upgrade,route,upgradeRoute} = p.selection
   const entry = roleGroups(all,p.berry).get(p.berry?p.b:p.target).find(x=>x.p===p)
   const id = p.berry ? 'berryPick' : 'foodPick'
   return '<section class="selectionCheck"><b>' + entry.training + ' ・ ' + entry.status + '</b>' +
-    '<p>厳選条件　' + met + ' / ' + checks.length + ' 達成</p>' +
-    checks.map(c=>'<small class="' + (c.ok?'pass':'miss') + '">' + (c.ok?'✓ ':'× ') + c.label + '</small>').join('') +
-    (upgrade.length ? '<p>銀種で達成可能　' + upgrade.join('、') +
+    '<p>厳選条件' + (route?'（'+route+'）':'') + '　' + met + ' / ' + checks.length + ' 達成</p>' +
+    checks.map(c=>'<small class="' + (c.ok?'pass':'miss') + '">' + (c.ok?'✓ ':'× ') + c.label + '</small>' +
+      (c.note ? '<small>' + c.note + '</small>' : '')).join('') +
+    (upgrade.length ? '<p>銀種で達成可能' + (upgradeRoute?'（'+upgradeRoute+'）':'') + '　' + upgrade.join('、') +
       '</p><small>対象枠の解放後に強化できます。銀種の在庫や抽選結果は考慮していません。</small>' : '') +
     '<label><input type="checkbox" id="' + id + '" onchange="chooseRole(' + p.i + ',this.checked)"' +
     (p.pick?' checked':'') + '>この個体で厳選終了</label>' +
@@ -488,7 +489,8 @@ function roleRow(x,berry) {
   const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
   return '<tr><td><span class="roleBadge' + (ready ? ' ready' : '') + '">' + x.training +
     '</span> <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
-    '</span><button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
+    '</span>' + (p.selection.route ? '<small class="routeLabel">'+p.selection.route+'</small>' : '') +
+    '<button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
     '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
     '<td>' + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
 }

@@ -2,8 +2,8 @@
 const policyNames = ['ゆるめ','標準','こだわり','理想個体']
 const policies = {
   berry: {
-    fields: ['berryCount','berryBonus','berryNature','berrySpeed','berryDeadline'],
-    presets: [[70,0,0,0,70],[50,0,1,0,70],[50,50,1,0,70],[25,50,2,0,70]],
+    fields: ['berryCount','berryBonus','berryNature','berrySpeed','berryDeadline','allowFast','fastSkills','fastBy'],
+    presets: [[70,0,0,0,70],[50,0,1,0,70],[50,50,1,0,70],[25,50,2,0,70]].map(rule=>[...rule,0,3,50]),
   },
   food: {
     fields: ['foodLine','foodBonus','foodNature','foodSpeed','foodDeadline'],
@@ -11,31 +11,59 @@ const policies = {
   },
 }
 function policyOptions(id) {
+  if (id === 'allowFast') return [[0,'無効'],[1,'有効']]
+  if (id === 'fastSkills') return [[3,'おてスピS・M両方'],[2,'おてスピMのみでも可']]
+  if (id === 'fastBy') return [25,50,70].map(n=>[n,'Lv.'+n+'まで'])
   if (id === 'foodLine') return Array.from({length:36},(_,i)=>[75+i,(75+i)+'%'])
   if (id.endsWith('Nature')) return [[0,'不問'],[1,'下降補正を除外'],[2,'上昇補正のみ']]
   if (id.endsWith('Speed')) return [[0,'不問'],[1,'SまたはM'],[2,'M必須'],[3,'SとMの両方']]
   const options = [10,25,50,70].map(n=>[n,'Lv.'+n+'まで'])
   return id.endsWith('Bonus') ? [[0,'不問'],...options] : options
 }
+function policyValue(id) {
+  return Number(id==='allowFast' ? $(id).checked : $(id).value)
+}
 function readPolicies() {
   return Object.fromEntries(Object.entries(policies).map(([type,{fields}]) =>
-    [type,fields.map(id=>Number($(id).value))]))
+    [type,fields.map(policyValue)]))
 }
 function syncPolicy(type) {
   const {presets,fields} = policies[type]
-  const index = presets.findIndex(values=>values.every((n,i)=>n===Number($(fields[i]).value)))
+  if (type==='berry') {
+    const toggle = $('allowFast')
+    toggle.disabled = !policyValue('berryBonus')
+    if (toggle.disabled) toggle.checked = false
+    if (!toggle.checked) {
+      $('fastSkills').value='3'
+      $('fastBy').value='50'
+    }
+    $('fastHint').hidden = !toggle.disabled
+    $('fastSettings').hidden = !toggle.checked
+    // 3枠すべてをLv.25までに指定する組み合わせを避ける。
+    const both = policyValue('fastSkills')===3 && policyValue('berryCount')<=25
+    const early = $('fastBy').querySelector?.('[value="25"]')
+    if (early) early.disabled = both
+    if (both && policyValue('fastBy')===25) $('fastBy').value='50'
+  }
+  const index = presets.findIndex(values=>values.every((n,i)=>n===policyValue(fields[i])))
   $(type+'Preset').value = String(index)
   $(type+'Deadline').disabled = !Number($(type+'Speed').value)
-  const labels = fields.map(id=>policyOptions(id).find(([n])=>n===Number($(id).value))?.[1])
+  const labels = fields.map(id=>policyOptions(id).find(([n])=>n===policyValue(id))?.[1])
   $(type+'Summary').textContent = (type==='berry' ? 'きのみの数S '+labels[0] : '供給力 '+labels[0]+'以上') +
     (labels[1]==='不問' ? '' : ' ・ おてボ '+labels[1]) +
     (labels[2]==='不問' ? '' : ' ・ '+(type==='berry'?'速度':'食材確率')+labels[2]) +
-    (labels[3]==='不問' ? '' : ' ・ おてスピ '+labels[3]+' '+labels[4])
+    (labels[3]==='不問' ? '' : ' ・ おてスピ '+labels[3]+' '+labels[4]) +
+    (type==='berry' && $('allowFast').checked ? ' ／ おてボの代わりに速度上昇性格＋'+labels[6]+'（'+labels[7]+'）も可' : '')
 }
 function setPolicy(type,values) {
   const {fields,presets} = policies[type]
+  if (type==='berry' && Array.isArray(values) && values.length===5) values = [...values,0,3,50]
   const valid = Array.isArray(values) && fields.every((id,i)=>policyOptions(id).some(([n])=>n===values[i]))
-  fields.forEach((id,i)=>$(id).value=String((valid ? values : presets[1])[i]))
+  fields.forEach((id,i)=>{
+    const value = (valid ? values : presets[1])[i]
+    if (id==='allowFast') $(id).checked = !!value
+    else $(id).value = String(value)
+  })
   syncPolicy(type)
 }
 function initPolicies() {
@@ -45,7 +73,7 @@ function initPolicies() {
     select.innerHTML = options(policyNames.map((name,i)=>[i,name])) + '<option value="-1" disabled>カスタム</option>'
     select.onchange = () => { setPolicy(type,presets[Number(select.value)]); refresh(); persist5() }
     for (const id of fields) {
-      $(id).innerHTML = options(policyOptions(id))
+      if (id!=='allowFast') $(id).innerHTML = options(policyOptions(id))
       $(id).onchange = () => { syncPolicy(type); refresh(); persist5() }
     }
     $(type+'Reset').onclick = () => { setPolicy(type,presets[1]); refresh(); persist5() }
@@ -54,7 +82,7 @@ function initPolicies() {
 }
 
 function checkSelection(p,rule,ratio,ss=p.ss) {
-  const [first,bonus,nature,speed,deadline] = rule
+  const [first,bonus,nature,speed,deadline,allowFast,fastSkills,fastBy] = rule
   const checks = []
   const add = (label,ok) => checks.push({label,ok})
   function skill(j,by) {
@@ -63,7 +91,22 @@ function checkSelection(p,rule,ratio,ss=p.ss) {
   }
   if (p.berry) skill(0,first)
   else add('供給力 '+first+'%以上 ・ '+dec(ratio)+'%',ratio>=first)
-  if (bonus) skill(3,bonus)
+  if (bonus && p.berry && allowFast) {
+    // 代替できるのはおてボだけ。共通条件と銀種強化後の判定も同じ経路を使う。
+    const by = j => levels[ss.indexOf(j)]
+    const hasBonus = by(3)<=bonus
+    const raised = p.T>=13 && p.T<=16
+    const needed = fastSkills===3 ? [13,7] : [7]
+    const fast = raised && needed.every(j=>by(j)<=fastBy)
+    const details = needed.map(j=>(j===13?'S':'M')+(by(j)?' Lv.'+by(j):'未所持')).join('・')
+    checks.push({
+      ok:hasBonus || fast,
+      route:hasBonus ? 'おてボ型' : fast ? '速度特化型' : '',
+      label:hasBonus ? 'おてつだいボーナス Lv.'+by(3) :
+        'おてボ（Lv.'+bonus+'まで）または速度特化（Lv.'+fastBy+'まで）',
+      note:hasBonus ? '' : (raised?'速度上昇性格':'速度上昇性格が必要')+' ・ おてスピ'+details,
+    })
+  } else if (bonus) skill(3,bonus)
   if (nature) {
     const t = p.T
     const raised = p.berry ? t>=13 && t<=16 : t>=21
@@ -86,7 +129,10 @@ function selectionResult(p,rule,ratio=p.foodRatio) {
   const checks = checkSelection(p,rule,ratio)
   const met = checks.filter(c=>c.ok).length
   const result = {checks,met,qualified:met===checks.length,upgrade:[]}
-  if (result.qualified) return result
+  if (result.qualified) {
+    result.route = checks.find(c=>c.route)?.route || (p.berry && rule[1] ? 'おてボ型' : '')
+    return result
+  }
   // 速度・食材確率の強化だけが対象。未解放枠を含め同じ強化先があれば不可。
   const slots = p.ss.flatMap((j,i) =>
     (j===13 || (!p.berry && j===14)) && levels[i]<=70 && !p.ss.includes(up[j]) ? [i] : [])
@@ -96,7 +142,9 @@ function selectionResult(p,rule,ratio=p.foodRatio) {
     const ss = p.ss.map((j,i)=>path.includes(i)?up[j]:j)
     const key = p.berry ? '' : mainIngredient(p)
     const next = p.berry ? 0 : 100 * standardYield({...p,active:l=>ss.filter((_,i)=>levels[i]<=l)})[key]/foodStandards[key].amount
-    if (checkSelection(p,rule,next,ss).every(c=>c.ok)) {
+    const after = checkSelection(p,rule,next,ss)
+    if (after.every(c=>c.ok)) {
+      result.upgradeRoute = after.find(c=>c.route)?.route
       result.upgrade = path.map(i=>fullSubs[ss[i]]+'（Lv.'+levels[i]+'枠）')
       break
     }
