@@ -803,7 +803,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   raw = txt
   label = title
   if (!bad.length) rows.forEach((p,i) => {
-    if ((p.food && picks[i] === mainIngredient(p)) || (p.berry && picks[i] === p.b)) p.pick = picks[i]
+    if (picks[i] && picks[i] === pickKey(p)) p.pick = picks[i]
   })
   all = rank(rows, num('g'), num('z'), +$('field').value)
   const berryRule = readPolicies().berry
@@ -1703,6 +1703,7 @@ function editMon(i = null) {
     N: p?.N ?? 0,
     ss: p ? [...p.ss] : Array(5).fill(31),
     source: p?.source,
+    pick: p?.pick || null,
   }
   $('mTitle').textContent = p ? '個体を編集' : '手動登録'
   $('mSubmit').textContent = p ? '変更を保存' : 'ボックスに追加'
@@ -1752,7 +1753,28 @@ function renderSpecies(sl = 1, pat = 'AAA', values) {
           )
           .join('')
   $('mFood').value = String(Math.max(0, patterns5.indexOf(pat)))
+  renderDraftPick()
 }
+function pickKey(p) {
+  return p.food ? mainIngredient(p) : p.berry ? p.b : null
+}
+function renderDraftPick() {
+  // レベル入力の途中でも、評価と同じ進化先・主食材で判定する。
+  const p = monDraft.key && !SpecialFood.get(monDraft.key)
+    ? parse(encode5(1), 0, $('evo').checked) : null
+  const key = p && pickKey(p)
+  if (monDraft.pick !== key) monDraft.pick = null
+  $('mPickRow').hidden = !key
+  $('mPick').checked = !!monDraft.pick
+  if (!key) return
+  const other = p.food && all.find(x=>x.i !== monDraft.i && x.pick === key)
+  $('mPickNote').textContent = key + ' ・ ' + (p.berry
+    ? '同じきのみで複数匹を指定できます。'
+    : other ? 'チェックして保存すると、' + (other.nick || other.orig) + ' Lv.' + other.L + ' の指定を解除します。'
+    : '主食材ごとに1匹を指定できます。')
+  $('mPick').onchange = () => { monDraft.pick = $('mPick').checked ? key : null }
+}
+$('mFood').onchange = renderDraftPick
 function renderTraits() {
   $('mNature').innerHTML =
     names[monDraft.N] +
@@ -1833,6 +1855,7 @@ function listChoices() {
 function choose5(j) {
   if (whichPick === -2) {
     if (j !== monDraft.key) {
+      if (family(j % 4096) !== family(monDraft.key % 4096)) monDraft.pick = null
       monDraft.key = j
       monDraft.source = null
       renderSpecies()
@@ -1843,14 +1866,14 @@ function choose5(j) {
   renderTraits()
   $('mErr').textContent = ''
 }
-function encode5() {
+function encode5(level = num('mLv')) {
   let { key, N, ss, source } = monDraft,
     id = key % 4096,
     my = !!SpecialFood.get(id),
     old = source ? atob(source.split('@')[0].replaceAll('-', '/')) : ''
   let w = [
     1 + 16 * id,
-    (key >> 12) + 64 * num('mLv') + 8192 * (my ? old.charCodeAt(3) >> 5 : num('mFood')),
+    (key >> 12) + 64 * level + 8192 * (my ? old.charCodeAt(3) >> 5 : num('mFood')),
     (old.charCodeAt(4) & 3) + 4 * (num('mSl') - 1) + 64 * N + 2048 * ss[0],
     ss[1] + 32 * ss[2] + 1024 * ss[3] + 32768 * Number($('mMint').checked),
     ss[4] + 32 * $('mRb').selectedIndex,
@@ -1918,9 +1941,9 @@ function saveMon() {
     $('mErr').textContent = 'ポケモンを選択してください。'
     return
   }
-  let code = encode5()
+  let code = encode5(), draft
   try {
-    parse(code, 0, false)
+    draft = parse(code, 0, $('evo').checked)
   } catch {
     $('mErr').textContent = 'レベル・スキル・食材を確認してください。'
     return
@@ -1929,7 +1952,12 @@ function saveMon() {
     pos = [...all].sort((a, b) => a.i - b.i).findIndex((p) => p.i === monDraft.i)
   codes[pos < 0 ? codes.length : pos] = code
   const picks = picks5()
-  if (pos >= 0 && family(all.find(x=>x.i===monDraft.i).id) !== family(monDraft.key % 4096)) picks[pos] = null
+  const index = pos < 0 ? codes.length-1 : pos
+  const key = pickKey(draft)
+  // 保存確定まで元のボックスや別個体の指定には触れない。
+  picks[index] = key && monDraft.pick === key ? key : null
+  if (draft.food && picks[index])
+    picks.forEach((value,i) => { if (i !== index && value === key) picks[i] = null })
   if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks)) {
     $('manual').close()
     $('status').textContent =

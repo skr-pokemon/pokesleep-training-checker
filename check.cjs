@@ -174,14 +174,25 @@ deleteMon(all[0].i)
 boot5()
 assert.deepEqual(picks5(),[potato,milk,null])
 assert.equal($('foodLine').value,'95')
-roleFixture(908,32,'AAA')
-monDraft.i=all[0].i
+editMon(all[0].i)
+assert($('mPick').checked)
+$('mLv').value=32
 assert(saveMon())
 assert.deepEqual(picks5(),[potato,milk,null])
 $('mFood').value=4
+$('mFood').onchange()
+assert(!$('mPick').checked && $('mPickNote').textContent.includes('解除'))
 assert(saveMon())
 assert.deepEqual(picks5(),[null,milk,null])
-chooseRole(all[1].i,false)
+editMon(all[0].i)
+$('mPick').checked=true;$('mPick').onchange()
+assert.deepEqual(picks5(),[null,milk,null])
+assert(saveMon());boot5()
+assert.deepEqual(picks5(),[milk,null,null])
+editMon(all[0].i)
+$('mPick').checked=false;$('mPick').onchange()
+assert(saveMon());boot5()
+assert.deepEqual(picks5(),[null,null,null])
 assert.equal(summary.supply.owners[milk].p,all[2])
 $('foodLine').value='85'
 // Lv.60の担当と同食材の別系統を同時に残す。順位と手動指定には触れない。

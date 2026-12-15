@@ -150,6 +150,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("all.map(x=>x.f)") == [1, 12]
         p.goto(url + "index.html")
         assert p.evaluate("all.map(x=>x.f)") == [1, 12]
+        # 一括取込後の個体編集。両方を指定し、キャンセルと片方の解除を検査。
+        def edit_imported(i):
+            p.locator(f'tr[data-i="{i}"] button').first.click()
+            p.click("#editBtn")
+        for i in (0,1):
+            edit_imported(i)
+            assert not p.is_checked("#mPick")
+            p.check("#mPick")
+            p.click("#mSubmit")
+        p.reload()
+        assert p.evaluate("picks5()") == ["ウブのみ","ウブのみ"]
+        edit_imported(0)
+        p.uncheck("#mPick")
+        p.keyboard.press("Escape")
+        edit_imported(0)
+        assert p.is_checked("#mPick")
+        p.uncheck("#mPick")
+        p.click("#mSubmit")
+        p.reload()
+        assert p.evaluate("picks5()") == [None,"ウブのみ"]
         # 同じ系統の2匹は1項目。ゆめのかけら720のみ入力済み。
         assert p.inner_text("#coverageValue") == "25%（1/4）"
         p.click("#coverage summary")
