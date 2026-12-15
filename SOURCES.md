@@ -50,7 +50,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 同名のハロウィン個体の表示には [nitoyon 氏の種族データの arrival](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json) の年と [フォーム番号](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/PokemonIv.ts) を参照。登場年は識別表示専用で、評価の加点には使いません。
 
-## ひらめきのたねと個別食材（開発版）
+## ひらめきのたねと個別食材
 
 - [Pokémon Sleep 公式のお知らせ](https://www.pokemonsleep.net/news/333832393732393736363935333435313533/)で、初期の解放枠が種族によって異なること、ひらめきのたねによる解放・変更の仕組みを確認。
 - ミュウとダークライの候補、枠別個数、並びは nitoyon 氏「個体値計算機 for ポケモンスリープ」の [pokemon.json の mythIng](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json) を日本語名に変換して special-food.js に収録。上記の MIT ライセンス表記を適用。
