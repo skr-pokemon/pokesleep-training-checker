@@ -203,6 +203,9 @@ function expected(n, p, slots) {
   let a = Math.floor(n)
   return bin(a) + (bin(a + 1) - bin(a)) * (n - a)
 }
+const natureTime = t => t >= 13 && t <= 16 ? 0.9 : [5, 9, 17, 21].includes(t) ? 1.075 : 1
+const speedTime = (has, bonuses) =>
+  Math.max(0.65, 1 - 0.14 * has(7) - 0.07 * has(13) - 0.05 * Math.min(5, bonuses))
 function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
   let [fi, sk, counts, bn, random] = rates[p.name],
     a = p.active(l),
@@ -211,8 +214,8 @@ function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
   let time =
     (p.t *
       (1 - 0.002 * (l - 1)) *
-      (t >= 13 && t <= 16 ? 0.9 : [5, 9, 17, 21].includes(t) ? 1.075 : 1) *
-      Math.max(0.65, 1 - 0.14 * has(7) - 0.07 * has(13) - 0.05 * Math.min(5, hb + has(3))) *
+      natureTime(t) *
+      speedTime(has, hb + has(3)) *
       (standardFood ? 1 : opt.energy)) /
     (!standardFood && opt.cb ? 1.2 : 1)
   let left = remaining[p.name] || 0

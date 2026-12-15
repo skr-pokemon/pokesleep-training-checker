@@ -15,7 +15,11 @@ function policyOptions(id) {
   if (id === 'fastSkills') return [[3,'おてスピS・M両方'],[2,'おてスピMのみでも可']]
   if (id === 'fastBy') return [25,50,70].map(n=>[n,'Lv.'+n+'まで'])
   if (id === 'foodLine') return Array.from({length:36},(_,i)=>[75+i,(75+i)+'%'])
-  if (id.endsWith('Nature')) return [[0,'不問'],[1,'下降補正を除外'],[2,'上昇補正のみ']]
+  if (id.endsWith('Nature')) {
+    const options = [[0,'不問'],[1,'下降補正を除外'],[2,'上昇補正のみ']]
+    if (id==='berryNature') options.push([3,'下降でもおてスピSかMで可'],[4,'下降でもおてスピMで可'])
+    return options
+  }
   if (id.endsWith('Speed')) return [[0,'不問'],[1,'SまたはM'],[2,'M必須'],[3,'SとMの両方']]
   const options = [10,25,50,70].map(n=>[n,'Lv.'+n+'まで'])
   return id.endsWith('Bonus') ? [[0,'不問'],...options] : options
@@ -47,11 +51,17 @@ function syncPolicy(type) {
   }
   const index = presets.findIndex(values=>values.every((n,i)=>n===policyValue(fields[i])))
   $(type+'Preset').value = String(index)
-  $(type+'Deadline').disabled = !Number($(type+'Speed').value)
+  const offset = type==='berry' && policyValue('berryNature')>=3
+  $(type+'Deadline').disabled = !offset && !policyValue(type+'Speed')
+  if (type==='berry') {
+    $('offsetHint').hidden = !offset
+    $('speedScope').textContent = offset ? 'おてスピ（全性格で必須にする条件）' : 'おてつだいスピード'
+  }
   const labels = fields.map(id=>policyOptions(id).find(([n])=>n===policyValue(id))?.[1])
   $(type+'Summary').textContent = (type==='berry' ? 'きのみの数S '+labels[0] : '供給力 '+labels[0]+'以上') +
     (labels[1]==='不問' ? '' : ' ・ おてボ '+labels[1]) +
     (labels[2]==='不問' ? '' : ' ・ '+(type==='berry'?'速度':'食材確率')+labels[2]) +
+    (offset && labels[3]==='不問' ? '（'+labels[4]+'）' : '') +
     (labels[3]==='不問' ? '' : ' ・ おてスピ '+labels[3]+' '+labels[4]) +
     (type==='berry' && $('allowFast').checked ? ' ／ おてボの代わりに速度上昇性格＋'+labels[6]+'（'+labels[7]+'）も可' : '')
 }
@@ -109,11 +119,26 @@ function checkSelection(p,rule,ratio,ss=p.ss) {
   } else if (bonus) skill(3,bonus)
   if (nature) {
     const t = p.T
-    const raised = p.berry ? t>=13 && t<=16 : t>=21
-    const lowered = (p.berry ? [5,9,17,21] : [6,11,14,19]).includes(t)
-    add((p.berry?'速度':'食材確率')+(nature===1?'下降を除外':'上昇必須')+' ・ '+
-      (p.mint?'ミント適用':names[p.N])+'（'+(raised?'上昇':lowered?'下降':'無補正')+'）',
-      nature===1 ? !lowered : raised)
+    const raised = p.berry ? natureTime(t)<1 : t>=21
+    const lowered = p.berry ? natureTime(t)>1 : [6,11,14,19].includes(t)
+    const actual = (p.mint?'ミント適用':names[p.N])+'（'+(raised?'上昇':lowered?'下降':'無補正')+'）'
+    if (p.berry && nature>=3 && lowered) {
+      // おてボや外部補正は除き、指定期限までに解放する自身の速度スキルだけを見る。
+      const by = j => levels[ss.indexOf(j)]
+      const has = j => Number(by(j)<=deadline)
+      const skills = [13,7].filter(j=>by(j)).map(j=>
+        (j===13?'S':'M')+' Lv.'+by(j)+(by(j)>deadline?'（期限後）':by(j)>p.L?'（未解放）':''))
+      const delta = (natureTime(t)*speedTime(has,0)-1)*100
+      checks.push({
+        ok:!!(has(7) || (nature===3 && has(13))),
+        label:actual+' ・ Lv.'+deadline+'までにおてスピ'+(nature===3?'SかM':'M')+'が必要',
+        note:'おてスピ'+(skills.join('・') || '未所持')+'。期限時のおてつだい時間は無補正比で約'+
+          (Math.round(Math.abs(delta)*100+1e-8)/100).toFixed(2)+'%'+(delta<0?'短縮':'増加')+'（おてボ除外）',
+      })
+    } else {
+      add((p.berry?'速度':'食材確率')+(nature===2?'上昇必須':'下降を除外')+' ・ '+actual,
+        nature===2 ? raised : !lowered)
+    }
   }
   if (speed===1) {
     const l = Math.min(...[7,13].map(j=>levels[ss.indexOf(j)] || Infinity))

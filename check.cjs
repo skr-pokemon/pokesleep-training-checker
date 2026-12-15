@@ -279,6 +279,22 @@ assert(roleRow(roleGroups(all,true).get('ウブのみ')[0],true).includes('速�
 assert(selectionPanel(all[0]).includes('速度特化型'))
 setPolicy('berry',policies.berry.presets[1]);refresh()
 assert.equal(before16,all[0].lv)
+// 速度下降の救済は性格条件だけ。設定期限、重複、ミント、速度特化と区別。
+const down17={berry:true,L:16,T:names.indexOf('おだやか'),ss:[0,13,6,3,31]}
+const allowS17=[50,70,3,0,50], allowM17=[50,70,4,0,50]
+assert(!selectionResult(down17,[50,70,1,0,50]).qualified)
+const offset17=selectionResult(down17,allowS17)
+assert(offset17.qualified && offset17.checks.some(c=>c.note?.includes('0.03%短縮') && c.note.includes('未解放')))
+assert(!selectionResult(down17,allowM17).qualified)
+assert.equal(selectionResult(down17,allowM17).upgrade.length,1)
+const withM17=selectionResult({...down17,ss:[0,7,6,3,31]},allowM17)
+assert(withM17.qualified && withM17.checks.some(c=>c.note?.includes('7.55%短縮')))
+assert(!selectionResult({...down17,ss:[0,6,31,3,13]},allowS17).qualified)
+assert(!selectionResult({...down17,ss:[0,6,31,3,31]},allowS17).qualified)
+assert(selectionResult({...down17,T:0,mint:true,ss:[0,6,31,3,31]},allowM17).qualified)
+assert(!selectionResult({...down17,ss:[0,7,13,31,31]},[50,50,3,0,50,1,3,50]).qualified)
+assert(!selectionResult(down17,[50,70,3,2,50]).qualified)
+assert(!selectionResult({...down17,ss:[0,13,6,3,7]},allowM17).upgrade.length)
 const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
 assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
 assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)

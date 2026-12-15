@@ -99,6 +99,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.select_option("#fastSkills","2")
         p.select_option("#fastBy","25")
         assert "おてボの代わり" in p.inner_text("#berrySummary")
+        p.select_option("#berryNature","3")
+        assert p.is_enabled("#berryDeadline") and p.is_visible("#offsetHint")
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        p.select_option("#berryNature","4")
         p.select_option("#berrySpeed","2")
         p.select_option("#berryDeadline","25")
         assert p.input_value("#berryPreset") == "-1"
@@ -110,6 +114,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#paramsTab")
         assert p.input_value("#foodLine") == "95"
         assert p.input_value("#berryDeadline") == "25"
+        assert p.input_value("#berryNature") == "4"
         assert p.input_value("#foodPreset") == "-1"
         p.click("#berryCustom summary")
         assert p.is_checked("#allowFast")

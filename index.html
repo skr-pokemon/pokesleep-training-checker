@@ -93,7 +93,8 @@
 <label>きのみの数S <select id="berryCount"></select></label>
 <label>おてつだいボーナス<select id="berryBonus"></select></label>
 <label>せいかく（おてつだいスピード）<select id="berryNature"></select></label>
-<label>おてつだいスピード<select id="berrySpeed"></select></label>
+<div id="offsetHint" hidden><small>下降性格は下の解放期限までに指定のスキルが必要です。下降性格＋Sでおてつだい時間は無補正比で約0.03%短縮、Mで約7.55%短縮（おてボ除外）。</small></div>
+<label><span id="speedScope">おてつだいスピード</span><select id="berrySpeed"></select></label>
 <label>速度スキルの解放期限<select id="berryDeadline"></select></label>
 <div class="speedOption">
 <label><input type="checkbox" id="allowFast">速度特化ならおてボなしでも許容</label>
@@ -245,9 +246,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./game-data.js?v=food2"></script>
 <script src="./recipes.js?v=food2"></script>
 <script src="./box-record.js?v=food2"></script>
-<script src="./scoring.js?v=food2"></script>
+<script src="./scoring.js?v=timing1"></script>
 <script src="./import.js?v=food2"></script>
-<script src="./selection.js?v=speed1"></script>
+<script src="./selection.js?v=timing1"></script>
 <script src="./food-priority.js?v=policy1"></script>
 <script src="./app.js?v=speed1"></script>
 <script src="./candy-reader.js?v=food2"></script>
