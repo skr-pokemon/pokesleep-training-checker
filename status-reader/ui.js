@@ -17,7 +17,8 @@ function row(ctx,field,i) {
   const title = document.createElement('span')
   title.className = 'line'
   const name = i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル '+(i-1)
-  title.textContent = name
+  const color = field.group === 'blue' ? '水色' : field.group === 'gold' ? '金色' : ''
+  title.textContent = name + (color ? '（'+color+'）' : '')
   const state = document.createElement('small')
   title.append(state)
   const crop = document.createElement('canvas')

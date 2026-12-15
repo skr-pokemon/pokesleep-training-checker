@@ -16,17 +16,24 @@ const StatusReader = (() => {
   function mask(ctx, rect, green = false, skill = false) {
     const [x,y,w,h] = rect
     const data = ctx.getImageData(x,y,w,h).data
+    let blue = 0, gold = 0
     const threshold = skill ? skillThreshold(data) : 194
     const bits = new Uint8Array(w*h), cols = new Uint16Array(w)
     for (let i = 0; i < bits.length; i++) {
       const r = data[4*i], g = data[4*i+1], b = data[4*i+2]
+      if (skill && g > 205) {
+        if (b > 235 && b-r >= 10 && g-r >= 5) blue++
+        if (r > 237 && r-b >= 24 && g-b >= 10) gold++
+      }
       // 未解放欄の淡い茶色・青灰色も含める。背景や枠は明るい。
       if (green ? g > 140 && g-r > 62 && g-b > 32 : g < threshold && (skill || (r < 220 && b < 228))) {
         bits[i] = 1
         cols[i%w]++
       }
     }
-    return {bits, cols, w, h}
+    // 白・色が薄い場合は限定しない。色のある背景が過半数の時だけ使う。
+    const group = blue > bits.length/2 ? 'blue' : gold > bits.length/2 ? 'gold' : null
+    return {bits, cols, w, h, group}
   }
 
   function descriptor(m, from = 0, to = m.w, digit = false) {
@@ -89,7 +96,7 @@ const StatusReader = (() => {
     }).sort((a,b)=>b.score-a.score)
     const {text,score} = scores[0], gap = score-scores[1].score
     if (score < (digit ? .35 : .22)) return null
-    return {text, review:score < .52 || gap < .045}
+    return {text, score, review:score < .52 || gap < .045}
   }
   function level(m) {
     // Lv. の末尾の点より後の、十分な高さの文字だけを読む。
@@ -116,19 +123,31 @@ const StatusReader = (() => {
     if (!/^(?:[1-9][0-9]?|100)$/.test(text)) return null
     return {text, review:result.some(d=>d.review)}
   }
+  function readSkill(m) {
+    // app.js の tint5 と同じ fullSubs の並び。色は文字認識の補助に限定する。
+    const f = descriptor(m)
+    const all = match(f,fullSubs)
+    if (!m.group || !all) return all
+    const pool = m.group === 'blue' ? fullSubs.slice(7,13) : fullSubs.slice(0,7)
+    if (pool.includes(all.text)) return all
+    // 背景と最上位の文字候補が矛盾したら、弱い代替候補を採用しない。
+    const alternative = match(f,pool)
+    if (!alternative || alternative.score < .32 || all.score-alternative.score > .10) return null
+    return {...alternative,review:true}
+  }
   function scan(ctx) {
     const layout = StatusLayout.locate(ctx)
     if (!layout) return null
     const fields = [layout.level,layout.nature,...layout.skills].map((rect,i) => {
-      const choices = i === 1 ? names : fullSubs
-      let hit = null
+      let hit = null, group = null
       if (rect) {
         const m = mask(ctx,rect,i===0,i>=2)
+        group = m.group
         // 未解放バッジが切り抜き上端に入る場合に除く。
         if (i>=2) m.bits.fill(0,0,Math.round(m.h*.105)*m.w)
-        hit = i===0 ? level(m) : match(descriptor(m),choices)
+        hit = i===0 ? level(m) : i===1 ? match(descriptor(m),names) : readSkill(m)
       }
-      return {rect, text:hit?.text || '', review:!hit || hit.review}
+      return {rect, group, text:hit?.text || '', review:!hit || hit.review}
     })
     for (const f of fields.slice(2))
       if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true

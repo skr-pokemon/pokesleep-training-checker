@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -36,7 +36,13 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard])=>{
      write(title,left+240,start+30,34,'white')
    }
    write('Lv.3',left+width-90,tablet?680:900,32)
-   const colors=['#ffdd55','#d5f4ff','#fafafa','#effaff','#fff5d0']
+   const colors=skills.map((word,i)=>{
+     const j=fullSubs.indexOf(word)
+     if(j<7) return i>2?'#fff5d0':'#ffdd55'
+     if(j<13) return i>2?'#effaff':'#d5f4ff'
+     return '#fafafa'
+   })
+   if(conflict) colors[1]=colors[3]='#e9f9ff'
    if(shortCard) colors.splice(0,5,'#ffe467','#fcfcfc','#fff4bf','#fff4bf','#fcfcfc')
    skills.forEach((text,i)=>{
      const center=tablet?[416,896][i%2]:[308,818][i%2]
@@ -103,6 +109,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         lv = str(i+1 if i<9 else 46+i)
         skills = [subs[(i+j)%len(subs)] for j in range(5)]
         test(page,[bool(i%2),.85,lv,nature,skills,-20,False],[lv,nature,*skills])
+    # 水色の枠に金スキルの文字を入れて、色と文字が矛盾したときの棄却を検証。
+    test(page,[True,1,'60','やんちゃ',['睡眠EXPボーナス']*5,0,False,False,True],
+         ['60','やんちゃ','睡眠EXPボーナス','','睡眠EXPボーナス','','睡眠EXPボーナス'])
+    assert page.inner_text('#rows').count('水色') == 2
     test(page,[True,1,'','',[],0,False],['']*7)
     assert page.locator('.attention').count() == 7
     assert page.evaluate('localStorage.length') == 0
