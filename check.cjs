@@ -161,7 +161,7 @@ for(const stock of [0,500,null]){
 const milkBefore=all[2].long
 assert(readBox([...group12,roleFixture(9,70,'AAA',[8,14,7])].join('\n'),'TEST','txt',true))
 assert(all[2].long<milkBefore && all[2].supply.factor===0.65)
-assert.equal(ownerStatus(summary.supply.owners[milk]),'育成完了')
+assert.equal(roleGroups(all,false).get(milk)[0].status,'育成完了')
 $('foodLine').value='95';refresh()
 assert.equal(all[0].supply.factor,1)
 $('info').dataset={}
@@ -184,6 +184,22 @@ assert.deepEqual(picks5(),[null,milk,null])
 chooseFood(all[1].i,false)
 assert.equal(summary.supply.owners[milk].p,all[2])
 $('foodLine').value='85'
+// Lv.60の担当と同食材の別系統を同時に残す。順位と手動指定には触れない。
+const pair13=[roleFixture(9,60,'AAA',[]),roleFixture(908,13,'ABB',[8,14,7,13]),roleFixture(26,70,'AAA',[0]),roleFixture(26,20,'AAA',[0])]
+assert(readBox(pair13.join('\n'),'TEST','txt',true))
+const scores13=all.map(p=>p.lv)
+const milkRows=roleGroups(all,false).get(milk)
+assert.equal(milkRows.length,2)
+assert(milkRows[0].ready && milkRows[1].primary)
+assert.equal(milkRows[0].p.pat,'AAA')
+assert.equal(milkRows[1].p.pat,'ABB')
+assert.notEqual(milkRows[0].p.b,milkRows[1].p.b)
+assert(milkRows[1].future>milkRows[0].future)
+assert.equal(milkRows[1].status,'追加候補')
+const berryRows=roleGroups(all,true).get('ウブのみ')
+assert.deepEqual(berryRows.map(x=>x.status),['育成完了','追加候補'])
+assert(berryRows.every(x=>x.now>0 && x.future>0))
+assert.deepEqual(all.map(p=>p.lv),scores13)
 const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
 assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
 assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)

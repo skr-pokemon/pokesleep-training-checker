@@ -6,12 +6,13 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=food2b">
+<link rel="stylesheet" href="./style.css?v=roles1">
 <div id="bubble" hidden role="tooltip"></div>
 <header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　食材評価・開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
 <div id="pageTabs" role="tablist" aria-label="表示内容">
 <button role="tab" id="boxTab" aria-controls="boxPanel" aria-selected="true">ボックス</button>
+<button role="tab" id="rolesTab" aria-controls="rolesPanel" aria-selected="false" tabindex="-1">厳選・育成</button>
 <button role="tab" id="paramsTab" aria-controls="paramsPanel" aria-selected="false" tabindex="-1">パラメーター</button>
 </div>
 <aside id="legacyNotice" hidden>
@@ -40,7 +41,7 @@
 <div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">金種優先順</option><option value="silver">銀種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option></select><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
 <div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
 <details><summary>一覧を出力</summary><button onclick="save()">CSV出力</button> <button onclick="save(true)">TSV出力</button></details>
-<details><summary id="foodTitle"></summary><div id="foods"></div></details><details><summary>手持ち資源の配分案を試す</summary><p>表示順に同じ系統は1匹まで。長期目標まで届かなければ予算内の最高Lvまで。ブーストは低Lvから先に使い、残りは通常育成。絞り込みと並べ替えで候補を変更できます。</p><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
+<details><summary>手持ち資源の配分案を試す</summary><p>表示順に同じ系統は1匹まで。長期目標まで届かなければ予算内の最高Lvまで。ブーストは低Lvから先に使い、残りは通常育成。絞り込みと並べ替えで候補を変更できます。</p><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
 </div>
 </section>
 <details><summary>点数の見方・前提・参照資料</summary>
@@ -52,6 +53,19 @@
 <p>金種は予定進化とLv70までのスキレベを差し引き、在庫比と役割を評価。銀種は未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。金銀は独立計算。</p>
 <p><a href="https://wikiwiki.jp/poke_sleep/料理/レシピの一覧">料理</a> ・ <a href="https://www.pokemonsleep.net/news/343734363633303739343630373332393334/">ホリデー</a> ・ <a href="https://www.pokemonsleep.net/news/343537333139333632323032363937373335/">ミニ</a></p><p>2026年12月版 ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧">種族別推定値</a> ／ <a href="https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート">ゆめのかたまり換算</a> ／ <a href="https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト">おてブ</a> ／ <a href="https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts" target="_blank" rel="noopener noreferrer">nitoyon 氏の公開形式</a> ／ ポケモンスリープ攻略・検証Wikiの数値を参照
 <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧" target="_blank" rel="noopener noreferrer">ポケモンの一覧</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/レベル" target="_blank" rel="noopener noreferrer">育成/レベル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/経験値タイプ" target="_blank" rel="noopener noreferrer">育成/経験値タイプ</a> ・ <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">メインスキル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね" target="_blank" rel="noopener noreferrer">どうぐ/サブスキルのたね</a></p></details>
+</div>
+<div id="rolesPanel" role="tabpanel" aria-labelledby="rolesTab" hidden>
+<section>
+<div class="roleSwitch" role="group" aria-label="担当の種類">
+<button id="roleFood" aria-pressed="true">食材</button>
+<button id="roleBerry" aria-pressed="false">きのみ</button>
+</div>
+<div class="roleOptions"><b>推定個数／日</b><label><input type="checkbox" id="roleAll"> 全個体を表示</label></div>
+<small>現在は今の姿、Lv.70は進化設定を反映した姿で比較します。名前を押すと詳細が開きます。</small>
+<details><summary>担当の見方</summary><p id="roleGuide"></p><p>進化を予定している個体は候補に含めます。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
+<div id="roleList"></div>
+</section>
+<details id="mealReport"><summary id="foodTitle"></summary><div id="foods"></div></details>
 </div>
 <div id="paramsPanel" role="tabpanel" aria-labelledby="paramsTab" hidden>
 <section id="playStyle"><h2>プレイスタイル</h2>
@@ -194,7 +208,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./scoring.js?v=food2"></script>
 <script src="./import.js?v=food2"></script>
 <script src="./food-priority.js?v=food2"></script>
-<script src="./app.js?v=food2"></script>
+<script src="./app.js?v=roles1"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./image-input.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>

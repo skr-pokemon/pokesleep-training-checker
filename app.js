@@ -386,20 +386,18 @@ function supplyReason(p) {
       'Lv.' + p.goal + 'で主食材の供給がピークの95%に届きます。') + short + loss
 }
 
-function ownerStatus(owner) {
-  if (!owner) return '担当不足'
-  if (!owner.qualified) return '暫定担当あり'
-  const p = owner.p
-  const done = !p.steps && p.goal === p.L && owner.current >= p.supply.peak * 0.95
-  return (done ? '育成完了' : owner.manual ? '厳選終了' : '厳選終了候補あり') + (owner.manual ? '（手動）' : '')
+function foodDone(p) {
+  return !p.steps && p.goal === p.L && p.supply.now > 0 && p.supply.now >= p.supply.peak * 0.95
 }
 function supplyPanel(p) {
   const s = p.supply
   const owner = summary.supply.owners[p.target]
+  const entry = roleGroups(all,false).get(p.target).find(x=>x.p === p)
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
   return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
     '<div>' + stat('現在',s.now) + stat('Lv.60',s.mid) + stat('Lv.70',s.future) + '</div>' +
-    '<b>' + ownerStatus(owner) + '</b>　' + (owner.p === p ? 'この個体' : nicks(owner.p)) +
+    '<b>' + entry.status + '</b>' +
+    (owner.p === p ? '' : '<small>評価上の担当　' + nicks(owner.p) + '</small>') +
     '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
     (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
     '<label><input type="checkbox" id="foodPick" onchange="chooseFood(' + p.i + ',this.checked)"' +
@@ -444,17 +442,79 @@ function supplyBreakdown(p) {
     p.opts.map((x,i) => scoreBar(x,p.detail.weights[i],'#798ca9')).join('') + silverDelta(p)
 }
 
+// 一覧専用。順位計算上の担当や手動指定は変えず、同じ役割の複数個体を残す。
+function roleGroups(rows, berry) {
+  const groups = new Map((berry ? berries : foodList).map(k => [k,[]]))
+  for (const p of rows) {
+    if (berry ? !p.berry : !p.supply) continue
+    const key = berry ? p.b : p.target
+    const now = berry ? p.today.berriesCount : p.supply.now
+    const future = berry ? daily(p,70,opt.bb).berriesCount : p.supply.future
+    const done = berry ? p.L >= 70 && !p.steps : foodDone(p)
+    const ready = done || (!p.steps && p.L >= 60 && now > 0)
+    const qualified = berry ? p.active(70).includes(0) : p.foodRatio >= p.supply.line
+    const manual = !berry && p.pick === key
+    groups.get(key)?.push({p,now,future,done,ready,qualified,manual})
+  }
+  for (const list of groups.values()) {
+    list.sort((a,b) => b.ready-a.ready || (a.ready ? b.now-a.now : b.future-a.future) || a.p.i-b.p.i)
+    const covered = list.some(x => x.ready || x.manual)
+    const bestFuture = list.reduce((best,x) => !best || x.future > best.future ? x : best,null)
+    for (const x of list) {
+      x.status = x.done ? '育成完了' : x.ready ? '育成済み' : x.manual ? '厳選終了' :
+        x.qualified ? (covered ? '追加候補' : '厳選終了候補') : '育成候補'
+      if (x.manual) x.status += '（手動）'
+      x.primary = x.ready || x.manual || x.qualified || x === bestFuture || x === list[0]
+    }
+  }
+  return groups
+}
+
+function roleRow(x,berry) {
+  const {p,now,future,status,ready,manual} = x
+  const species = p.steps ? p.orig + '（進化後 ' + p.name + '）' : p.orig
+  const info = berry ? (x.qualified ? 'きのみの数Sあり' : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
+  return '<tr><td><span class="roleBadge' + (ready || manual ? ' ready' : '') + '">' + status +
+    '</span><button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
+    '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
+    '<td>' + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
+}
+
+function renderRoles(berry) {
+  $('roleFood').setAttribute('aria-pressed',String(!berry))
+  $('roleBerry').setAttribute('aria-pressed',String(berry))
+  $('mealReport').hidden = berry || !all.length
+  $('roleGuide').textContent = berry
+    ? 'きのみ得意でLv.70までに「きのみの数S」が解放される個体を厳選終了候補とします。Lv.60から育成済み、Lv.70で育成完了が目安です。'
+    : '食材得意を主食材で分類します。Lv.60から育成済み、供給量がピークの95%に達したら育成完了が目安です。厳選終了ライン以上の個体は、担当がいれば追加候補として表示します。'
+  const target = $('roleList')
+  if (!all.length || (!berry && !summary.supply)) {
+    target.innerHTML = !all.length ? '<p>ボックスにポケモンを登録すると担当を確認できます。</p>' :
+      '<p>パラメーターで食材の評価を「主食材の供給力」にすると担当を比較できます。</p>'
+    return
+  }
+  const groups = roleGroups(all,berry)
+  const missing = [], tables = []
+  let trained = 0
+  for (const [key,list] of groups) {
+    if (!list.length) { missing.push(key); continue }
+    if (list.some(x=>x.ready)) trained++
+    const shown = list.filter(x=>x.primary || $('roleAll').checked)
+    const title = key + (berry ? '（' + types[berries.indexOf(key)] + '）' : '')
+    tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + title +
+      '</th><th scope="col">現在</th><th scope="col">Lv.70</th></tr></thead><tbody>' +
+      shown.map(x=>roleRow(x,berry)).join('') + '</tbody></table>')
+  }
+  target.innerHTML = '<p class="roleCount">育成済み・完了　<b>' + trained + ' / ' + groups.size + ' 種</b></p>' +
+    '<div class="roleTables">' + tables.join('') + '</div>' +
+    (missing.length ? '<p class="muted">担当なし　' + missing.join('、') + '</p>' : '')
+}
+
 function supplyReport() {
   const select = all.filter(p => present(p).s.includes('食材セレクト')).map(nicks)
-  const {sources,fixed,owners} = summary.supply
-  $('foodTitle').textContent = '食材ごとの供給力と上位料理'
-  $('foods').innerHTML = '<p>主食材ごとの担当候補です。名前を押すと厳選終了を指定できます。</p>' +
-    '<div class="ownerList">' + foodList.map(k => {
-      const owner = owners[k], p = owner?.p
-      return '<div><b>' + k + '</b>　' + ownerStatus(owner) +
-        (p ? '<br><button onclick="show(' + p.i + ')">' + nicks(p) + '</button> 現在 ' +
-          dec(owner.current) + ' → Lv.70 ' + dec(p.supply.future) + '個／日' : '') + '</div>'
-    }).join('') + '</div><p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
+  const {sources,fixed} = summary.supply
+  $('foodTitle').textContent = '現在の供給力と上位料理'
+  $('foods').innerHTML = '<p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
     '<div class="scroll"><table><tr><th>食材</th><th>食材得意の首位</th><th>指定きのみ</th></tr>' +
     foodList.map(k => {
       const first = sources[k][0]
@@ -1060,6 +1120,7 @@ function report() {
       '　／　ばんのう換算 ' +
       fmt(inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100) +
       ' 個'
+  if (!$('rolesPanel').hidden) renderRoles(roleBerryMode)
   if (summary.supply) return supplyReport()
   $('foodTitle').textContent =
     '食材担当 ' + n + ' / ' + foodList.length + ' 種　・　鍋に入る上位料理と不足食材'
@@ -1482,7 +1543,12 @@ function wireHelp() {
   document.addEventListener('scroll', closeHelp, true)
   window.addEventListener('resize', closeHelp)
 }
-const pageTabs = [$('boxTab'), $('paramsTab')]
+let roleBerryMode = false
+$('roleFood').onclick = () => renderRoles(roleBerryMode = false)
+$('roleBerry').onclick = () => renderRoles(roleBerryMode = true)
+$('roleAll').onchange = () => renderRoles(roleBerryMode)
+
+const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
 function selectPage(tab) {
   closeHelp()
   const wasSticky = $('pageTabs').getBoundingClientRect().top <= 0
@@ -1492,6 +1558,7 @@ function selectPage(tab) {
     button.setAttribute('aria-selected', String(selected))
     $(button.getAttribute('aria-controls')).hidden = !selected
   }
+  if (tab === $('rolesTab')) renderRoles(roleBerryMode)
   tab.focus({ preventScroll: true })
   if (wasSticky) window.scrollTo(0, 0)
 }
@@ -1500,7 +1567,8 @@ for (const tab of pageTabs) {
   tab.onkeydown = (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - pageTabs.indexOf(tab)
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? pageTabs.length-1 :
+      (pageTabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : -1) + pageTabs.length) % pageTabs.length
     selectPage(pageTabs[index])
   }
 }

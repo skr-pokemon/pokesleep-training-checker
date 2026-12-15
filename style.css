@@ -755,6 +755,25 @@ footer { margin-top: 20px }
 .foodTrial #lineRow[hidden] { display:none }
 .supplyPanel small { display:block; margin:5px 0 }
 .supplyPanel label { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-weight:bold }
-.ownerList { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:8px }
-.ownerList > div { border:1px solid #cee1dd; border-radius:10px; padding:10px; overflow-wrap:anywhere }
-.ownerList button { color:#146756; padding:6px; margin:5px 0; max-width:100%; white-space:normal }
+.roleSwitch { display:flex; background:#edf3f6; padding:4px; border-radius:12px }
+.roleSwitch button { flex:1; border:0; background:transparent; color:#475e6c; font-weight:700 }
+.roleSwitch [aria-pressed=true] { background:white; color:#106ac5; box-shadow:0 1px 4px #14375226 }
+.roleOptions,.roleCount { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin:14px 0 6px }
+.roleOptions label { font-size:14px }
+.roleCount { font-size:14px; color:#345562; margin-bottom:10px }
+.roleTables { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr)); align-items:start; gap:14px }
+.roleTables table { table-layout:fixed; border:1px solid #dae7e4; border-radius:12px; overflow:hidden }
+.roleTables :is(th,td) { position:static; padding:9px 6px; text-align:right; width:4.5rem; box-sizing:border-box }
+.roleTables :is(th,td):first-child { width:auto; text-align:left; white-space:normal; overflow-wrap:anywhere; padding-left:10px }
+.roleTables td { color:#194c47; font-weight:bold }
+.roleTables td small { font-weight:400; line-height:1.5 }
+.roleTables tbody tr:last-child td { border-bottom:0 }
+.roleTables td button { display:block; text-align:left; padding:5px 0; max-width:100%; border:0; font-size:15px; font-weight:bold; color:#106ac5; line-height:1.4 }
+.roleTables button span { white-space:nowrap; color:#465e6c; font-size:13px }
+.roleBadge { display:inline-block; font-size:12px; background:#eef3fd; color:#365d98; padding:2px 7px; border-radius:6px }
+.roleBadge.ready { background:#def5ed; color:#136652 }
+#foods { overflow-x:auto }
+@media(max-width:420px) {
+  #pageTabs button { font-size:clamp(13px,3.9vw,16px); white-space:nowrap }
+  .roleTables :is(th,td) { font-size:14px; width:3.8rem }
+}
