@@ -98,6 +98,27 @@ const StatusReader = (() => {
     if (score < (digit ? .35 : .22)) return null
     return {text, score, review:score < .52 || gap < .045}
   }
+  // 縮小で隣り合う数字がつながった場合、細い「1」などを等分で切らない。
+  // 両側の字形が数字に近く、境界をまたぐ緑の画素が少ない位置を選ぶ。
+  function splitLevel(m,x,w,height) {
+    const minWidth = Math.ceil(height*.30)
+    let best = null
+    for (let cut=x+minWidth; cut<=x+w-minWidth; cut++) {
+      const left=descriptor(m,x,cut,true), right=descriptor(m,cut,x+w,true)
+      if (!left || !right || Math.min(left.height,right.height)<height*.75) continue
+      const a=match(left,levelDigits,true), b=match(right,levelDigits,true)
+      if (!a || !b) continue
+      let joined=0
+      for (let y=0;y<m.h;y++) {
+        const i=y*m.w+cut
+        if (m.bits[i-1] && m.bits[i]) joined++
+      }
+      const score=a.score+b.score-joined/height
+      if (!best || score>best.score) best={score,text:a.text+b.text,review:true}
+    }
+    return best
+  }
+  const levelDigits=Array.from('0123456789')
   function level(m) {
     // Lv. の末尾の点より後の、十分な高さの文字だけを読む。
     const runs = StatusLayout.runs(m.cols,1)
@@ -108,12 +129,18 @@ const StatusReader = (() => {
       const f = descriptor(m,x,x+w,true)
       if (!result.length && (!f || f.height < m.h*.38)) continue
       if (!f || f.height < m.h*.55) return null
-      // 縮小時に隣り合う数字の境界がつぶれたら等幅で分け、確認を促す。
+
       const count = f.aspect > 1.1 ? Math.round(f.aspect/.8) : 1
       if (count > 3) return null
+      if (count === 2) {
+        const pair=splitLevel(m,x,w,f.height)
+        if (!pair) return null
+        result.push(pair)
+        continue
+      }
       for (let i=0; i<count; i++) {
         const part = descriptor(m,x+Math.round(i*w/count),x+Math.round((i+1)*w/count),true)
-        const d = match(part,Array.from('0123456789'),true)
+        const d = match(part,levelDigits,true)
         if (!d) return null
         if (count > 1) d.review = true
         result.push(d)

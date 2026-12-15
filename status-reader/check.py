@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods, skillLabel])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods, skillLabel, joined61])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -38,7 +38,16 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    write('Lv.',x+17,y,24,green)
    g.font='bold 26px sans-serif'
    g.textAlign='left'
-   g.fillText(level,x+43,y)
+   if(joined61) {
+     // 幅の異なる2桁を空白列なしで描く。
+     g.save()
+     g.translate(x+43,y)
+     g.scale(1.32,1)
+     g.fillText(level[0],0,0)
+     g.restore()
+     g.fillRect(x+60,y-10,9,4)
+     g.fillRect(x+64,y-10,5,19)
+   } else g.fillText(level,x+43,y)
    if(level) {
      g.font='bold 32px "Noto Sans CJK JP", sans-serif'
      g.fillStyle='#464646'
@@ -246,6 +255,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert page.locator('#matches button').count()>0
         assert page.is_disabled('#handoff')
     print('PASS',len(labels),'special main skill labels')
+    # iPadの縮小画像で末尾の1が前の数字と接する場合。
+    test(page,[True,1,'61','やんちゃ',[],0,False,False,False,None,'AAA','AAA','エナジーチャージS',True],
+         ['61','やんちゃ']+['']*5)
+    assert page.locator('#rows input[type=number]').first.evaluate("el=>el.closest('label').classList.contains('attention')")
     # 辞書の全項目、1桁と2桁、未検出、複数の画面幅を確認する。
     natures, subs = page.evaluate('[names,fullSubs]')
     for i,nature in enumerate(natures):
