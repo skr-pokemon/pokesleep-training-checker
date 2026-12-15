@@ -1,13 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
   <title>育成チェッカー</title>
-  <defs>
-    <linearGradient id="sky" x2="0.7" y2="1">
-      <stop stop-color="#20576b"/>
-      <stop offset="1" stop-color="#0c253b"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#sky)"/>
-  <path fill="#ffda78" d="M278 83a174 174 0 1 0 144 233A164 164 0 0 1 278 83"/>
-  <path fill="#fff7dc" d="M345 95q5 39 40 44-35 5-40 44-5-39-40-44 35-5 40-44"/>
-  <path d="M202 236l55 55 126-113" fill="none" stroke="#64efd0" stroke-width="39" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="#143952" stroke-width="64" stroke-linejoin="round" paint-order="stroke fill">
+    <path fill="#ffffb5" d="M460 83 A420 420 0 1 1 82 463 A331 331 0 1 0 460 83Z"/>
+    <path fill="#22e54c" d="M186 470 A44 44 0 0 1 242 402 L352 492 540 272 A44 44 0 0 1 607 330 L363 615Z"/>
+  </g>
 </svg>

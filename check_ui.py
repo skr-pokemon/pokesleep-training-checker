@@ -1,6 +1,7 @@
 """390px・1440pxでフォーム選択、編集、削除、保存先移行を検査。"""
 
 from functools import partial
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
@@ -27,14 +28,19 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             manifest = session.send("Page.getAppManifest")
             assert not manifest["errors"], manifest["errors"]
             assert manifest["url"] == urljoin(url, "manifest.webmanifest")
-            assert p.locator('link[rel="apple-touch-icon"]').get_attribute("href") == "./icon-180.png"
-            for size in (180, 192, 512):
-                assert p.evaluate("""async size => {
+            apple = p.locator('link[rel="apple-touch-icon"]').get_attribute("href")
+            favicon = p.locator('link[rel="icon"]').get_attribute("href")
+            icons = json.loads(manifest["data"])["icons"]
+            assert any(icon.get("purpose") == "maskable" for icon in icons)
+            images = [(apple, 180), (favicon, 1000)]
+            images.extend((icon["src"], int(icon["sizes"].split("x")[0])) for icon in icons)
+            for src, size in images:
+                assert p.evaluate("""async ([src, size]) => {
                     const icon = new Image()
-                    icon.src = './icon-' + size + '.png'
+                    icon.src = src
                     await icon.decode()
                     return icon.naturalWidth === size && icon.naturalHeight === size
-                }""", size)
+                }""", [src, size]), src
             issues = session.send("Page.getInstallabilityErrors")["installabilityErrors"]
             assert not issues, issues
             session.detach()
