@@ -43,3 +43,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## フォームの識別
+
+同名のハロウィン個体の表示には [nitoyon 氏の種族データの arrival](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json) の年と [フォーム番号](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/PokemonIv.ts) を参照。登場年は識別表示専用で、評価の加点には使いません。

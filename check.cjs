@@ -1,36 +1,142 @@
 // Node.js 20+　簡易DOMで初期化・保存・削除と図鑑の計算を検査
-const vm=require('node:vm'),assert=require('node:assert/strict')
-const html=require('node:fs').readFileSync(__dirname+'/index.html','utf8')
-assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.test(html))
-const map={},data=new Map()
-const el=()=>({value:'',textContent:'',checked:false,classList:{toggle(){}},add(){},addEventListener(){},setAttribute(){},replaceChildren(){},showModal(){},close(){},focus(){},style:{}})
-for(const m of html.matchAll(/<(input|select|textarea)\b[^>]*\bid="([^"]+)"[^>]*>/g)){
- const e=map[m[2]]=el(),v=m[1]==='select'?html.slice(m.index).split('</select>')[0]:m[0]
- e.value=(v.match(/value="([^"]*)" selected/)||v.match(/value="([^"]*)"/))?.[1]||''
- e.checked=m[0].includes('checked')
+const vm = require('node:vm'),
+  assert = require('node:assert/strict')
+const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8')
+const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)"><\/script>/g)].map((m) =>
+  require('node:fs').readFileSync(__dirname + '/' + m[1], 'utf8'),
+)
+const source = scripts.join('\n;\n')
+assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.test(html + source))
+const map = {},
+  data = new Map()
+const el = () => ({
+  value: '',
+  textContent: '',
+  checked: false,
+  classList: { toggle() {} },
+  add() {},
+  addEventListener() {},
+  setAttribute() {},
+  replaceChildren() {},
+  showModal() {},
+  close() {},
+  focus() {},
+  style: {},
+})
+for (const m of html.matchAll(/<(input|select|textarea)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
+  const e = (map[m[2]] = el()),
+    v = m[1] === 'select' ? html.slice(m.index).split('</select>')[0] : m[0]
+  e.value = (v.match(/value="([^"]*)" selected/) || v.match(/value="([^"]*)"/))?.[1] || ''
+  e.checked = m[0].includes('checked')
 }
-const document={...el(),body:el(),getElementById:k=>map[k]??=el(),querySelector:el,querySelectorAll:()=>[]}
-vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
+const document = {
+  ...el(),
+  body: el(),
+  getElementById: (k) => (map[k] ??= el()),
+  querySelector: el,
+  querySelectorAll: () => [],
+}
+vm.runInNewContext(
+  source +
+    String.raw`
 assert(simple && !all.length && stock5.every(k=>$(k).value==='0'))
 assert(itemKeys.every(k=>inventory[k]===null))
+for(const budget of ['', '0', '720']){
+ $('shards').value=budget;persist5();$('shards').value='1';boot5()
+ assert.equal(cfg.shards,budget===''?Infinity:Number(budget))
+}
+$('shards').value='0'
 const testBox=[]
 for(const key of dex5){
  monDraft={key,N:0,ss:[31,31,31,31,31]}
  $('mLv').value='10';$('mSl').value='1';$('mFood').value='0';$('mNick').value='TEST'
  testBox.push(encode5())
  const p=parse(encode5(),0,false)
- assert(p.orig && rates[p.orig] && family(p.id) in inventory,p.orig)
+ assert(p.orig && rates[p.name] && family(p.id) in inventory,p.orig)
 }
-assert(readBox(testBox.join('\\n'),'TEST','txt',true))
+assert(readBox(testBox.join('\n'),'TEST','txt',true))
 assert.equal(all.length,dex5.length)
 assert(all.every(p=>Number.isFinite(p.lv)))
+// 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
+const expectedHashes=[
+ '2da9a7f29ae86c1893cfb2303d82ffcd0c25c77774448ad8375c6911821e54dd',
+ '69c9926496c9e6de860b66eb70701584daf042558694b597b6427161470ce9ff',
+ '0624f91578bdfa461f9d77364a5340c3bb7d729a16a3cfb959c3bb221fb2f5ae'
+]
+assert.equal(all.length,257)
+for(const mode of [0,1,2]){
+ $('ex').value=mode;$('mainB').value=berries[0];$('sub1').value=berries[1];$('sub2').value=berries[2]
+ $('shards').value='';$('g').value=3;$('z').value=2;refresh()
+ const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
+ assert.equal(digest(JSON.stringify(results)),expectedHashes[mode],'評価・費用の変更 mode='+mode)
+}
+assert(!clash(380,[{p:{id:381}}]))
+assert(clash(380,[{p:{id:243}}]))
+assert(clash(380,[{p:{id:380}}]))
+for(const ext of ['csv','tsv']){
+ const sep=ext==='csv'?',':'\t'
+ const header='ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム'
+ for(const k of [4121,4229]){
+  const row=[db[k][0],10,1,'てれや',...Array(3).fill(db[k][3]),'TEST'].join(',')
+  const input=[header,row,row].join('\n').replaceAll(',',sep)
+  assert.equal(unpack(input,false,ext).pending.length,2)
+  const {rows}=unpack(input,false,ext,{1:k,2:k+11*4096})
+  assert.deepEqual(rows.map(p=>p.f),[1,12])
+  assert.equal(parse(rows[1].source,0,false).f,12)
+  const explicit=[header+',フォーム',row+',Halloween2'].join('\n').replaceAll(',',sep)
+  assert.equal(unpack(explicit,false,ext).rows[0].f,12)
+ }
+}
+assert.deepEqual(storageKeys('/abc/'),storageKeys('/abc/index.html'))
+assert.notEqual(storageKeys('/abc/')[0],storageKeys('/def/')[0])
+const oldBox=JSON.stringify({box:[testBox[0]],counts:[1,0,''],items:{}})
+localStorage.removeItem(store5);localStorage.setItem(legacyKey,oldBox);boot5()
+assert.equal(localStorage.getItem(store5),oldBox)
+assert.equal(cfg.shards,Infinity)
+assert.equal(localStorage.getItem(legacyKey),null)
+const otherBox=JSON.stringify({box:[testBox[1]],counts:[],items:{}})
+localStorage.setItem(legacyKey,otherBox);boot5()
+assert.equal(all[0].id,1);assert.equal(legacyRecord,otherBox)
+assert.equal(localStorage.getItem(legacyKey),otherBox)
+localStorage.removeItem(legacyKey)
+
 readBox('','TEST','txt',true)
 monDraft={key:1,N:0,ss:[31,31,31,31,31],i:null}
 saveMon();assert.equal(all.length,1);assert.equal(all[0].nick,'TEST')
+monDraft.i=all[0].i;$('mNick').value='EDIT';saveMon()
+assert.equal(all.length,1);assert.equal(all[0].nick,'EDIT')
+monDraft.i=null
 inventory[family(1)]=10;$('g').value='3';persist5()
 all=[];inventory[family(1)]=null;boot5()
 assert.equal(all.length,1);assert.equal(inventory[family(1)],10)
+$('mNick').value='SECOND';saveMon()
+assert.equal(all.length,2)
+const accept=confirm
+confirm=()=>false;deleteMon(all[0].i);assert.equal(all.length,2)
+confirm=accept;deleteMon(all[0].i);boot5()
+assert.equal(all.length,1);assert.equal(all[0].nick,'SECOND')
+assert.equal(inventory[family(1)],10)
+deleteMon(all[0].i);boot5();assert.equal(all.length,0)
+saveMon()
 $('wipeStock').checked=true;wipeBox();boot5()
 assert(!all.length && !num('g') && inventory[family(1)]===null)
 console.log('PASS',dex5.length,'species/forms',itemKeys.length,'inventory fields')
-`,{assert,document,window:document,console,Option:class{},location:{pathname:'/'},atob,btoa,confirm:()=>true,localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)}})
+`,
+  {
+    digest: (x) => require('node:crypto').createHash('sha256').update(x).digest('hex'),
+    assert,
+    document,
+    window: document,
+    console,
+    Option: class {},
+    location: { pathname: '/' },
+    atob,
+    btoa,
+    confirm: () => true,
+    localStorage: {
+      getItem: (k) => data.get(k) || null,
+      removeItem: (k) => data.delete(k),
+      setItem: (k, v) => data.set(k, v),
+    },
+  },
+)

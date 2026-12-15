@@ -1,0 +1,1739 @@
+const roles = ['きのみ', '食材', '全体回復', '鍋', '大成功', 'おてブ', '直接火力', '食材補助', '自由']
+let team = [],
+  bench,
+  refs = {},
+  started = false
+const dec = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '―'),
+  sign = (n) => (n > 0 ? '+' : '') + dec(n),
+  clamp = (x, l, h) => Math.max(l, Math.min(h, x))
+function optPeriods() {
+  $('gather').disabled = $('noDay').checked
+  $('night').disabled = $('noNight').checked
+}
+function tune() {
+  optPeriods()
+
+  const read = (k, def, a = 0, b = 100) => ($(k).value === '' ? def : clamp(+$(k).value, a, b))
+  opt = {
+    noDay: $('noDay').checked,
+    noNight: $('noNight').checked,
+    quality: read('qualityW', 57) / 100,
+    quick: read('quickW', 44) / 100,
+    stack: read('stackW', 35) / 100,
+    types: read('varieties', 3, 1, 5) | 0,
+    weak: read('weakW', 63) / 100,
+    goal: read('limitFood', 49),
+    gather: read('gather', 2, 0.25, 24),
+    night: read('night', 8, 0.25, 24),
+    energy: read('energy', 0.45, 0.45, 1),
+    pity: read('pity', 144000, 0, 144000),
+    cb: $('camp').checked,
+    focus: +$('field').value,
+    bb: read('buff', 0, 0, 4) | 0,
+    gold: $('goldPlan').checked,
+    level: $('horizon').value,
+    cap: read('capInv', 0, 0, 120),
+  }
+  let pile = num('pieceS') * num('rateS') + num('pieceM') * num('rateM') + num('pieceL') * num('rateL')
+  if ($('usePile').checked) cfg.shards += pile
+  $('pileText').textContent =
+    '全交換 ＋' + fmt(pile) + '　／　使用可能 ' + (isFinite(cfg.shards) ? fmt(cfg.shards) : '無制限')
+}
+const roleDefaults = [0, 0, 1, 1, 2],
+  nicks = (p) => (p.nick ? name(p) + '・' : '') + p.orig + ' Lv.' + p.L
+const chosenRole = (i) => $('role' + i).value || roles[roleDefaults[i]]
+const member = (i) => all.find((x) => String(x.i) === $('who' + i).value)
+const present = (x) => x.current || x
+const dexOrder = (a, b) => a.id - b.id || b.L - a.L || a.i - b.i
+function primary(p) {
+  if (p.berry || p.power) return 'きのみ'
+  if (p.food) return '食材'
+  return (
+    ['全体回復', 'おてブ', '大成功', '鍋', '直接火力', '食材補助', 'きのみ'].find((r) => compatible(p, r)) ||
+    '自由'
+  )
+}
+function setRole(i) {
+  let x = member(i)
+  if (x && !compatible(present(x), chosenRole(i))) $('who' + i).value = ''
+  refresh()
+}
+function setMember(i) {
+  let x = member(i),
+    role = chosenRole(i)
+  if (x && (role === '自由' || !compatible(present(x), role))) $('role' + i).value = primary(present(x))
+  refresh()
+}
+function fromAll(i) {
+  $('role' + i).value = '自由'
+  refresh()
+  $('who' + i).focus()
+}
+function populate(reset) {
+  let rr = [...roles, ...foodList.map((k) => '食材・' + k)]
+  if (!started) {
+    $('slotUI').innerHTML = roleDefaults
+      .map(
+        (n, i) =>
+          '<div><b>' +
+          (i + 1) +
+          '</b> <select aria-label="' +
+          (i + 1) +
+          '枠目の役割" id="role' +
+          i +
+          '" onchange="setRole(' +
+          i +
+          ')">' +
+          rr
+            .map(
+              (x, j) =>
+                '<option value="' +
+                x +
+                '" ' +
+                (n === j ? 'selected' : '') +
+                '>' +
+                (x === '自由' ? '自由（全員）' : x) +
+                '</option>',
+            )
+            .join('') +
+          '</select> <select aria-label="' +
+          (i + 1) +
+          '枠目の個体" id="who' +
+          i +
+          '" onchange="setMember(' +
+          i +
+          ')"></select><button type="button" onclick="fromAll(' +
+          i +
+          ')">全員から選ぶ</button><span id="actual' +
+          i +
+          '"></span></div>',
+      )
+      .join('')
+    started = true
+    reset = true
+  }
+  let used = new Set(),
+    rs = roleDefaults.map((n, i) => chosenRole(i)),
+    dex = all.slice().sort(dexOrder)
+  team = Array(5).fill(null)
+  for (let p of all) {
+    let x = present(p)
+    x.time = fieldTime(x)
+    p.today = daily(x, x.L, opt.bb)
+  }
+  const put = (p, i) => {
+    if (!p || used.has(p.i) || clash(p.id, team) || !compatible(present(p), rs[i])) return
+    used.add(p.i)
+    team[i] = { p: present(p), l: p.L, gold: 0 }
+  }
+  if (!reset) for (let i = 0; i < 5; i++) put(member(i), i)
+  let pinned = team.slice()
+  for (let i = 0; i < 5; i++) {
+    let r = rs[i],
+      node = $('who' + i),
+      pin = pinned[i],
+      others = pinned.filter((t, j) => j !== i && t)
+    let available = dex.filter(
+      (x) => compatible(present(x), r) && !others.some((t) => t.p.i === x.i) && !clash(x.id, others),
+    )
+    let options =
+      '<option value="">自動（' +
+      available.length +
+      '匹から）</option>' +
+      available
+        .map(
+          (x) =>
+            '<option value="' + x.i + '">No.' + String(x.id).padStart(4, '0') + '　' + nicks(x) + '</option>',
+        )
+        .join('')
+    if (node._options !== options) {
+      node.innerHTML = options
+      node._options = options
+    }
+    node.value = pin ? String(pin.p.i) : ''
+    if (!pin)
+      put(
+        available
+          .filter((x) => !used.has(x.i) && !clash(x.id, team))
+          .sort((a, b) => roleValue(b.today, r) - roleValue(a.today, r) || dexOrder(a, b))[0],
+        i,
+      )
+    $('actual' + i).innerHTML = pin
+      ? '<span class="tag">指定</span>'
+      : team[i]
+        ? '自動 → ' + nicks(team[i].p)
+        : '候補なし'
+  }
+  $('specialNote').textContent =
+    '特別枠　' +
+    (team
+      .filter((t) => t && specialIDs.has(t.p.id))
+      .map((t) => t.p.orig)
+      .join(' ＋ ') || '未使用') +
+    '　／　特別なポケモンは1匹まで。ラティアスとラティオスのみ同時に編成できます。'
+  bench = teamEval(team)
+  let illegal = team.some((t, i) => t && clash(t.p.id, team.slice(0, i))),
+    missing = illegal || team.some((t) => !t)
+  $('baseline').textContent = illegal
+    ? '特別なポケモンの重複を解消してください。'
+    : missing
+      ? '空き枠があります。5匹を選ぶと比較できます。'
+      : Object.entries(metrics)
+          .map(([k, n]) => n + ' ' + dec(bench.total[k]))
+          .join(' ／ ')
+  for (let p of all) {
+    p.cmp = null
+    p.delta = -Infinity
+    if (missing) continue
+    let l = opt.level === 'short' ? p.best?.l || p.L : p.goal
+    let gold = opt.gold ? Math.min(num('g'), p.need) : 0
+    let own = team.findIndex((t) => t.p.i === p.i)
+    for (let j = 0; j < 5; j++) {
+      let r = rs[j]
+      let chosen = $('compareSlot').value
+      if (chosen && j + 1 !== +chosen) continue
+      if (own >= 0 ? j !== own : !compatible(p, r)) continue
+      if (
+        clash(
+          p.id,
+          team.filter((t, k) => k !== j),
+        )
+      )
+        continue
+      let compare = (x) => teamEval(team.map((t, k) => (k === j ? x : t)))
+      let before = own === j ? bench : compare({ p: p.current || p, l: p.L, gold: 0 }),
+        after = compare({ p, l, gold })
+      let k = metric(r),
+        v0 = getMetric(bench.total, k),
+        v1 = getMetric(before.total, k),
+        v2 = getMetric(after.total, k)
+      let pct = v0 > 0 ? (100 * (v2 - v0)) / v0 : null,
+        gain = v2 - v0
+      let value = pct ?? (gain > 0 ? 1000 : 0)
+      if (!p.cmp || value > p.delta) {
+        p.delta = value
+        p.cmp = { r, k, j, v0, v1, v2, before, after, l, gold, pct }
+      }
+    }
+  }
+}
+function compareText(p) {
+  let x = p.cmp
+  if (!x) return '対象外'
+  return (
+    (x.pct == null ? sign(x.v2 - x.v0) : sign(x.pct) + '%') + '<small>' + x.r + '枠 ' + (x.j + 1) + '</small>'
+  )
+}
+function teamDetails(p) {
+  let x = p.cmp
+  if (!x)
+    return '<p class="note">比較できる同役割の枠がありません。5枠の空き・役割・伝説の競合を確認してください。</p>'
+  let { j, v0, v1, v2, k, r } = x
+  return (
+    '<h3>' +
+    r +
+    '枠 ' +
+    (j + 1) +
+    '　' +
+    nicks(team[j].p) +
+    ' と比較</h3><p>他の4匹を固定。' +
+    p.name +
+    ' Lv.' +
+    x.l +
+    '、金種＋' +
+    x.gold +
+    '個で試算。' +
+    (opt.level === 'short' ? '予算内の効率Lv' : '長期目標・資源制約なし') +
+    '。</p><div class="note">' +
+    (metrics[k] || k) +
+    '　現編成 ' +
+    dec(v0) +
+    ' → 現在の候補で ' +
+    dec(v1) +
+    ' → 育成後 ' +
+    dec(v2) +
+    '<br>入替だけの差 ' +
+    sign(v1 - v0) +
+    '　育成による差 ' +
+    sign(v2 - v1) +
+    '　合計 ' +
+    sign(v2 - v0) +
+    '</div><div class="scroll"><table><tr><th>1日あたり</th><th>現編成</th><th>入替後</th><th>育成後</th><th>現編成比</th></tr>' +
+    [...Object.keys(metrics), ...foodList]
+      .filter((c) => metrics[c] || Math.abs(getMetric(x.after.total, c) - getMetric(bench.total, c)) > 0.05)
+      .map((c) => {
+        let n = [bench, x.before, x.after].map((b) => getMetric(b.total, c))
+        return (
+          '<tr><td>' +
+          (metrics[c] || c) +
+          '</td>' +
+          n.map((y) => '<td>' + dec(y) + '</td>').join('') +
+          '<td>' +
+          sign(n[2] - n[0]) +
+          '</td></tr>'
+        )
+      })
+      .join('') +
+    '</table></div>'
+  )
+}
+function paceDetails(p) {
+  let x = daily(p, p.goal, opt.bb, opt.gold ? Math.min(num('g'), p.need) : 0),
+    v = p.today
+  let stats = [
+    ['手伝い回数', 'helps'],
+    ['きのみ個数', 'berriesCount'],
+    ['通常食材数', 'ingr'],
+    ['回収できる発動回数', 'triggers'],
+    ['スキルのランダム食材', 'magnet'],
+  ]
+  return (
+    '<h3>個体の1日期待値</h3><p>基礎確率（推定）　食材 ' +
+    rates[v.p.name][0] +
+    '% ／ スキル ' +
+    rates[v.p.name][1] +
+    '%　外部おてボ ' +
+    opt.bb +
+    '匹</p><small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki</a></small><div class="scroll"><table><tr><th>指標</th><th>現在 Lv.' +
+    v.l +
+    '</th><th>目標 Lv.' +
+    x.l +
+    '</th><th>他ツールの現在値</th><th>差</th></tr>' +
+    ['fp', 'sp']
+      .map(
+        (k, i) =>
+          '<tr><td>' +
+          (i ? '補正後スキル' : '補正後食材') +
+          '</td><td>' +
+          dec(v[k] * 100, 2) +
+          '%</td><td>' +
+          dec(x[k] * 100, 2) +
+          '%</td><td colspan="2">天井補正前</td></tr>',
+      )
+      .join('') +
+    stats
+      .map(
+        ([title, k]) =>
+          '<tr><td>' +
+          title +
+          '</td><td>' +
+          dec(v[k], 2) +
+          '</td><td>' +
+          dec(x[k], 2) +
+          '</td><td><input type="number" step="any" min="0" aria-label="' +
+          title +
+          "比較\" oninput=\"this.parentNode.nextElementSibling.textContent=this.value===''?'―':sign(" +
+          v[k] +
+          '-Number(this.value))"></td><td>―</td></tr>',
+      )
+      .join('') +
+    '</table></div><p>目標時の通常食材　' +
+    (Object.entries(x.food)
+      .map(([k, n]) => k + ' ' + dec(n))
+      .join(' ／ ') || '特殊枠は未計算') +
+    '</p><small>他ツールとの比較はこの画面内のみ。差は本ツールの現在値から入力値を引いたもの。チーム表は実際の5枠のおてボ数で再計算します。</small>'
+  )
+}
+function silverDelta(p) {
+  if (!p.opts.length) return ''
+  let x = p.current || p,
+    ref = p.today
+  return (
+    '<div class="scroll"><table><tr><th>銀種1個の結果</th><th>実エナジー差</th><th>通常食材差</th><th>発動差</th></tr>' +
+    p.ss
+      .flatMap((j, k) => {
+        if (levels[k] > p.L || up[j] == null || p.ss.includes(up[j])) return []
+        let v = daily(
+          { ...x, active: (l) => x.active(l).map((s, i) => (i === k ? up[s] : s)) },
+          p.L,
+          opt.bb,
+          j === 11 ? 1 : 0,
+        )
+        return [
+          '<tr><td>' +
+            subs[j] +
+            ' → ' +
+            subs[up[j]] +
+            '</td><td>' +
+            sign(v.be - ref.be) +
+            '</td><td>' +
+            sign(v.ingr - ref.ingr) +
+            '</td><td>' +
+            dec(v.triggers - ref.triggers, 2) +
+            '</td></tr>',
+        ]
+      })
+      .join('') +
+    '</table></div><small>現種・現在Lvでの1日差。SLv上昇による1回の効果増や所持数の個体差はこの表の対象外です。</small>'
+  )
+}
+function breakdown(p) {
+  let bar = (label, v, clr = '#197964') =>
+    '<div class="scale"><span>' +
+    label +
+    '</span><div><div style="width:' +
+    clamp(v, 0, 100) +
+    '%;background:' +
+    clr +
+    '"></div></div><b>' +
+    dec(v, 0) +
+    '</b></div>'
+  let d = p.detail
+  return (
+    '<h3>なぜこの順位？</h3><p>' +
+    p.why +
+    '。' +
+    (p.peers.length
+      ? '比較相手は ' +
+        p.peers
+          .slice(0, 3)
+          .map((x) => nicks(x))
+          .join('、') +
+        '。'
+      : '同じ基準の競合なし。') +
+    '</p>' +
+    bar('個体適性', p.q) +
+    bar('代替不足', p.gap) +
+    bar('短期', p.short, '#457bb8') +
+    bar('長期', p.long, '#457bb8') +
+    bar('総合', p.lv) +
+    '<p class="note">総合 ' +
+    p.lv +
+    ' ＝ 短期 ' +
+    p.short +
+    ' × ' +
+    dec(opt.quick, 2) +
+    ' ＋ 長期 ' +
+    p.long +
+    ' × ' +
+    dec(1 - opt.quick, 2) +
+    '（丸め）<br>基準点 ' +
+    dec(d.base) +
+    ' ＝（適性 ' +
+    p.q +
+    ' × ' +
+    dec(opt.quality, 2) +
+    ' ＋ 不足 ' +
+    p.gap +
+    ' × ' +
+    dec(1 - opt.quality, 2) +
+    '）× 島補正 ' +
+    dec(d.fit, 3) +
+    '<br>役割補正 ×' +
+    dec(d.impact, 3) +
+    '　' +
+    (p.best ? '短期効率の加点 ＋' + dec(d.eff) : '予算内のレベル上昇なし') +
+    '</p>' +
+    '<details><summary>式とたねの内訳</summary><p>短期 ＝ （基準点 × 0.73 ＋ 効率加点）× 役割補正 × ' +
+    dec(d.low, 2) +
+    '（成長が小さい時は減点）。長期 ＝ 基準点 × 役割補正 × ' +
+    dec(d.end, 2) +
+    '（目標到達で減点）。各点は0～100に丸めます。</p><p>金種 ' +
+    p.gold +
+    '点 ＝ ' +
+    (p.need && num('g')
+      ? '（基準点 × 0.76 ＋ 22）× 役割補正 × 得意係数 ' +
+        dec(d.goldType, 2) +
+        ' × 在庫係数 ' +
+        dec(d.goldBudget, 2)
+      : p.need
+        ? '在庫なし'
+        : '目標達成見込み') +
+    '</p><p>銀種 ' +
+    p.silver +
+    '点　' +
+    (p.opts.length
+      ? '候補平均 ' +
+        dec(d.av) +
+        ' × 0.49 ＋ 当たり確率 × 35 ＋ 基準点 × 0.16 に、役割・在庫・候補価値の補正 ×' +
+        dec(d.silverFactor, 3) +
+        ' を適用。60以上を当たりと仮定。'
+      : '今は使用不可') +
+    '</p></details>' +
+    '<p><b>銀種の抽選候補と価値</b></p>' +
+    (p.opts.map((x, i) => bar(x, d.weights[i], '#798ca9')).join('') || '対象なし') +
+    silverDelta(p) +
+    (p.berry
+      ? '<p>きのみ得意は速度を優先。所持数やスキレベが増えても、通常のきのみ回収速度は上がりません。</p>'
+      : '') +
+    (p.boostInfo
+      ? '<p class="note">おてブ貯めの不足 ' +
+        dec(p.boostInfo.bank, 0) +
+        ' ／ オンフィールドの不足 ' +
+        dec(p.boostInfo.field, 0) +
+        '<br>同タイプ' +
+        opt.types +
+        '種の想定で、現在のSLvなら1匹あたり1回＋' +
+        boosts[p.S - 1][opt.types - 1] +
+        '回。編成比較では実際の種数に切り替えます。</p>'
+      : '')
+  )
+}
+const $ = (id) => document.getElementById(id),
+  esc = (x) => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+  num = (id) => Math.max(0, Math.floor(+$(id).value || 0)),
+  fmt = (x) => x.toLocaleString('ja-JP')
+let raw = '',
+  label = '',
+  all = [],
+  view = [],
+  budgets = {},
+  keys = ['lv', 'gold', 'silver'],
+  titles = ['総合', '金種', '銀種'],
+  colors = ['#168579', '#c38a19', '#6285bd']
+let name = (p) => esc(p.nick || p.orig),
+  dest = (p) => p.orig + (p.steps ? ' → ' + p.name : ''),
+  job = (p) => (p.food ? p.target : p.berry ? p.b : p.r)
+groups.forEach((x, i) => $('field').add(new Option(x + '重視', i)))
+
+let ext = '',
+  currentExt = ''
+function settings() {
+  let ex = num('ex'),
+    weight = ex ? Math.min(100, num('weight')) / 100 : 0,
+    fav = ['mainB', 'sub1', 'sub2'].map((k) => $(k).value),
+    multi = num('mode')
+  let valid = fav.every(Boolean) && new Set(fav).size === 3 && (ex !== 2 || berries.indexOf(fav[0]) < 3)
+  cfg = {
+    ex,
+    weight,
+    fav: valid ? fav : [],
+    warn:
+      ex && fav.some(Boolean) && !valid
+        ? '好物は異なる3種を指定（シアンのメインはオレン・シーヤ・モモン）。時間補正は保留中。'
+        : '',
+    multi,
+    limit: Math.min(7, Math.max(1, num('days'))) * (multi === 5 ? 500 : multi === 4 ? 50 : 0),
+    use: num('use'),
+    shards: $('shards').value === '' ? Infinity : num('shards'),
+    meal: +$('meal').value,
+    pot: Math.ceil((num('pot') + num('plus')) * ($('camp').checked ? 1.5 : 1)),
+  }
+}
+for (let [i, id] of ['mainB', 'sub1', 'sub2'].entries()) {
+  $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
+  berries.forEach((b, j) => $(id).add(new Option(b + ' / ' + types[j], b)))
+}
+async function decodeFile(f) {
+  let buf = await f.arrayBuffer()
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf)
+  } catch {
+    return new TextDecoder('shift_jis').decode(buf)
+  }
+}
+$('file').onchange = async (e) => {
+  let f = e.target.files[0]
+  if (f) {
+    $('formChoices').replaceChildren()
+    ext = f.name.split('.').pop().toLowerCase()
+    $('paste').value = await decodeFile(f)
+  }
+}
+$('paste').oninput = () => {
+  ext = ''
+  $('formChoices').replaceChildren()
+}
+function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false) {
+  let rows, bad, pending
+  const choices = {}
+  if (!internal)
+    for (const el of document.querySelectorAll('#formChoices select'))
+      choices[el.dataset.row] = Number(el.value)
+  try {
+    ;({ rows, bad, pending } = unpack(txt, $('evo').checked, format, choices))
+  } catch (e) {
+    $('err').textContent = e.message
+    return
+  }
+  if (pending.length) {
+    const area = $('formChoices')
+    for (const { index, keys, nick } of pending) {
+      if (area.querySelector('[data-row="' + index + '"]')) continue
+      const label = document.createElement('label'),
+        select = document.createElement('select')
+      label.textContent = index + 1 + '行目 ' + nick + ' '
+      select.dataset.row = index
+      select.add(new Option(db[keys[0]][0] + ' の版を選択', ''))
+      for (const key of keys) select.add(new Option(formLabel(key), key))
+      label.append(select)
+      area.append(label)
+    }
+    $('err').textContent =
+      '同名の個体があります。各行の版を選び、もう一度読み込んでください。判別できない場合はTXTをご利用ください。'
+    Array.from(area.querySelectorAll('select'))
+      .find((el) => !el.value)
+      ?.focus()
+    return false
+  }
+  if (!rows.length && !(internal && txt === '')) {
+    $('err').textContent = '読み込めません。個体値計算機のエクスポート形式を確認してください。'
+    return
+  }
+  if (
+    title === '入力データ' &&
+    !internal &&
+    all.length &&
+    !confirm('現在の' + all.length + '匹を入力データで置き換えますか？')
+  )
+    return false
+  if (
+    title === '入力データ' &&
+    !internal &&
+    bad.length &&
+    !confirm(bad.length + '行を読み込めません。正常な' + rows.length + '匹のみで置き換えますか？')
+  )
+    return false
+  // 再評価でも選択したフォームを維持するため、取り込み後はTXT形式を正本とする。
+  if (!internal) {
+    txt = rows.map((p) => p.source).join('\n')
+    rows.forEach((p, i) => {
+      p.i = i
+      if (p.current) p.current.i = i
+    })
+    format = 'txt'
+  }
+  currentExt = format
+  settings()
+  tune()
+  let changed = txt !== raw
+  if (txt !== raw) {
+    budgets = {}
+    $('q').value = $('d').value = ''
+  }
+  raw = txt
+  label = title
+  all = rank(rows, num('g'), num('z'), +$('field').value)
+  populate(changed)
+  $('stats').textContent = title + '　' + all.length + ' 匹'
+  $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
+  $('err').textContent = ''
+  report()
+  $('importer').close()
+  draw()
+  if (!all.length)
+    $('status').textContent =
+      'ボックスは空です。「＋ 手動登録」または「ボックス管理・読込」から追加できます。'
+  return true
+}
+function draw() {
+  $('plan').textContent = ''
+  let k = $('sort').value,
+    q = $('q').value.trim().toLowerCase()
+  view = all
+    .filter(
+      (p) =>
+        (!$('d').value || p.d === $('d').value) &&
+        [p.nick, dest(p), p.s, p.b, job(p), p.ings, p.pat, names[p.N], ...p.ss.map((j) => subs[j])]
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+    )
+    .sort((a, b) => (k === 'i' ? a.i - b.i : b[k] - a[k] || b.q - a.q || a.i - b.i))
+  $('count').textContent = view.length + ' 匹を表示'
+  $('cards').innerHTML = keys
+    .map((key, i) => {
+      let p = view.reduce((a, b) => (!a || b[key] > a[key] ? b : a), null)
+      return (
+        '<article style="--c:' +
+        colors[i] +
+        '"><small>' +
+        titles[i] +
+        ' 優先候補</small>' +
+        (p && p[key]
+          ? '<b>' +
+            name(p) +
+            '　' +
+            p[key] +
+            ' 点</b>' +
+            p.orig +
+            ' ・ Lv.' +
+            p.L +
+            '　<button onclick="show(' +
+            p.i +
+            ')">詳細</button>'
+          : '<b>対象なし</b>') +
+        '</article>'
+      )
+    })
+    .join('')
+  $('head').innerHTML =
+    '<tr>' +
+    [
+      '個体 / 進化想定',
+      '現在',
+      '役割',
+      '総合',
+      '編成差',
+      '短期 / 効率Lv',
+      '長期 / 目標Lv',
+      '系統アメ / 到達Lv',
+      '金種',
+      '銀種',
+      '代替不足',
+      '適性',
+    ]
+      .map((title, i) => {
+        let key = ['i', '', '', 'lv', 'delta', 'short', 'long', '', 'gold', 'silver', 'gap', 'q'][i]
+        return col(
+          simple && i === 6 ? '次の目標' : simple && i === 7 ? '長期目標' : title,
+          i,
+          simple && (i === 6 || i === 7) ? '' : key,
+          k,
+        )
+      })
+      .join('') +
+    '</tr>'
+  $('list').innerHTML = view
+    .map((p) => {
+      let bar = (i) =>
+        '<td><b>' + p[keys[i]] + '</b><i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
+      return (
+        '<tr data-i="' +
+        p.i +
+        '" onclick="show(' +
+        p.i +
+        ')"><td><button>' +
+        name(p) +
+        '</button><small>' +
+        dest(p) +
+        '</small></td><td>Lv.' +
+        p.L +
+        '<small>SLv.' +
+        p.S +
+        '</small></td><td>' +
+        job(p) +
+        '<small>' +
+        p.d +
+        ' ・ ' +
+        p.pat +
+        '</small></td>' +
+        bar(0) +
+        '<td>' +
+        compareText(p) +
+        '</td><td>' +
+        p.short +
+        ' 点<small>' +
+        (p.best ? 'Lv.' + p.best.l + ' / ' + fmt(p.best.c) + '個' : '維持') +
+        '</small></td><td>' +
+        p.long +
+        ' 点<small>Lv.' +
+        p.goal +
+        '</small></td><td>' +
+        (p.have ?? '不明') +
+        '<small>→ Lv.' +
+        (p.afford.at(-1)?.l || p.L) +
+        '</small></td>' +
+        bar(1) +
+        bar(2) +
+        '<td>' +
+        p.gap +
+        '</td><td>' +
+        p.q +
+        '</td></tr>'
+      )
+    })
+    .join('')
+  document.querySelector('.wrap').scrollTop = 0
+}
+function sortBy(k) {
+  $('sort').value = k
+  draw()
+}
+function show(i, full = false) {
+  editIndex = i
+  if (simple && !full) return simpleDetail(all.find((x) => x.i === i))
+  let p = all.find((x) => x.i === i)
+  $('info').innerHTML =
+    '<h2>' +
+    name(p) +
+    '　Lv.' +
+    p.L +
+    '</h2><p>' +
+    dest(p) +
+    ' ・ ' +
+    names[p.N] +
+    (p.mint ? '（ミント）' : '') +
+    ' ・ ' +
+    p.b +
+    ' ／ ' +
+    groups[p.field] +
+    ' ・ ' +
+    p.d +
+    ' ・ 基準' +
+    p.t +
+    '秒</p><p>' +
+    p.pat +
+    '　' +
+    p.ings +
+    '</p><p>' +
+    p.ss
+      .map(
+        (j, k) =>
+          '<span class="' +
+          (levels[k] <= p.L ? 'tag' : 'muted') +
+          '">' +
+          levels[k] +
+          ' ' +
+          subs[j] +
+          '</span>',
+      )
+      .join('　') +
+    '</p><p class="note">適性 ' +
+    p.now +
+    ' → ' +
+    p.q +
+    '（Lv70）　代替不足 ' +
+    p.gap +
+    '<br>' +
+    p.why +
+    '<br>EX時間 ×' +
+    p.time +
+    '　短期 ' +
+    p.short +
+    ' 点 ／ 長期 ' +
+    p.long +
+    ' 点<br>競合例　' +
+    (p.peers
+      .slice(0, 4)
+      .map((x) => name(x) + ' Lv.' + x.L)
+      .join('、') || 'なし') +
+    (p.food && !p.good ? '<br>AAA・ABB以外のためレベル点を大幅減点' : '') +
+    '</p>' +
+    '<p><b>金種 ' +
+    p.gold +
+    ' 点</b>　' +
+    p.s +
+    ' ' +
+    p.S +
+    ' / ' +
+    p.max +
+    '　進化＋' +
+    p.steps +
+    '、今後のサブ＋' +
+    p.future +
+    ' を見込み、残り <strong>' +
+    p.need +
+    ' 個</strong>' +
+    (p.alt ? '<br>同じ役割の比較候補　' + name(p.alt) + '（' + p.alt.name + '）' : '') +
+    '</p><p><b>銀種 ' +
+    p.silver +
+    ' 点</b>　' +
+    (p.opts.join('、') || '現在の対象なし') +
+    '</p>' +
+    (p.opts.length
+      ? '<small>各候補が等確率と仮定。手持ち内で下記の候補価値60以上を1回以上引く確率 ' +
+        Math.round(p.odds * 100) +
+        '%。</small>'
+      : '') +
+    breakdown(p) +
+    teamDetails(p) +
+    paceDetails(p) +
+    evolutions(p) +
+    '<hr><h3>長期 Lv.' +
+    p.goal +
+    '　' +
+    (p.end ? fmt(p.end.c) + '個 / かけら ' + fmt(p.end.h) : '維持') +
+    '</h3><p>' +
+    p.fam +
+    ' ' +
+    (p.have ?? '不明') +
+    '個 ＋ ' +
+    p.kind +
+    '換算 ' +
+    p.unit +
+    '個 ＋ ばんのう換算 ' +
+    p.univ +
+    '個</p>' +
+    (p.free
+      ? '<p>予算無制限で効率最高 Lv.' +
+        p.free.l +
+        '　長期目標への不足 ' +
+        (p.total == null ? '不明' : Math.max(0, (p.end?.c || 0) - p.total) + '個') +
+        '</p>'
+      : '') +
+    (p.free
+      ? '<label>この個体に使えるアメ <input type="number" min="0" id="candy" placeholder="無制限" value="' +
+        (budgets[i] ?? p.total ?? '') +
+        '" oninput="calc(' +
+        i +
+        ')"> 個</label><div id="budget"></div><small>経験値タイプ ' +
+        [600, 900, 1080, 1320][p.type] +
+        ' ／ 現在Lv内のEXPは0。進化費用を除く。</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>かけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
+      : '')
+  if (p.free) calc(i)
+  if (!$('detail').open) $('detail').showModal()
+}
+function calc(i) {
+  let p = all.find((x) => x.i === i),
+    c = $('candy').value === '' ? Infinity : num('candy')
+  budgets[i] = isFinite(c) ? c : ''
+  let ok = p.choices.filter((x) => x.c <= c && x.h <= cfg.shards),
+    best = ok.reduce((a, b) => (!a || a.value < b.value ? b : a), null)
+  $('budget').innerHTML = best
+    ? '到達上限 Lv.' +
+      ok.at(-1).l +
+      '　<strong>予算内推奨 Lv.' +
+      best.l +
+      ' ／ ' +
+      fmt(best.c) +
+      '個</strong>'
+    : '次のLvまでアメ不足 ' +
+      Math.max(0, p.choices[0].c - c) +
+      '個 ／ かけら不足 ' +
+      Math.max(0, p.choices[0].h - cfg.shards)
+  $('cost').innerHTML = p.choices
+    .map(
+      (x) =>
+        '<tr class="' +
+        (x === best ? 'tag' : x.c > c ? 'muted' : '') +
+        '"><td>' +
+        x.l +
+        (x === best ? ' ★' : '') +
+        '</td><td>' +
+        fmt(x.c) +
+        '</td><td>' +
+        x.boosted +
+        '</td><td>' +
+        fmt(x.h) +
+        '</td><td>' +
+        (subs[p.ss[levels.indexOf(x.l)]] || ([30, 60].includes(x.l) ? '食材枠' : '―')) +
+        '</td></tr>',
+    )
+    .join('')
+}
+
+function report() {
+  let n = Object.keys(summary.ready).length
+  $('meta').textContent =
+    cfg.warn ||
+    '鍋 ' +
+      cfg.pot +
+      '　／　EX ' +
+      Math.round(cfg.weight * 100) +
+      '% ' +
+      (cfg.fav.length ? '週の好物指定' : 'タイプ分散のみ') +
+      '　／　ブースト枠 ' +
+      cfg.limit +
+      ' 個' +
+      (cfg.limit ? '（EXP ×2・かけら ×' + cfg.multi + '）' : '') +
+      '　／　ばんのう換算 ' +
+      fmt(inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100) +
+      ' 個'
+  $('foodTitle').textContent =
+    '食材担当 ' + n + ' / ' + foodList.length + ' 種　・　鍋に入る上位料理と不足食材'
+  $('foods').innerHTML =
+    '<p>' +
+    summary.menu.map((x) => x[1] + '（' + x[2] + '）').join(' ／ ') +
+    '</p><table><tr><th>食材</th><th>上位料理 各1食の合計</th><th>Lv60以上の担当候補</th></tr>' +
+    foodList
+      .slice()
+      .sort((a, b) => (summary.usage[b] || 0) - (summary.usage[a] || 0))
+      .map(
+        (k) =>
+          '<tr><td>' +
+          k +
+          '</td><td>' +
+          (summary.usage[k] || 0) +
+          '</td><td>' +
+          (summary.ready[k]?.map((x) => name(x) + '・' + x.b).join(' / ') ||
+            '専任なし ' +
+              all
+                .filter((p) => p.L >= 60 && p.ings.split(' / ').includes(k))
+                .map((p) => '・' + name(p) + ' ' + p.pat)
+                .join('')) +
+          '</td></tr>',
+      )
+      .join('') +
+    '</table>'
+}
+function evolutions(p) {
+  if (p.f || ![133, 280, 281, 79].includes(p.id)) return ''
+  let old = summary,
+    options = (p.id === 133 ? [134, 135, 136, 196, 197, 470, 471, 700] : p.id === 79 ? [80, 199] : [282, 475])
+      .map((id) => {
+        let v = [
+          1 + 16 * id,
+          p.L * 64 + 8192 * ['AAA', 'AAB', 'AAC', 'ABA', 'ABB', 'ABC'].indexOf(p.pat),
+          4 * (Math.min(cap(db[id][6]), p.S + (p.id === 280 ? 2 : 1)) - 1) + 64 * p.N + 2048 * p.ss[0],
+          p.ss[1] + 32 * p.ss[2] + 1024 * p.ss[3] + 32768 * p.mint,
+          p.ss[4],
+        ]
+        let x = parse(
+          btoa(String.fromCharCode(...v.flatMap((t) => [t & 255, t >> 8]).slice(0, 9))),
+          p.i,
+          false,
+        )
+        rank([...all.filter((y) => y !== p).map((y) => ({ ...y })), x], num('g'), num('z'), +$('field').value)
+        return {
+          x,
+          value: score(
+            0.55 * x.gap +
+              0.45 * x.q +
+              40 * (1 / x.time - 1) * cfg.weight -
+              (x.r === '食材補助' ? summary.coverage * 25 : 0),
+          ),
+        }
+      })
+      .sort((a, b) => b.value - a.value)
+  summary = old
+  return (
+    '<p class="note">進化候補（不足55%・適性45%にEXと食材補正、性別・進化条件は要確認）<br>' +
+    options.map(({ x, value }) => x.name + ' ' + value + '点 / ' + x.r).join('<br>') +
+    '</p>'
+  )
+}
+function allocate() {
+  let bank = { ...inventory },
+    limit = cfg.limit,
+    h = cfg.shards,
+    used = 0,
+    done = new Set(),
+    list = []
+  for (let p of view) {
+    if (done.has(p.fam) || p.have == null || p.goal <= p.L || !p.lv) continue
+    let keys = cfg.use
+      ? [...[p.kind + 'S', p.kind + 'M'], ...(cfg.use === 2 ? ['ばんのうS', 'ばんのうM', 'ばんのうL'] : [])]
+      : []
+    let sizes = [4, 25, 3, 20, 100],
+      cash = p.have + keys.reduce((s, k, i) => s + (bank[k] || 0) * sizes[i], 0)
+    let x = pricing(p, limit)
+      .filter((x) => x.l <= p.goal && x.c <= cash && x.h <= h)
+      .at(-1)
+    if (!x) continue
+    let left = x.c - p.have,
+      spend = []
+    keys.forEach((k, i) => {
+      if (left <= 0 || !bank[k]) return
+      let n = Math.min(bank[k], Math.ceil(left / sizes[i]))
+      bank[k] -= n
+      left -= n * sizes[i]
+      spend.push(k + '×' + n)
+    })
+    done.add(p.fam)
+    h -= x.h
+    used += x.h
+    limit -= x.boosted
+    list.push(
+      '<tr><td>' +
+        name(p) +
+        '</td><td>' +
+        p.L +
+        ' → ' +
+        x.l +
+        '</td><td>' +
+        fmt(x.c) +
+        '</td><td>' +
+        x.boosted +
+        '</td><td>' +
+        fmt(x.h) +
+        '</td><td>' +
+        spend.join(' / ') +
+        '</td></tr>',
+    )
+  }
+  $('plan').innerHTML =
+    '<p>' +
+    list.length +
+    '匹 ／ 使用かけら ' +
+    fmt(used) +
+    ' ／ ブースト残り ' +
+    limit +
+    '個（在庫は変更しません）</p><table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>かけら</th><th>変換</th></tr>' +
+    list.join('') +
+    '</table>'
+}
+function download(a, title, tsv = false) {
+  let link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    new Blob(
+      [
+        '\ufeff' +
+          a
+            .map((row) =>
+              row
+                .map(
+                  (x) =>
+                    '"' +
+                    String(x ?? '')
+                      .replace(/^\s*[=+@-]/, "'$&")
+                      .replaceAll('"', '""') +
+                    '"',
+                )
+                .join(tsv ? '\t' : ','),
+            )
+            .join('\r\n'),
+      ],
+      { type: 'text/plain' },
+    ),
+  )
+  link.download = title + (tsv ? '.tsv' : '.csv')
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+function save(tsv = false) {
+  download(
+    [
+      [
+        '登録名',
+        '種',
+        'Lv',
+        '評価種',
+        '役割',
+        '型',
+        '総合',
+        '短期',
+        '効率Lv',
+        '長期',
+        '目標Lv',
+        '目標アメ',
+        '目標かけら',
+        '系統在庫',
+        '到達Lv',
+        '金種点',
+        '金種残り',
+        '銀種点',
+        '抽選候補',
+        '代替不足',
+        '適性70',
+        '根拠',
+        '通常食材/日',
+        '発動/日',
+        '比較役割',
+        '基準',
+        '入替時',
+        '育成後',
+        '指標',
+      ],
+      ...view.map((p) => [
+        p.nick,
+        p.orig,
+        p.L,
+        p.name,
+        job(p),
+        p.pat,
+        p.lv,
+        p.short,
+        p.best?.l || p.L,
+        p.long,
+        p.goal,
+        p.end?.c || 0,
+        p.end?.h || 0,
+        p.have,
+        p.afford.at(-1)?.l || p.L,
+        p.gold,
+        p.need,
+        p.silver,
+        p.opts.join(' / '),
+        p.gap,
+        p.q,
+        p.why,
+        dec(p.today.ingr, 2),
+        dec(p.today.triggers, 2),
+        p.cmp?.r,
+        p.cmp?.v0,
+        p.cmp?.v1,
+        p.cmp?.v2,
+        p.cmp?.k,
+      ]),
+    ],
+    '育成優先度',
+    tsv,
+  )
+}
+let itemKeys = Object.keys(inventory)
+function openStock() {
+  $('stockRows').innerHTML = itemKeys
+    .map(
+      (k, i) =>
+        '<label class="' +
+        (inventory[k] == null ? 'warn' : '') +
+        '">' +
+        k +
+        '<input id="inv' +
+        i +
+        '" type="number" min="0" placeholder="不明" value="' +
+        (inventory[k] ?? '') +
+        '"></label>',
+    )
+    .join('')
+  $('stock').showModal()
+}
+function collect() {
+  return itemKeys.map((k, i) => [k, $('inv' + i).value === '' ? null : num('inv' + i)])
+}
+function commit() {
+  Object.assign(inventory, Object.fromEntries(collect()))
+  budgets = {}
+  $('stock').close()
+  refresh()
+  persist5()
+}
+function saveStock() {
+  download([['系統', '所持数'], ...collect()], 'アメ在庫')
+}
+$('stockFile').onchange = async (e) => {
+  let f = e.target.files[0]
+  if (!f) return
+  let n = 0
+  for (let [k, v] of table(await decodeFile(f), /tsv$/i.test(f.name) ? '\t' : ',')) {
+    let i = itemKeys.indexOf(k)
+    if (i >= 0 && /^\d*$/.test(v)) {
+      $('inv' + i).value = v
+      n++
+    }
+  }
+  $('stockMsg').textContent = n + '件を読込。反映ボタンで確定。'
+}
+function refresh() {
+  budgets = {}
+  readBox(raw, label, currentExt, true)
+}
+for (let k of ['q', 'd', 'sort']) $(k).oninput = draw
+for (let k of [
+  'g',
+  'z',
+  'field',
+  'evo',
+  'weight',
+  'ex',
+  'mainB',
+  'sub1',
+  'sub2',
+  'pot',
+  'plus',
+  'camp',
+  'meal',
+  'mode',
+  'days',
+  'shards',
+  'use',
+])
+  $(k).oninput = refresh
+
+const tips = [
+  '上段はニックネームまたは種名、下段は評価時の進化想定です。名前を押すと詳細が開きます。',
+  '登録時のポケモンのレベルとメインスキルレベルです。',
+  '育成で期待する主な働きです。食材型や担当きのみも確認できます。',
+  '短期と長期の育成優先度を合成した100点満点の目安です。標準は短期44%、長期56%です。',
+  '他の4匹を固定して育成後の候補を入れたときの変化率。役割ごとに指標が違います。基準値が0なら実数差です。',
+  '手持ちのアメとかけらで、成長に対して費用効率が最も良いレベルと優先度です。',
+  '資源の制限を外した場合の育成目標と優先度です。今すぐ上げる必要はありません。',
+  '上段は進化系統で共有するアメ。下段は選択中の資源と予算で、この1匹だけに使ったときの到達レベルです。',
+  'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
+  'サブスキルのたねの優先度です。今強化できる候補と当たりやすさを評価します。',
+  '高いほど、同じ役割を任せられる育成済みの仲間が少ないと評価しています。',
+  'Lv70時点の性格・サブスキル・速度から見た役割への適性です。育成費用は含みません。',
+  '手動指定を先に確保し、自動枠は上から順に埋めます。他の指定枠と同じ個体や同時に編成できない特別なポケモンは候補から外れます。自動枠は再選出されます。',
+  'きのみ系はきのみ得意、オール、きのみ技、またはLv70までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
+  '回収なしの時間帯は途中でタップせず終了時にまとめて回収します。両方ともなしなら24時間の最後に1回です。所持上限0は無制限のため、主にスキルのストックに影響します。',
+  '3つの好物を指定すると、通常とEXの比率に応じておてつだい時間と競合を補正します。未指定ならタイプ分散だけを評価します。',
+  '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
+  '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
+]
+function hint(i) {
+  return (
+    '<button type="button" class="hint" data-help="' +
+    i +
+    '" aria-label="説明を表示" aria-expanded="false">?</button>'
+  )
+}
+let anchor = null,
+  pinnedHelp = false
+function closeHelp() {
+  if (anchor) {
+    anchor.setAttribute('aria-expanded', 'false')
+    anchor.removeAttribute('aria-describedby')
+  }
+  anchor = null
+  pinnedHelp = false
+  $('bubble').hidden = true
+}
+function showHelp(btn, sticky = false) {
+  if (!btn) return
+  closeHelp()
+  let pop = $('bubble')
+  anchor = btn
+  pinnedHelp = sticky
+  btn.setAttribute('aria-expanded', 'true')
+  btn.setAttribute('aria-describedby', 'bubble')
+  pop.textContent = tips[Number(btn.dataset.help)]
+  pop.hidden = false
+  let r = btn.getBoundingClientRect(),
+    w = pop.offsetWidth,
+    h = pop.offsetHeight
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'
+  pop.style.top = Math.max(8, r.bottom + h + 14 <= innerHeight ? r.bottom + 7 : r.top - h - 7) + 'px'
+}
+function wireHelp() {
+  document.addEventListener('pointerover', (e) => {
+    let b = e.target.closest('[data-help],th[data-info]')
+    if (!pinnedHelp && b && e.pointerType === 'mouse')
+      showHelp(b.matches('th') ? b.querySelector('.hint') : b)
+  })
+  document.addEventListener('pointerout', (e) => {
+    let b = e.target.closest('th[data-info]') || e.target.closest('.hint')
+    if (!pinnedHelp && b && !b.contains(e.relatedTarget)) closeHelp()
+  })
+  document.addEventListener('focusin', (e) => {
+    if (e.target.matches('.hint') && !pinnedHelp) showHelp(e.target)
+  })
+  document.addEventListener('focusout', (e) => {
+    if (e.target === anchor) closeHelp()
+  })
+  document.addEventListener('click', (e) => {
+    let b = e.target.closest('.hint')
+    if (!b || (b === anchor && pinnedHelp)) closeHelp()
+    else showHelp(b, true)
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeHelp()
+  })
+  document.addEventListener('scroll', closeHelp, true)
+  window.addEventListener('resize', closeHelp)
+}
+let simple = false,
+  priorSort = 'lv'
+function toggleView() {
+  simple = !simple
+  document.body.classList.toggle('simple', simple)
+  $('simpleToggle').textContent = simple ? '詳細表示' : 'かんたん表示'
+  $('simpleToggle').setAttribute('aria-pressed', String(simple))
+  if (simple) {
+    priorSort = $('sort').value
+    if (!['lv', 'gold', 'silver', 'i'].includes(priorSort)) $('sort').value = 'lv'
+  } else $('sort').value = priorSort
+  draw()
+}
+function col(title, i, key, k) {
+  let sorted = k === key
+  return (
+    '<th data-info="' +
+    i +
+    '" ' +
+    (key ? 'aria-sort="' + (sorted ? (k === 'i' ? 'ascending' : 'descending') : 'none') + '"' : '') +
+    '>' +
+    (key
+      ? '<button class="sortButton" data-k="' +
+        key +
+        '" onclick="sortBy(this.dataset.k)">' +
+        title +
+        (sorted ? (k === 'i' ? ' ▲' : ' ▼') : '') +
+        '</button>'
+      : title) +
+    ' ' +
+    hint(i) +
+    '</th>'
+  )
+}
+function simpleDetail(p) {
+  $('info').innerHTML =
+    '<h2>' +
+    name(p) +
+    '　Lv.' +
+    p.L +
+    '</h2><p>' +
+    dest(p) +
+    ' ・ ' +
+    job(p) +
+    '</p><div class="note"><b>総合 ' +
+    p.lv +
+    '点</b><br>' +
+    (p.best
+      ? '次の目標　Lv.' + p.best.l + ' ／ アメ ' + fmt(p.best.c) + '個・かけら ' + fmt(p.best.h)
+      : '今は現在のレベルを維持') +
+    '<br>長期目標　Lv.' +
+    p.goal +
+    '</div><p>金種 ' +
+    p.gold +
+    '点　銀種 ' +
+    p.silver +
+    '点</p><p>' +
+    p.why +
+    '</p><button onclick="show(' +
+    p.i +
+    ',true)">詳しい計算を見る</button>'
+  $('detail').showModal()
+}
+
+wireHelp()
+function resetSlots() {
+  started = false
+  $('compareSlot').value = ''
+  refresh()
+}
+const adv = { qualityW: 57, quickW: 44, stackW: 35, varieties: 3, limitFood: 49, weakW: 63 }
+function resetWeights() {
+  for (let [k, v] of Object.entries(adv)) $(k).value = v
+  refresh()
+}
+for (let id of [
+  ...Object.keys(adv),
+  'horizon',
+  'goldPlan',
+  'pieceS',
+  'pieceM',
+  'pieceL',
+  'rateS',
+  'rateM',
+  'rateL',
+  'usePile',
+  'energy',
+  'night',
+  'gather',
+  'noDay',
+  'noNight',
+  'capInv',
+  'buff',
+  'pity',
+])
+  $(id).oninput = refresh
+let editIndex = null,
+  monDraft,
+  whichPick
+function natureInfo(n) {
+  if (n < 5) return '補正なし'
+  let stats = ['おてつだいスピード', 'げんき回復', '食材', 'メインスキル', 'EXP']
+  let down = [
+    [5, 9, 17, 21],
+    [10, 13, 18, 22],
+    [6, 11, 14, 19],
+    [7, 12, 15, 23],
+    [8, 16, 20, 24],
+  ].findIndex((g) => g.includes(n))
+  return '↑ ' + stats[[1, 4, 0, 3, 2][Math.floor((n - 5) / 4)]] + '　↓ ' + stats[down]
+}
+function tint5(j) {
+  return j < 7 ? 'tGold' : j < 13 ? 'tBlue' : 'tWhite'
+}
+function editMon(i = null) {
+  let p = all.find((x) => x.i === i)
+  monDraft = {
+    i,
+    key: p ? p.id + 4096 * p.f : 0,
+    N: p?.N ?? 0,
+    ss: p ? [...p.ss] : Array(5).fill(31),
+    source: p?.source,
+  }
+  $('mTitle').textContent = p ? '個体を編集' : '手動登録'
+  $('mSubmit').textContent = p ? '変更を保存' : 'ボックスに追加'
+  $('mNick').value = p?.nick || ''
+  $('mLv').value = p?.L || 1
+  $('mMint').checked = !!p?.mint
+  $('mRb').selectedIndex = p?.ribbon || 0
+  $('mErr').textContent = ''
+  renderSpecies(p?.S, p?.pat)
+  renderTraits()
+  $('detail').close()
+  $('manual').showModal()
+  if (!p) pick(-2)
+}
+function renderSpecies(sl = 1, pat = 'AAA') {
+  let d = db[monDraft.key],
+    special = [151, 491].includes(monDraft.key % 4096)
+  $('mSpecies').textContent = d
+    ? formLabel(monDraft.key) + '　｜　' + d[1] + '得意 ・ ' + d[2]
+    : 'ポケモンを選択'
+  $('mSkill').textContent = d ? d[6] : 'メインスキル'
+  $('mSl').innerHTML = Array.from(
+    { length: d ? Math.max(sl, cap(d[6])) : 1 },
+    (_, i) => '<option value="' + (i + 1) + '">Lv.' + (i + 1) + '</option>',
+  ).join('')
+  $('mSl').value = String(sl)
+  $('mFood').disabled = !d || special
+  $('mFood').innerHTML = !d
+    ? ''
+    : special
+      ? '<option>特殊食材は評価外</option>'
+      : patterns5
+          .map((v, j) =>
+            v.includes('C') && d[5] === '―'
+              ? ''
+              : '<option value="' +
+                j +
+                '">' +
+                v +
+                '　' +
+                [...v].map((c) => d[3 + 'ABC'.indexOf(c)]).join(' / ') +
+                '</option>',
+          )
+          .join('')
+  $('mFood').value = String(Math.max(0, patterns5.indexOf(pat)))
+}
+function renderTraits() {
+  $('mNature').innerHTML =
+    names[monDraft.N] +
+    '<small>' +
+    ($('mMint').checked ? 'ミント使用・補正なし' : natureInfo(monDraft.N)) +
+    '</small>'
+  $('mSubs').innerHTML = monDraft.ss
+    .map(
+      (j, i) =>
+        '<button class="' +
+        tint5(j) +
+        '" type="button" onclick="pick(' +
+        i +
+        ')"><span>Lv.' +
+        levels[i] +
+        '</span>' +
+        (fullSubs[j] || '＋ 選択') +
+        '</button>',
+    )
+    .join('')
+}
+function pick(i) {
+  whichPick = i
+  $('pickTitle').textContent =
+    i === -2 ? 'ポケモン選択 ・ 図鑑順' : i === -1 ? 'せいかくを選択' : 'Lv.' + levels[i] + ' のサブスキル'
+  $('mFind').value = ''
+  $('mFind').placeholder = i === -2 ? '名前・図鑑番号・得意・スキルで検索' : '名前や効果で検索'
+  listChoices()
+  $('picker').showModal()
+  $('mFind').focus()
+}
+function kana5(v) {
+  return v
+    .normalize('NFKC')
+    .toUpperCase()
+    .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 96))
+    .replace(/\s/g, '')
+}
+function listChoices() {
+  let i = whichPick,
+    q = kana5($('mFind').value),
+    now = i === -2 ? monDraft.key : i === -1 ? monDraft.N : monDraft.ss[i]
+  let keys = i === -2 ? dex5 : i === -1 ? names.map((_, j) => j) : [31, ...fullSubs.map((_, j) => j)]
+  $('mChoices').innerHTML =
+    keys
+      .map((j) => {
+        let d = db[j],
+          title = i === -2 ? formLabel(j) : i === -1 ? names[j] : fullSubs[j] || '未定に戻す',
+          used = i >= 0 && j !== 31 && j !== now && monDraft.ss.includes(j)
+        let sub =
+          i === -2
+            ? 'No.' + String(j % 4096).padStart(4, '0') + ' ・ ' + d[1]
+            : i === -1
+              ? natureInfo(j)
+              : used
+                ? 'Lv.' + levels[monDraft.ss.indexOf(j)] + ' で選択済み'
+                : ''
+        if (!kana5(title + sub + (i === -2 ? d[6] + d[2] : i >= 0 ? subs[j] : '')).includes(q)) return ''
+        return (
+          '<button type="button" class="' +
+          (i >= 0 ? tint5(j) : '') +
+          '" aria-pressed="' +
+          (j === now) +
+          '" ' +
+          (used ? 'disabled' : '') +
+          ' onclick="choose5(' +
+          j +
+          ')">' +
+          title +
+          '<small>' +
+          sub +
+          '</small></button>'
+        )
+      })
+      .join('') || '候補がありません'
+  $('mChoices').scrollTop = 0
+}
+function choose5(j) {
+  if (whichPick === -2) {
+    if (j !== monDraft.key) {
+      monDraft.key = j
+      monDraft.source = null
+      renderSpecies()
+    }
+  } else if (whichPick === -1) monDraft.N = j
+  else monDraft.ss[whichPick] = j
+  $('picker').close()
+  renderTraits()
+  $('mErr').textContent = ''
+}
+function encode5() {
+  let { key, N, ss, source } = monDraft,
+    id = key % 4096,
+    my = [151, 491].includes(id),
+    old = source ? atob(source.split('@')[0].replaceAll('-', '/')) : ''
+  let w = [
+    1 + 16 * id,
+    (key >> 12) + 64 * num('mLv') + 8192 * (my ? old.charCodeAt(3) >> 5 : num('mFood')),
+    (old.charCodeAt(4) & 3) + 4 * (num('mSl') - 1) + 64 * N + 2048 * ss[0],
+    ss[1] + 32 * ss[2] + 1024 * ss[3] + 32768 * Number($('mMint').checked),
+    ss[4] + 32 * $('mRb').selectedIndex,
+  ]
+  let data =
+    String.fromCharCode(...w.flatMap((v) => [v & 255, v >> 8]).slice(0, 9)) +
+    (my ? old.slice(9) || '\0\0\0' : '')
+  return (
+    btoa(data).replaceAll('/', '-') +
+    '@' +
+    $('mNick')
+      .value.trim()
+      .replace(/[\r\n]/g, ' ')
+  )
+}
+function records5() {
+  return [...all].sort((a, b) => a.i - b.i).map((p) => p.source)
+}
+function deleteMon(i) {
+  const p = all.find((x) => x.i === i)
+  if (
+    !p ||
+    !confirm(
+      (p.nick ? p.nick + '・' : '') +
+        p.orig +
+        ' Lv.' +
+        p.L +
+        ' を1匹削除しますか？\n在庫は残ります。編成は再計算されます。',
+    )
+  )
+    return
+  const codes = all
+    .filter((x) => x.i !== i)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.source)
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true)) return
+  $('detail').close()
+  $('info').replaceChildren()
+  editIndex = null
+  $('status').textContent = p.orig + ' を削除しました。残り ' + all.length + ' 匹'
+  persist5()
+}
+function saveMon() {
+  if (!monDraft.key) {
+    $('mErr').textContent = 'ポケモンを選択してください。'
+    return
+  }
+  let code = encode5()
+  try {
+    parse(code, 0, false)
+  } catch {
+    $('mErr').textContent = 'レベル・スキル・食材を確認してください。'
+    return
+  }
+  let codes = records5(),
+    pos = [...all].sort((a, b) => a.i - b.i).findIndex((p) => p.i === monDraft.i)
+  codes[pos < 0 ? codes.length : pos] = code
+  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true)) {
+    $('manual').close()
+    $('status').textContent =
+      (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
+    persist5()
+  }
+}
+
+const stock5 = ['g', 'z', 'shards', 'pieceS', 'pieceM', 'pieceL']
+function storageKeys(path) {
+  const base = 'pokesleep-public-v1:' + path.replace(/\/index\.html$/, '/')
+  return [base, base.endsWith('/') ? base + 'index.html' : null]
+}
+const [store5, legacyKey] = storageKeys(location.pathname)
+let legacyRecord = null
+function exportLegacy(json = false) {
+  const body = json ? legacyRecord : JSON.parse(legacyRecord).box.join('\n')
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
+  link.download = json ? 'LegacyStockAndBox.json' : 'LegacyBox.txt'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+}
+function persist5() {
+  try {
+    localStorage.setItem(
+      store5,
+      JSON.stringify({
+        box: records5(),
+        items: inventory,
+        counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
+      }),
+    )
+    $('storeMsg').textContent = ''
+  } catch {
+    $('storeMsg').textContent =
+      'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
+  }
+}
+function boot5() {
+  let saved
+  try {
+    const current = localStorage.getItem(store5)
+    const old = legacyKey && localStorage.getItem(legacyKey)
+    saved = JSON.parse(current ?? old)
+    legacyRecord = current !== null && old && current !== old ? old : null
+    $('legacyNotice').hidden = !legacyRecord
+    if (current !== null && current === old && legacyKey) localStorage.removeItem(legacyKey)
+    if (current === null && old && Array.isArray(saved?.box) && saved.items && Array.isArray(saved.counts)) {
+      // 元のキーは新しいキーへの書き込みを確認してから削除する。
+      try {
+        localStorage.setItem(store5, old)
+        if (localStorage.getItem(store5) === old && localStorage.getItem(legacyKey) === old)
+          localStorage.removeItem(legacyKey)
+      } catch {
+        $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、TXTで控えてください。'
+      }
+    }
+  } catch {
+    $('storeMsg').textContent = '保存データを参照できません。初期データで開きました。'
+  }
+  if (saved && Array.isArray(saved.box) && saved.items && Array.isArray(saved.counts)) {
+    for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
+    stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
+    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true))
+      $('storeMsg').textContent = '保存データの復元に失敗しました。'
+  } else readBox('', 'マイボックス', 'txt', true)
+  if (!simple) toggleView()
+}
+function import5() {
+  let txt = $('paste').value
+  if (readBox(txt, '入力データ', ext)) {
+    persist5()
+    $('formChoices').replaceChildren()
+    $('paste').value = $('file').value = ''
+    ext = ''
+  }
+}
+function wipeBox() {
+  let stocks = $('wipeStock').checked
+  if (
+    !confirm(
+      '現在のボックス全' +
+        all.length +
+        '匹と編成' +
+        (stocks ? '、アメ・たね・かけら・かたまりの在庫' : '') +
+        'を削除しますか？\nこの操作は取り消せません。',
+    )
+  )
+    return
+  if (stocks) {
+    for (let k of itemKeys) inventory[k] = null
+    for (let id of stock5) $(id).value = 0
+    $('stockRows').replaceChildren()
+    $('stockMsg').textContent = $('stockFile').value = ''
+  }
+  $('formChoices').replaceChildren()
+  $('paste').value = $('file').value = ''
+  ext = ''
+  $('wipeStock').checked = false
+  document.querySelectorAll('#importer details').forEach((d) => (d.open = false))
+  $('info').innerHTML = ''
+  monDraft = null
+  editIndex = null
+  started = false
+  $('compareSlot').value = ''
+  readBox('', 'マイボックス', 'txt', true)
+  persist5()
+}
+function backupBox() {
+  if (!all.length) {
+    $('err').textContent = '保存する個体がありません。'
+    return
+  }
+  let a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([records5().join('\n')], { type: 'text/plain;charset=utf-8' }))
+  a.download = 'SleepBox.txt'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+for (let id of stock5) $(id).addEventListener('change', persist5)
+boot5()

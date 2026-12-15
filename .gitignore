@@ -6,3 +6,12 @@
 !/MAINTENANCE.md
 !/check.cjs
 !/.nojekyll
+!/species.js
+!/rates.js
+!/game-data.js
+!/recipes.js
+!/scoring.js
+!/import.js
+!/app.js
+!/style.css
+!/check_ui.py
