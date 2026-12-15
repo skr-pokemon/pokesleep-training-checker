@@ -616,7 +616,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   draw()
   if (!all.length)
     $('status').textContent =
-      'ボックスは空です。右下の「＋」で手動登録するか、「ボックス管理・読込」から追加してください。'
+      'ボックスは空です。右下の「＋」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
   return true
 }
 function draw() {

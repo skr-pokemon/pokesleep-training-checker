@@ -702,6 +702,25 @@ footer { margin-top: 20px }
 #confirmZeros { margin-top: 10px; font-size: 13px }
 #coverage { padding: 9px 12px; margin: 10px 0; font-size: 14px }
 #coverageValue { color: #106ac5 }
-.scanLink { display:inline-block; color:#09675c; font-weight:bold; padding:10px 14px; background:#e6f6f1; border-radius:12px; margin:8px 0; text-decoration:none }
 #normalFood[hidden],#specialFood[hidden] { display:none }
 #specialSlots label { display:grid; grid-template-columns:4em minmax(0,1fr); align-items:center }
+
+#addMethod {
+  position: fixed;
+  inset: auto calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  width: min(320px, 92vw);
+  padding: 16px;
+  box-shadow: 0 8px 30px #10395a33;
+}
+#addMethod .line {display:flex;justify-content:space-between;align-items:center}
+#addMethod .method {
+  display:block; width:100%; text-align:left; padding:14px 16px;
+  font-weight:bold;font-size:16px;line-height:1.4; color:#105eae; background:#edf6ff;
+  border:1px solid #b6dafb; border-radius:12px; margin-top:10px; text-decoration:none;
+}
+#addMethod .method::after {content:'';float:right;width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin:7px 3px 0 0}
+#addMethod .method:hover {background:#d9ecff}
+#scanPanel.dragging {background:#d4f5e9;outline:3px dashed #096f64}
+.dropHint {display:none}
+@media (any-pointer:fine) { .dropHint {display:inline;font-weight:normal;font-size:14px} }

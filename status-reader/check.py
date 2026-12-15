@@ -123,7 +123,15 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
 def test(page, args, expected, numeric=None):
     import base64
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
-    page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
+    if page.viewport_size['width']==1024:
+        page.evaluate("""async jpg=>{
+            const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
+            const dt=new DataTransfer()
+            dt.items.add(file)
+            document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
+        }""",base64.b64encode(data).decode())
+    else:
+        page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
     page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
@@ -296,10 +304,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     print('PASS 257 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
+    for types,warning in [(['text/plain'],'画像ファイル'),(['image/png']*2,'1枚ずつ')]:
+        page.evaluate("""types=>{
+            const dt=new DataTransfer()
+            types.forEach(type=>dt.items.add(new File(['test'],'x',{type})))
+            document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
+        }""",types)
+        assert warning in page.inner_text('#message')
     page.set_default_timeout(6000)
     page.set_viewport_size(dict(width=390,height=844))
     for index,key in enumerate([23,151,491]):
         if index:
+            page.click('#addMon')
             page.click('.scanLink')
         args=[False,1,'14','ゆうかん',[],0,False,True,False,None,'ABA勇敢','ABA']
         test(page,args,['14','ゆうかん']+['']*5)

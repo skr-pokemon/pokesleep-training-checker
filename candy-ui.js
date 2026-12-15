@@ -111,10 +111,7 @@ function stockTab(tab) {
   $('stock').addEventListener('close', () => {
     job++
   })
-  $('candyImages').onchange = async (event) => {
-    const files = Array.from(event.target.files)
-    event.target.value = ''
-    if (!files.length) return
+  imageInput($('candyImages'), $('scanPanel'), msg, async files => {
     const other = $('otherTab').getAttribute('aria-pressed') === 'true'
     const id = ++job
     const results = []
@@ -152,5 +149,5 @@ function stockTab(tab) {
     update()
     review.showModal()
     review.scrollTop = 0
-  }
+  })
 })()

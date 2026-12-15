@@ -80,9 +80,7 @@ function row(ctx,field,i) {
   else rows.append(label)
 }
 
-file.onchange = async () => {
-  const imageFile = file.files[0]
-  if (!imageFile) return
+imageInput(file, file.parentElement, message, async ([imageFile]) => {
   reset()
   const id = serial
   message.textContent = '画像を読み取っています…'
@@ -117,7 +115,7 @@ file.onchange = async () => {
     URL.revokeObjectURL(url)
     canvas.width = 0
   }
-}
+})
 
 function showFood(result) {
   const header = document.createElement('div')

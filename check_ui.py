@@ -128,7 +128,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#mSubmit")
         p.reload()
         assert p.evaluate("all[0].nick") == "edit"
-        p.get_by_role("button", name="手動登録", exact=True).click()
+        add.click()
+        assert p.is_visible("#addMethod .scanLink") and not p.is_visible("#manual")
+        p.keyboard.press("Escape")
+        assert p.is_hidden("#addMethod")
+        add.click()
+        p.get_by_role("button", name="手入力", exact=True).click()
         p.fill("#mFind", "フシギダネ")
         p.locator("#mChoices button").first.click()
         p.click("#mSubmit")
@@ -173,8 +178,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.87))
             files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
           }
-          $('candyImages').files=files.files
-          $('candyImages').dispatchEvent(new Event('change'))
+          if (innerWidth > 1000) {
+            const zone=$('scanPanel')
+            for (const type of ['dragover','drop']) {
+              const event=new DragEvent(type,{dataTransfer:files,bubbles:true,cancelable:true})
+              zone.dispatchEvent(event)
+              if (!event.defaultPrevented || zone.classList.contains('dragging') !== (type==='dragover'))
+                throw Error('drop feedback')
+            }
+          } else {
+            $('candyImages').files=files.files
+            $('candyImages').dispatchEvent(new Event('change'))
+          }
         }"""
         p.evaluate(upload)
         p.wait_for_selector("#candyReview[open]")
@@ -217,8 +232,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))
             files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
           }
-          $('candyImages').files=files.files
-          $('candyImages').dispatchEvent(new Event('change'))
+          if (innerWidth > 1000) {
+            const zone=$('scanPanel')
+            for (const type of ['dragover','drop']) {
+              const event=new DragEvent(type,{dataTransfer:files,bubbles:true,cancelable:true})
+              zone.dispatchEvent(event)
+              if (!event.defaultPrevented || zone.classList.contains('dragging') !== (type==='dragover'))
+                throw Error('drop feedback')
+            }
+          } else {
+            $('candyImages').files=files.files
+            $('candyImages').dispatchEvent(new Event('change'))
+          }
         }"""
         p.evaluate(tools_upload)
         p.wait_for_selector("#candyReview[open]")

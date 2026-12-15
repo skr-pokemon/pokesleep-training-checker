@@ -14,7 +14,7 @@
 <section>
 <b>撮影のポイント</b>
 <p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠、最大所持数の数字が隠れないようにしてください。</p>
-<label class="pick">スクショを選択<input type="file" accept="image/*" id="file"></label>
+<label class="pick">スクショを選択<span class="dropHint"> または、ここに1枚ドロップ</span><input type="file" accept="image/*" id="file"></label>
 </section>
 <p id="message" role="status"></p>
 <section id="results" hidden>
@@ -57,5 +57,6 @@
 <script src="layout.js"></script>
 <script src="recognition.js"></script>
 <script src="ingredients.js"></script>
+<script src="../image-input.js"></script>
 <script src="ui.js"></script>
 </html>

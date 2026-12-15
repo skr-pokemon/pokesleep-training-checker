@@ -20,8 +20,12 @@
 <button onclick="exportLegacy(true)">旧在庫を含むJSONを保存</button>
 </aside><p id="storeMsg" role="alert"></p>
 <div id="boxPanel" role="tabpanel" aria-labelledby="boxTab">
-<a class="scanLink" href="./status-reader/">スクショから1匹追加</a>
-<button id="addMon" onclick="editMon()" aria-label="手動登録" title="ポケモンを手動登録">＋</button>
+<button id="addMon" onclick="$('addMethod').showModal()" aria-label="ポケモンを追加" aria-haspopup="dialog" title="ポケモンを追加">＋</button>
+<dialog id="addMethod" aria-labelledby="addTitle" closedby="any">
+<div class="line"><b id="addTitle">ポケモンを追加</b><button onclick="$('addMethod').close()" aria-label="閉じる">×</button></div>
+<button class="method" onclick="$('addMethod').close();editMon()">手入力</button>
+<a class="method scanLink" href="./status-reader/" onclick="$('addMethod').close()">スクショから入力</a>
+</dialog>
 <section>
 <div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span></div>
 <p id="status" role="status"></p>
@@ -145,6 +149,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <b>バッグの画像から取り込む　<span class="tag">試験版</span></b>
 <p id="scanHint"></p>
 <button class="primary" onclick="$('candyImages').click()">画像を選ぶ</button>
+<span class="dropHint">または、この枠に画像をドロップ（複数可）</span>
 <input hidden type="file" id="candyImages" multiple accept="image/*">
 <small>画像は端末内で処理し、保存・送信しません。</small>
 </div>
@@ -177,5 +182,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./import.js"></script>
 <script src="./app.js?v=0.4.0"></script>
 <script src="./candy-reader.js?v=0.4.0"></script>
+<script src="./image-input.js"></script>
 <script src="./candy-ui.js?v=0.4.0"></script>
 </html>

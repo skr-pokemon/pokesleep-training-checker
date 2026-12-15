@@ -56,3 +56,6 @@ summary { cursor:pointer; font-weight:bold }
 #handoff:disabled { background:#667b81 }
 #draftError { color:#a43d16 }
 [hidden] { display:none !important }
+.pick.dragging { background:#104d48; outline:3px dashed #096f64; outline-offset:3px }
+.dropHint {display:none}
+@media (any-pointer:fine) { .dropHint {display:inline;font-weight:normal;font-size:14px} }
