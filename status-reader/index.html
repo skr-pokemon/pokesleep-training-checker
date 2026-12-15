@@ -7,10 +7,10 @@
 <title>個体情報の読み取り｜ポケスリ育成推奨チェッカー 開発版</title>
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="reader.css">
-<header><div>ポケスリ育成推奨チェッカー　/　開発版</div></header>
+<header><div>ポケスリ育成推奨チェッカー　/　開発版　<a href="../" style="color:white">本体へ戻る</a></div></header>
 <main>
 <h1>個体情報の読み取り</h1>
-<p>日本語のステータス画面を1枚選んでください。画像と結果は端末内で処理し、保存やボックスへの登録は行いません。</p>
+<p>日本語のステータス画面を1枚選んでください。画像は端末内で処理します。チェッカーで「ボックスに追加」を押すまで登録されません。</p>
 <section>
 <b>撮影のポイント</b>
 <p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠、最大所持数の数字が隠れないようにしてください。</p>
@@ -23,7 +23,12 @@
 <p>切り抜きと照合し、誤りは欄内で修正できます。サブスキルは左上から右へ、表示順に並びます。</p>
 <p>ニックネームは任意です。英数字・かな・一部の漢字を試験的に読み取ります。</p>
 <div id="speciesPanel" hidden>
-<h2>ポケモンの候補</h2>
+<h2>登録するポケモン</h2>
+<p id="summary" role="status"></p><div id="matches"></div>
+<label for="chosen">種族・フォルムを確定</label>
+<select id="chosen"><option value="">候補または全種族から選択</option></select>
+<small id="choiceNote"></small>
+<details id="basis"><summary>推定の根拠と読み取りの修正</summary>
 <div id="evidence"></div>
 <label for="skillName">メインスキル名</label><select id="skillName"></select>
 <div id="duration">
@@ -31,17 +36,22 @@
 <canvas id="timeCrop"></canvas>
 <div class="line"><input aria-label="時間" type="number" inputmode="numeric" min="0" max="9">時間<input aria-label="分" type="number" inputmode="numeric" min="0" max="59">分<input aria-label="秒" type="number" inputmode="numeric" min="0" max="59">秒</div>
 <small id="timeStatus"></small></div>
-<p id="summary" role="status"></p><div id="matches"></div>
-<small id="condition"></small>
+
+<small id="condition"></small></details>
 </div>
 <div id="food"></div>
+<div id="myth" hidden>
+<b>ひらめきのたねの食材</b><p>画像を見て現在の食材を選んでください。未解放・不明の枠は計算対象外です。</p><div id="slots"></div></div>
 <div id="rows"></div>
 <details id="extra"><summary>参考値（入力不要）</summary><p id="reference"></p></details>
+<p id="draftError" role="alert"></p>
+<button id="handoff" disabled>チェッカーで登録内容を確認</button>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
 <br><small>所持数の出典　<a href="https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json">個体値計算機 for ポケモンスリープ（nitoyon 氏）</a></small>
 </main>
 <script src="../species.js"></script>
+<script src="../special-food.js"></script>
 <script src="capacity.js"></script>
 <script src="candidates.js"></script>
 <script src="layout.js"></script>

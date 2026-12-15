@@ -18,6 +18,7 @@ const el = () => ({
   add() {},
   addEventListener() {},
   setAttribute() {},
+  querySelectorAll: () => Array(3).fill({value:"0"}),
   replaceChildren() {},
   showModal() {},
   close() {},
@@ -87,7 +88,20 @@ for(const ext of ['csv','tsv']){
   const explicit=[header+',フォーム',row+',Halloween2'].join('\n').replaceAll(',',sep)
   assert.equal(unpack(explicit,false,ext).rows[0].f,12)
  }
+ const text=[header,'ミュウ,60,1,すなお,とくせんエッグ,げきからハーブ,おいしいシッポ,TEST','ダークライ,60,1,すなお,マメミート,,めざましコーヒー,TEST'].join('\n').replaceAll(',',sep)
+ const result=unpack(text,false,ext)
+ assert.equal(result.bad.length,0)
+ const [m,d]=result.rows
+ for(const p of [m,d]) p.time=fieldTime(p)
+ assert.deepEqual(m.specialSlots,[2,3,6])
+ assert.deepEqual(d.specialSlots,[3,0,8])
+ assert.deepEqual(parse(m.source,0,false).specialSlots,[2,3,6])
+ assert(!daily(m,59).food['おいしいシッポ'])
+ assert(daily(m,60).food['おいしいシッポ']>0)
+ assert(daily(d,60).food['めざましコーヒー']>0)
+ assert(compatible(d,'食材・めざましコーヒー'))
 }
+assert.throws(()=>SpecialFood.pack(151,[6,0,0]))
 assert.deepEqual(storageKeys('/abc/'),storageKeys('/abc/index.html'))
 assert.notEqual(storageKeys('/abc/')[0],storageKeys('/def/')[0])
 const oldBox=JSON.stringify({box:[testBox[0]],counts:[1,0,''],items:{}})

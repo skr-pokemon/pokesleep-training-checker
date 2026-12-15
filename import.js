@@ -53,7 +53,7 @@ function convert(row, header, index, choices, pending) {
     N = names.indexOf(get('せいかく')),
     mint = +get('まっしろミント'),
     ss = levels.map((l) => (get('Lv' + l) ? fullSubs.indexOf(get('Lv' + l)) : 31)),
-    my = id === 151 || id === 491
+    my = !!SpecialFood.get(id)
   let pat = my
     ? 0
     : ['AAA', 'AAB', 'AAC', 'ABA', 'ABB', 'ABC'].indexOf(
@@ -77,7 +77,7 @@ function convert(row, header, index, choices, pending) {
     4 * (S - 1) + 64 * N + 2048 * ss[0],
     ss[1] + 32 * ss[2] + 1024 * ss[3] + 32768 * mint,
     ss[4] + 32 * ribbon,
-    0,
+    my ? SpecialFood.fromNames(id,[1,2,3].map(i=>get('食材'+i))) : 0,
   ]
   return (
     btoa(String.fromCharCode(...w.flatMap((v) => [v & 255, v >> 8]).slice(0, my ? 12 : 9))) +

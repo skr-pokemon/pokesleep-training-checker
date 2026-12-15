@@ -42,3 +42,17 @@ small,#layout { color:#526c78 }
 #duration button { font-size:13px; padding:6px 10px }
 #timeCrop { display:block; width:100%; max-width:335px; height:auto; margin:6px 0 }
 #timeStatus { display:block; margin-top:6px }
+#matches button { color:#075b53; background:#e3f5ef; border-color:#7ebeb0; font-weight:700; min-height:44px }
+#matches button[aria-pressed=true],#handoff { color:white; background:#096f64 }
+#matches button[aria-pressed=true]::before { content:'✓ ' }
+#matches { margin-bottom:15px }
+#chosen { margin:5px 0; font-weight:bold }
+#choiceNote { display:block; color:#166555 }
+#basis { border-top:1px solid #d5e5e1; padding-top:10px; margin-top:12px }
+summary { cursor:pointer; font-weight:bold }
+#myth { margin-bottom:14px }
+#slots label { display:grid; grid-template-columns:4em 1fr; align-items:center; margin-top:6px }
+#handoff { width:100%; font-weight:bold; padding:13px }
+#handoff:disabled { background:#667b81 }
+#draftError { color:#a43d16 }
+[hidden] { display:none !important }

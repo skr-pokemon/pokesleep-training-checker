@@ -46,7 +46,7 @@ function parse(line, i, evo) {
     T = mint ? 0 : N,
     ss = [w(4) >> 11, w(6) & 31, (w(6) >> 5) & 31, (w(6) >> 10) & 31, w(8) & 31],
     pat = ['AAA', 'AAB', 'AAC', 'ABA', 'ABB', 'ABC'][w(2) >> 13],
-    my = [151, 491].includes(id)
+    my = !!SpecialFood.get(id)
   let orig = db[id + 4096 * f]
   if (
     !orig ||
@@ -61,6 +61,8 @@ function parse(line, i, evo) {
     my != (a.length === 12)
   )
     throw Error()
+  const specialSlots = my ? SpecialFood.unpack(id,w(10)) : null
+  const specialItems = specialSlots?.map(n=>SpecialFood.get(id).items[n-1])
   let chain = evo && !f && chains.find((c) => c.includes(id)),
     steps = chain ? chain.length - 1 - chain.indexOf(id) : 0
   let [name, d, b, A, B, C, s, t] = steps ? db[chain.at(-1)] : orig
@@ -172,7 +174,8 @@ function parse(line, i, evo) {
     future,
     need: Math.max(0, max - S - steps - future),
     mint,
-    ings: my ? '特殊食材は評価外' : [...pat].map((k) => ({ A, B, C })[k]).join(' / '),
+    specialSlots, specialItems,
+    ings: my ? specialItems.map(entry=>entry?.[0] || '未解放・不明').join(' / ') : [...pat].map((k) => ({ A, B, C })[k]).join(' / '),
     ribbon: (w(8) >> 5) & 7,
   }
 }
@@ -234,7 +237,15 @@ function daily(p, l, hb = 0, bonus = 0) {
   let m = l >= 60 ? 3 : l >= 30 ? 2 : 1,
     food = {},
     avg = 0
-  if (p.pat !== '特殊')
+  if (p.specialItems) {
+    const unlocked = p.specialItems.slice(0,m).filter(Boolean).length
+    p.specialItems.slice(0,m).forEach((entry,i)=>{
+      if (!entry) return
+      const q = entry[i+1]/unlocked
+      food[entry[0]] = (food[entry[0]] || 0) + q
+      avg += q
+    })
+  } else
     for (let j = 0; j < m; j++) {
       let pos = 'ABC'.indexOf(p.pat[j]),
         key = p.ings.split(' / ')[j],
@@ -401,11 +412,12 @@ function fieldTime(p) {
           : 1.35
 }
 function compatible(p, r) {
-  if (r.startsWith('食材・')) return p.food && p.ings.split(' / ').includes(r.slice(3))
+  const canGather = p.food || !!p.specialItems?.some(Boolean)
+  if (r.startsWith('食材・')) return canGather && p.ings.split(' / ').includes(r.slice(3))
   return (
     r === '自由' ||
     (r === 'きのみ' && (p.power || (p.d === 'スキル' && p.active(70).includes(0)))) ||
-    (r === '食材' && p.food) ||
+    (r === '食材' && canGather) ||
     (r === '大成功' && /ビルドアップ|料理チャンス/.test(p.r)) ||
     (r === '食材補助' && /ビルドアップ|食材補助/.test(p.r)) ||
     (r === 'おてブ' && p.r === 'おてつだいブースト') ||

@@ -1466,15 +1466,19 @@ function editMon(i = null) {
   $('mMint').checked = !!p?.mint
   $('mRb').selectedIndex = p?.ribbon || 0
   $('mErr').textContent = ''
-  renderSpecies(p?.S, p?.pat)
+  renderSpecies(p?.S, p?.pat, p?.specialSlots)
   renderTraits()
   $('detail').close()
   $('manual').showModal()
   if (!p) pick(-2)
 }
-function renderSpecies(sl = 1, pat = 'AAA') {
+function renderSpecies(sl = 1, pat = 'AAA', values) {
   let d = db[monDraft.key],
-    special = [151, 491].includes(monDraft.key % 4096)
+    special = SpecialFood.get(monDraft.key)
+  $('normalFood').hidden = !!special
+  $('specialFood').hidden = !special
+  $('specialSlots').replaceChildren()
+  if (special) SpecialFood.controls($('specialSlots'),monDraft.key,values)
   $('mSpecies').textContent = d
     ? formLabel(monDraft.key) + '　｜　' + d[1] + '得意 ・ ' + d[2]
     : 'ポケモンを選択'
@@ -1488,7 +1492,7 @@ function renderSpecies(sl = 1, pat = 'AAA') {
   $('mFood').innerHTML = !d
     ? ''
     : special
-      ? '<option>特殊食材は評価外</option>'
+      ? '<option>枠ごとに選択</option>'
       : patterns5
           .map((v, j) =>
             v.includes('C') && d[5] === '―'
@@ -1597,7 +1601,7 @@ function choose5(j) {
 function encode5() {
   let { key, N, ss, source } = monDraft,
     id = key % 4096,
-    my = [151, 491].includes(id),
+    my = !!SpecialFood.get(id),
     old = source ? atob(source.split('@')[0].replaceAll('-', '/')) : ''
   let w = [
     1 + 16 * id,
@@ -1606,9 +1610,10 @@ function encode5() {
     ss[1] + 32 * ss[2] + 1024 * ss[3] + 32768 * Number($('mMint').checked),
     ss[4] + 32 * $('mRb').selectedIndex,
   ]
+  const packed = my ? SpecialFood.pack(key,SpecialFood.read($('specialSlots'))) : 0
   let data =
     String.fromCharCode(...w.flatMap((v) => [v & 255, v >> 8]).slice(0, 9)) +
-    (my ? old.slice(9) || '\0\0\0' : '')
+    (my ? String.fromCharCode(old.charCodeAt(9)||0, packed & 255, packed >> 8) : '')
   return (
     btoa(data).replaceAll('/', '-') +
     '@' +
@@ -1857,3 +1862,42 @@ for (const id of stock5) {
   $(id).addEventListener('change', persist5)
 }
 boot5()
+
+// 同一タブで受け取った読み取り結果は一度だけ開く。保存は既存の登録操作に限定する。
+function receiveReaderDraft() {
+  if (location.hash !== '#reader') return
+  const storageKey='reader:'+location.pathname
+  history.replaceState(null,'',location.pathname+location.search)
+  try {
+    const draft=JSON.parse(sessionStorage.getItem(storageKey))
+    sessionStorage.removeItem(storageKey)
+    if (!draft) return
+    const {key,level,skill,nature,subs,pattern,items,nick}=draft
+    const special=SpecialFood.get(key)
+    if (!dex5.includes(key) || !names.includes(nature) || typeof nick!=='string' ||
+        !Number.isInteger(level) || level<1 || level>70 ||
+        !Number.isInteger(skill) || skill<1 || skill>8 ||
+        !Array.isArray(subs) || subs.length!==5 || subs.some(s=>s!=='' && !fullSubs.includes(s)) ||
+        new Set(subs.filter(Boolean)).size!==subs.filter(Boolean).length) throw Error()
+    if (special) {
+      if (!Array.isArray(items) || items.length!==3) throw Error()
+      SpecialFood.pack(key,items)
+    } else if (!patterns5.includes(pattern) || (db[key][5]==='―' && pattern.includes('C'))) throw Error()
+    monDraft={i:null,key,N:names.indexOf(nature),ss:subs.map(s=>s?fullSubs.indexOf(s):31)}
+    $('mTitle').textContent='スクショから追加・最終確認'
+    $('mSubmit').textContent='ボックスに追加'
+    $('mNick').value=nick.slice(0,40)
+    $('mLv').value=level
+    $('mMint').checked=false
+    $('mRb').selectedIndex=0
+    renderSpecies(skill,pattern,items)
+    renderTraits()
+    const exists=all.some(p=>p.id+4096*p.f===key && p.L===level && p.nick===nick.trim())
+    $('mErr').textContent=(exists?'同じ種族・レベル・名前の個体がいます。重複に注意してください。':'')+
+      'おやすみリボンとミントは未読です。追加前に確認してください。'
+    $('manual').showModal()
+  } catch {
+    $('status').textContent='読み取り結果を開けませんでした。ボックスは変更していません。'
+  }
+}
+receiveReaderDraft()

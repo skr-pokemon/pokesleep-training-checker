@@ -702,3 +702,6 @@ footer { margin-top: 20px }
 #confirmZeros { margin-top: 10px; font-size: 13px }
 #coverage { padding: 9px 12px; margin: 10px 0; font-size: 14px }
 #coverageValue { color: #106ac5 }
+.scanLink { display:inline-block; color:#09675c; font-weight:bold; padding:10px 14px; background:#e6f6f1; border-radius:12px; margin:8px 0; text-decoration:none }
+#normalFood[hidden],#specialFood[hidden] { display:none }
+#specialSlots label { display:grid; grid-template-columns:4em minmax(0,1fr); align-items:center }

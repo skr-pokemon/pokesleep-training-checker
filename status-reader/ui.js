@@ -10,6 +10,12 @@ function reset() {
   results.hidden = true
   rows.replaceChildren()
   food.replaceChildren()
+  chosen.value=''
+  document.getElementById('basis').open=false
+  slots.replaceChildren()
+  myth.hidden=true
+  handoff.disabled=true
+  choiceNote.textContent=draftError.textContent=''
   panel.hidden=true
   clockInputs.forEach(input=>{input.value='';input.oninput=null})
   noTime.onclick=null
@@ -44,12 +50,13 @@ function row(ctx,field,i) {
   const input = document.createElement(numeric || field.optional ? 'input':'select')
   input.setAttribute('aria-label',name)
   if (field.optional) {
+    input.type = 'text'
     input.maxLength = 40
     input.placeholder = '任意・空欄でもOK'
     input.autocomplete = 'off'
   } else if (numeric) {
     input.type = 'number'; input.inputMode = 'numeric'
-    input.min = 1; input.max = field.max || 100; input.placeholder = name+'を入力'
+    input.min = 1; input.max = field.max || 70; input.placeholder = name+'を入力'
   } else {
     input.add(new Option('選択してください',''))
     for (const word of i===1 ? names : fullSubs) input.add(new Option(word,word))
@@ -139,9 +146,12 @@ function showFood(result) {
   note.textContent=result.note
   select.onchange=()=>{
     state.textContent=select.value ? '手動選択' : '要選択'
-    note.textContent=select.value ? 'この画面でのみ変更されます。' : result.note
+    note.textContent=select.value ? '選択した構成を登録画面に引き継ぎます。' : result.note
   }
-  food.append(header,icons,select,note)
+  const normal=document.createElement('div')
+  normal.id='regular'
+  normal.append(select,note)
+  food.append(header,icons,normal)
 }
 
 const panel=document.getElementById('speciesPanel')
@@ -195,6 +205,7 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRe
       (checkTime?'要確認・':'')+'時間で照合　'+current.before+'件 → '+current.keys.length+'件' :
       time ? '候補がないため時間は未使用です。' : '時間は未使用です。入力する場合は0時間も記入してください。')
     matches.replaceChildren()
+    displayCandidates(current.keys || [])
     condition.textContent='最大所持数 '+(capacity ? capacity.text+'個' : '未検出')
     if (current.reason) {
       summaryText.textContent=current.reason
@@ -212,14 +223,85 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRe
       summaryText.textContent='推定候補　'+formLabel(keys[0])
     else {
       summaryText.textContent='未確定（候補 '+keys.length+'件）'+(uncertain ? '　読み取り内容を確認してください。' : '')
-      for (const key of keys) {
-        const item=document.createElement('span')
-        item.textContent=formLabel(key)
-        matches.append(item)
-      }
     }
   }
-  rows.oninput=refresh
+  rows.oninput=e=>{ if (!e.target.matches('input[type=text]')) refresh() }
   skillName.onchange=()=>{checkName=false;refresh()}
   refresh()
+}
+
+const chosen=document.getElementById('chosen')
+const myth=document.getElementById('myth')
+const slots=document.getElementById('slots')
+const handoff=document.getElementById('handoff')
+const draftError=document.getElementById('draftError')
+const choiceNote=document.getElementById('choiceNote')
+for (const k of [...dex5].sort((a,b)=>formLabel(a).localeCompare(formLabel(b),'ja')))
+  chosen.add(new Option(formLabel(k),String(k)))
+
+function markChoice() {
+  let matched=false
+  for (const button of matches.children) {
+    const selected=button.value===chosen.value
+    button.setAttribute('aria-pressed',String(selected))
+    matched ||= selected
+  }
+  choiceNote.textContent=!chosen.value ? '候補が1件でも、選択してから進んでください。' :
+    matched ? '選択中　'+formLabel(chosen.value) : '候補外の種族を選択しています。'
+  handoff.disabled=!chosen.value
+}
+function displayCandidates(keys) {
+  for (const k of keys) {
+    const button=document.createElement('button')
+    button.textContent=formLabel(k)
+    button.value=String(k)
+    button.onclick=()=>{
+      if (chosen.value===button.value) return
+      chosen.value=button.value
+      selectSpecies()
+    }
+    matches.append(button)
+  }
+  markChoice()
+}
+function selectSpecies() {
+  const key=Number(chosen.value)
+  const special=SpecialFood.get(key)
+  myth.hidden=!special
+  document.getElementById('regular').hidden=!!special
+  food.querySelector('.line').hidden=!!special
+  slots.replaceChildren()
+  if (special) SpecialFood.controls(slots,key,[0,0,0])
+  const pattern=document.getElementById('pattern')
+  for (const option of pattern.options)
+    option.disabled=!!key && db[key][5]==='―' && option.value.includes('C')
+  if (pattern.selectedOptions[0]?.disabled) pattern.value=''
+  draftError.textContent=''
+  markChoice()
+}
+chosen.onchange=selectSpecies
+handoff.onclick=()=>{
+  const key=Number(chosen.value)
+  const level=rows.querySelector('input[type=number]').valueAsNumber
+  const skill=rows.querySelectorAll('input[type=number]')[1].valueAsNumber
+  const [nature,...subs]=Array.from(rows.querySelectorAll('select'),el=>el.value)
+  const chosenSubs=subs.filter(Boolean)
+  const pattern=document.getElementById('pattern').value
+  const special=SpecialFood.get(key)
+  if (!dex5.includes(key)) return
+  if (!Number.isInteger(level) || level<1 || level>70 || !Number.isInteger(skill) || skill<1 || skill>8 || !nature)
+    return draftError.textContent='レベル（1〜70）、メインスキルレベル（1〜8）、性格を確認してください。'
+  if (new Set(chosenSubs).size!==chosenSubs.length)
+    return draftError.textContent='サブスキルが重複しています。未検出の枠は空欄にできます。'
+  if (!special && !pattern) return draftError.textContent='食材構成を選択してください。'
+  const draft={key,level,skill,nature,subs,pattern:special?null:pattern,
+    items:special?SpecialFood.read(slots):null,nick:rows.querySelector('input[type=text]').value}
+  const target=new URL('../',location.href)
+  try {
+    sessionStorage.setItem('reader:'+target.pathname,JSON.stringify(draft))
+    target.hash='reader'
+    location.assign(target.href)
+  } catch {
+    draftError.textContent='一時保存できませんでした。ブラウザのストレージ設定をご確認ください。'
+  }
 }

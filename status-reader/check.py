@@ -181,6 +181,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         for scale,shift in [(1,0),(.72,-65)]:
             test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
         assert 'アーボ' in page.inner_text('#speciesPanel')
+        assert not page.locator('#basis').evaluate('el=>el.open')
+        page.locator('#basis summary').click()
         assert '9件 → 2件' in page.inner_text('#timeStatus')
         assert 'ミニリュウ' in page.inner_text('#matches')
         page.get_by_label('秒',exact=True).fill('57')
@@ -294,5 +296,48 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     print('PASS 257 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
+    page.set_default_timeout(6000)
+    page.set_viewport_size(dict(width=390,height=844))
+    for index,key in enumerate([23,151,491]):
+        if index:
+            page.click('.scanLink')
+        args=[False,1,'14','ゆうかん',[],0,False,True,False,None,'ABA勇敢','ABA']
+        test(page,args,['14','ゆうかん']+['']*5)
+        assert page.is_disabled('#handoff')
+        if key==23:
+            page.locator('#matches button',has_text='アーボ').click()
+            assert page.input_value('#chosen')=='23'
+            assert page.input_value('#pattern')=='ABA'
+        else:
+            page.select_option('#chosen',str(key))
+            assert page.is_hidden('#pattern')
+            options=page.locator('#slots select')
+            assert options.count()==3
+            if key==151:
+                assert options.nth(0).locator('option[value="6"]').count()==0
+            for i,num in enumerate(['2','3','6']):
+                options.nth(i).select_option(num)
+        page.click('#handoff')
+        page.wait_for_selector('#manual[open]')
+        assert page.evaluate('all.length')==index
+        assert page.evaluate('sessionStorage.getItem("reader:/")') is None
+        assert page.input_value('#mNick')=='ABA勇敢'
+        assert page.evaluate('monDraft.key')==key
+        assert page.evaluate('document.querySelector("#manual").scrollWidth<=document.querySelector("#manual").clientWidth')
+        if key==23:
+            assert page.input_value('#mFood')=='3'
+        else:
+            assert page.evaluate("SpecialFood.read($('specialSlots'))")==[2,3,6]
+        page.click('#mSubmit')
+        page.reload()
+        assert page.evaluate('all.length')==index+1
+        assert not page.is_visible('#manual')
+        if key!=23:
+            assert page.evaluate('id=>all.find(p=>p.id===id).specialSlots',key)==[2,3,6]
+            page.evaluate('id=>editMon(all.find(p=>p.id===id).i)',key)
+            page.locator('#specialSlots select').last.select_option('0')
+            page.click('#mSubmit')
+            assert page.evaluate('id=>all.find(p=>p.id===id).specialSlots',key)==[2,3,0]
+    print('PASS screenshot to draft, explicit add, special food, edit and reload')
     assert not errors, errors
     browser.close()
