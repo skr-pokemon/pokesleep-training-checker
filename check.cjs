@@ -2,7 +2,7 @@
 const vm = require('node:vm'),
   assert = require('node:assert/strict')
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8')
-const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)"><\/script>/g)].map((m) =>
+const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)(?:\?v=[\d.]+)?"><\/script>/g)].map((m) =>
   require('node:fs').readFileSync(__dirname + '/' + m[1], 'utf8'),
 )
 const source = scripts.join('\n;\n')
@@ -118,7 +118,7 @@ assert.equal(all.length,1);assert.equal(all[0].nick,'SECOND')
 assert.equal(inventory[family(1)],10)
 deleteMon(all[0].i);boot5();assert.equal(all.length,0)
 saveMon()
-$('wipeStock').checked=true;wipeBox();boot5()
+for(const id of Object.keys(deleteGroups))$(id).checked=true;deleteSelected();boot5()
 assert(!all.length && !num('g') && inventory[family(1)]===null)
 console.log('PASS',dex5.length,'species/forms',itemKeys.length,'inventory fields')
 `,

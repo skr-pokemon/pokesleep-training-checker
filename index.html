@@ -6,12 +6,12 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=0.3.0">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.2.4</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="editMon()">＋ 手動登録</button><button id="simpleToggle" aria-pressed="false" onclick="toggleView()">かんたん表示</button><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button></main></header>
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.3.0</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="editMon()">＋ 手動登録</button><button id="simpleToggle" aria-pressed="false" onclick="toggleView()">かんたん表示</button><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
 <main>
 <aside id="legacyNotice" hidden>
-旧 index.html に別の保存データがあります。現在はディレクトリ側のボックスを表示中です。一括削除も表示中のデータだけが対象です。
+旧 index.html に別の保存データがあります。現在はディレクトリ側のボックスを表示中です。設定からの削除も表示中のデータだけが対象です。
 <button onclick="exportLegacy()">旧ボックスをTXT保存</button>
 <button onclick="exportLegacy(true)">旧在庫を含むJSONを保存</button>
 </aside><p id="storeMsg" role="alert"></p><section><div class="line"><b id="stats"></b><label>金種 <input id="g" type="number" min="0" value="0"></label><label>銀種 <input id="z" type="number" min="0" value="0"></label><select id="field"><option value="-1">通常島を均等に評価</option></select><label><input type="checkbox" id="evo" checked> 対応種は進化後で比較</label></div>
@@ -81,18 +81,62 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <button onclick="backupBox()">一覧をTXT保存</button>
 <p>ボックスと在庫はこのブラウザに保存します。ファイルの移動やブラウザの変更に備え、一覧を保存できます（個体のみ、このツール用）。</p>
 <p>お問い合わせ・ご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> へ。公開の投稿には個人情報やボックスデータを載せないでください。</p>
-<details><summary>データ管理</summary><details><summary class="danger">一括削除</summary>
-<p>この画面のボックスと編成を空にします。読み込み元のファイルと評価条件は残ります。</p>
-<label><input type="checkbox" id="wipeStock"> アメ・金種・銀種・ゆめのかけら・かたまりも消去する</label>
-<button class="danger" onclick="wipeBox()">ボックスを一括削除…</button></details></details></dialog>
+</dialog>
+<dialog id="settings" aria-labelledby="settingsTitle">
+<button style="float:right" onclick="$('settings').close()">閉じる</button>
+<h2 id="settingsTitle">設定</h2>
+<h3>データ管理</h3>
+<p>このブラウザから削除するデータを選んでください。選択しない項目と書き出したファイルは残ります。</p>
+<label><input type="checkbox" id="wipeBoxData"> 手持ちポケモン・編成</label>
+<label><input type="checkbox" id="wipeCandy"> アメ在庫（ポケモン・ばんのう・タイプ）</label>
+<label><input type="checkbox" id="wipeResources"> 金種・銀種・ゆめのかけら・ゆめのかたまり</label>
+<p>削除後はアメが「不明」、たね・かけら・かたまりが0に戻ります。</p>
+<button class="danger" id="deleteData" disabled onclick="deleteSelected()">選択したデータを削除…</button>
+<p role="status" id="deleteMsg"></p>
+</dialog>
 <dialog id="detail"><button id="x" onclick="$('detail').close()">閉じる</button><button id="editBtn" onclick="editMon(editIndex)">個体を編集</button><button class="danger" id="deleteBtn" onclick="deleteMon(editIndex)">この個体を削除</button><div id="info"></div></dialog>
-<dialog id="stock"><button style="float:right" onclick="$('stock').close()">閉じる</button><h2>アメ在庫</h2><p>空欄は不明、0は在庫なしです。</p>
-<p>在庫CSV・TSV <input type="file" id="stockFile" accept=".csv,.tsv"></p><button class="primary" onclick="commit()">在庫を反映</button> <button onclick="saveStock()">在庫CSVを保存</button><p id="stockMsg"></p><div id="stockRows"></div></dialog>
+<dialog id="stock" aria-labelledby="stockTitle">
+<button style="float:right" onclick="$('stock').close()">閉じる</button>
+<h2 id="stockTitle">アメ在庫</h2>
+<div class="stockTabs">
+<button id="pokemonTab" aria-pressed="true" onclick="stockTab('pokemon')">ポケモンのアメ</button>
+<button id="otherTab" aria-pressed="false" onclick="stockTab('other')">ばんのう・タイプ</button>
+<button id="csvTab" aria-pressed="false" onclick="stockTab('csv')">CSV・TSV</button>
+</div>
+<div id="scanPanel">
+<b>バッグの画像から取り込む　<span class="tag">試験版</span></b>
+<p id="scanHint"></p>
+<button class="primary" onclick="$('candyImages').click()">画像を選ぶ</button>
+<input hidden type="file" id="candyImages" multiple accept="image/*">
+<small>画像は端末内で処理し、保存・送信しません。</small>
+</div>
+<p id="scanMsg" role="status"></p>
+<div id="csvPanel" hidden>
+<b>在庫ファイルを読み込む</b>
+<p>すべての種類のアメが対象です。確認後、ファイルにある項目だけを上書きします。空欄は「不明」に戻ります。</p>
+<input type="file" aria-label="在庫CSV・TSV" id="stockFile" accept=".csv,.tsv">
+<p id="stockMsg" role="status"></p>
+<hr>
+<p>すべてのアメの現在の在庫を保存します。</p>
+<button onclick="saveStock()">在庫CSVを保存</button>
+</div>
+<p id="manualHint">手入力は自動保存されます。空欄は不明、0は在庫なしです。</p>
+<div id="stockRows"></div></dialog>
+<dialog id="candyReview" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle">読み取り結果の確認</h2>
+<p>画像と照らし合わせて名前と個数を修正できます。チェックした行だけを上書きします。赤い行は要確認です。</p>
+<div class="stockBar"><button onclick="$('candyReview').close()">キャンセル</button>
+<button id="scanApply" class="primary">在庫に反映</button></div>
+<p id="scanNotice"></p><p id="scanStats" role="status"></p>
+<div id="scanList"></div>
+</dialog>
 <script src="./species.js"></script>
 <script src="./rates.js"></script>
 <script src="./game-data.js"></script>
 <script src="./recipes.js"></script>
 <script src="./scoring.js"></script>
 <script src="./import.js"></script>
-<script src="./app.js"></script>
+<script src="./app.js?v=0.3.0"></script>
+<script src="./candy-reader.js?v=0.3.0"></script>
+<script src="./candy-ui.js?v=0.3.0"></script>
 </html>

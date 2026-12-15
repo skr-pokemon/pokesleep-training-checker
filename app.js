@@ -1157,33 +1157,69 @@ function openStock() {
         '"></label>',
     )
     .join('')
+  $('stockMsg').textContent = $('scanMsg').textContent = $('stockFile').value = ''
+  stockTab('pokemon')
   $('stock').showModal()
+  $('stock').scrollTop = 0
 }
-function collect() {
-  return itemKeys.map((k, i) => [k, $('inv' + i).value === '' ? null : num('inv' + i)])
-}
-function commit() {
-  Object.assign(inventory, Object.fromEntries(collect()))
-  budgets = {}
-  $('stock').close()
+function updateStock(changes) {
+  for (const [key, value] of changes) {
+    inventory[key] = value
+    const input = $('inv' + itemKeys.indexOf(key))
+    input.value = value ?? ''
+    input.parentElement.classList.toggle('warn', value === null)
+  }
   refresh()
   persist5()
 }
-function saveStock() {
-  download([['系統', '所持数'], ...collect()], 'アメ在庫')
-}
-$('stockFile').onchange = async (e) => {
-  let f = e.target.files[0]
-  if (!f) return
-  let n = 0
-  for (let [k, v] of table(await decodeFile(f), /tsv$/i.test(f.name) ? '\t' : ',')) {
-    let i = itemKeys.indexOf(k)
-    if (i >= 0 && /^\d*$/.test(v)) {
-      $('inv' + i).value = v
-      n++
-    }
+$('stockRows').onchange = (event) => {
+  const input = event.target
+  const key = itemKeys[Number(input.id.slice(3))]
+  if (!input.validity.valid || !Number.isSafeInteger(Number(input.value))) {
+    input.value = inventory[key] ?? ''
+    $('scanMsg').textContent = '0以上の整数を入力してください。変更を取り消しました。'
+    return
   }
-  $('stockMsg').textContent = n + '件を読込。反映ボタンで確定。'
+  updateStock([[key, input.value === '' ? null : Number(input.value)]])
+  $('scanMsg').textContent = $('storeMsg').textContent || '保存しました。'
+}
+function saveStock() {
+  download([['系統', '所持数'], ...Object.entries(inventory)], 'アメ在庫')
+}
+let stockSession = 0
+$('stock').addEventListener('close', () => stockSession++)
+$('stockFile').onchange = async (e) => {
+  const f = e.target.files[0]
+  if (!f) return
+  e.target.value = ''
+  const session = ++stockSession
+  const msg = $('stockMsg')
+  const changes = new Map()
+  let skipped = 0
+  try {
+    const rows = table(await decodeFile(f), /tsv$/i.test(f.name) ? '\t' : ',')
+    if (session !== stockSession || !$('stock').open || $('csvPanel').hidden) return
+    for (const [k, v] of rows) {
+      if (!k || k === '系統') continue
+      if (itemKeys.includes(k) && v != null && /^\d*$/.test(v) && Number.isSafeInteger(Number(v)))
+        changes.set(k, v === '' ? null : Number(v))
+      else skipped++
+    }
+  } catch {
+    msg.textContent = '読み込めません。ファイルの形式を確認してください。'
+    return
+  }
+  if (!changes.size) {
+    msg.textContent = '読み込める在庫がありません。'
+    return
+  }
+  const report = changes.size + '件を上書きしますか？' + (skipped ? '（対象外 ' + skipped + '行）' : '')
+  if (!confirm(report)) {
+    msg.textContent = '読み込みをキャンセルしました。'
+    return
+  }
+  updateStock(changes)
+  msg.textContent = $('storeMsg').textContent || changes.size + '件を保存しました。'
 }
 function refresh() {
   budgets = {}
@@ -1693,36 +1729,52 @@ function import5() {
     ext = ''
   }
 }
-function wipeBox() {
-  let stocks = $('wipeStock').checked
-  if (
-    !confirm(
-      '現在のボックス全' +
-        all.length +
-        '匹と編成' +
-        (stocks ? '、アメ・たね・かけら・かたまりの在庫' : '') +
-        'を削除しますか？\nこの操作は取り消せません。',
-    )
-  )
-    return
-  if (stocks) {
-    for (let k of itemKeys) inventory[k] = null
-    for (let id of stock5) $(id).value = 0
+const deleteGroups = {
+  wipeBoxData: '手持ちポケモン・編成',
+  wipeCandy: 'すべてのアメ在庫',
+  wipeResources: '金種・銀種・ゆめのかけら・ゆめのかたまり',
+}
+function selectedGroups() {
+  return Object.keys(deleteGroups).filter(id => $(id).checked)
+}
+function openSettings() {
+  for (const id of Object.keys(deleteGroups)) $(id).checked = false
+  $('deleteData').disabled = true
+  $('deleteMsg').textContent = ''
+  $('settings').showModal()
+}
+$('settings').onchange = () => {
+  $('deleteData').disabled = !selectedGroups().length
+  $('deleteMsg').textContent = ''
+}
+function deleteSelected() {
+  const ids = selectedGroups()
+  const names = ids.map(id => deleteGroups[id]).join('、')
+  if (!ids.length || !confirm(names + 'を削除しますか？\nこの操作は取り消せません。')) return
+  if ($('wipeCandy').checked) {
+    for (const k of itemKeys) inventory[k] = null
     $('stockRows').replaceChildren()
     $('stockMsg').textContent = $('stockFile').value = ''
   }
+  if ($('wipeResources').checked) for (const id of stock5) $(id).value = 0
+  if ($('wipeBoxData').checked) clearBox()
+  else refresh()
+  persist5()
+  for (const id of ids) $(id).checked = false
+  $('deleteData').disabled = true
+  $('deleteMsg').textContent = $('storeMsg').textContent || names + 'を削除しました。'
+}
+function clearBox() {
+  budgets = {}
   $('formChoices').replaceChildren()
   $('paste').value = $('file').value = ''
   ext = ''
-  $('wipeStock').checked = false
-  document.querySelectorAll('#importer details').forEach((d) => (d.open = false))
   $('info').innerHTML = ''
   monDraft = null
   editIndex = null
   started = false
   $('compareSlot').value = ''
   readBox('', 'マイボックス', 'txt', true)
-  persist5()
 }
 function backupBox() {
   if (!all.length) {

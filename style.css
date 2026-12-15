@@ -600,3 +600,40 @@ button.danger:hover {
   background: #fff3d6;
   color: #522f00;
 }
+
+/* アメ在庫と画像取込 */
+#stockRows label[hidden] { display:none }
+#stockRows label { border-radius:8px; font-size:13px }
+.stockTabs,.stockBar {display:flex;gap:6px;align-items:center;justify-content:space-between}
+.stockTabs {padding:4px;background:#eef4f3;border-radius:12px;margin:16px 0}
+.stockTabs button {flex:1;padding:9px 2px;background:transparent;border:0}
+.stockTabs [aria-pressed=true] {background:white;box-shadow:0 1px 5px #13354520}
+#scanPanel {background:#eef8f5;padding:14px;border-radius:12px}
+#scanPanel small {display:block;margin-top:8px}
+.stockBar {position:sticky;top:-1px;z-index:1;background:white;padding:10px 0;font-size:13px}
+.scanRow {display:grid;grid-template-columns:26px 110px minmax(0,1fr) 96px;gap:4px 8px;padding:9px 6px;border-top:1px solid #d4e5e0;align-items:center}
+.scanRow input[type=checkbox] {width:20px;height:20px;accent-color:#177566}
+.scanRow :is(input[type=checkbox],div) {grid-row:span 2}
+.scanRow canvas {display:block;width:100%}
+.scanRow small {grid-column:3/-1;color:#196052}
+.scanRow :is(input,select) {min-width:0;width:100%;padding:6px;font-size:16px}
+.scanRow.needsCheck {background:#fff1ef}
+.scanRow.needsCheck small {color:#ad261b;font-weight:bold}
+#scanApply:disabled {opacity:.5}
+@media(max-width:550px) {
+  #stock,#candyReview {padding:12px}
+  .scanRow {grid-template-columns:22px 26% minmax(0,1fr) 68px;gap:4px;padding:9px 1px}
+  .scanRow select {padding:6px 0;font-size:14px}
+}
+#stockRows[hidden] {display:none}
+.stockTabs button {flex:auto;white-space:nowrap}
+#settings label {display:flex;align-items:center;gap:8px;padding:12px 6px;border-bottom:1px solid #dbe6e4}
+#settings input {width:19px;height:19px;flex-shrink:0;accent-color:#ad261b}
+#deleteData:disabled {opacity:.45;cursor:default}
+#csvPanel {padding:14px;background:#f2f7f6;border-radius:12px}
+#csvPanel hr {border:0;border-top:1px solid #c9dddb}
+#stockRows input {font-size:16px}
+@media(max-width:440px) {
+  .stockTabs {gap:2px}
+  .stockTabs button {font-size:clamp(10px,3.2vw,14px)}
+}

@@ -108,6 +108,120 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         )
         p.goto(url)
         assert p.is_visible("#legacyNotice") and p.evaluate("all.length===2")
+        # 手本なしで JPEG 2枚を読み込む。個数なし・別名・重複・桁区切りを含む。
+        p.evaluate("openStock()")
+        p.click("#otherTab")
+        assert p.is_visible("#scanPanel")
+        p.locator("#stockRows label:visible input").first.fill("8")
+        p.click("#pokemonTab")
+        assert p.locator("#stockRows label:visible").count() == 109
+        upload = """async () => {
+          const files = new DataTransfer()
+          for(const [i,labels] of [
+            ['コイル','ワニノコ','ルカリオ','バリヤード'],
+            ['コイル','ピカチュウ']
+          ].entries()){
+            const c=document.createElement('canvas')
+            c.width=1000;c.height=2000
+            const t=c.getContext('2d')
+            t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
+            t.textAlign='center'
+            labels.forEach((name,j)=>{
+              const x=148+231*j,y=i?340:570
+              t.fillStyle='#444';t.font='bold 24px sans-serif'
+              t.fillText(name,x,y);t.fillText('のアメ',x,y+30)
+              if(i || j!==1){
+                t.font='bold 27px Arial';t.fillStyle='#672f10'
+                t.fillText(['x123','x1,234','x56','x7'][j],x+53,y-60,80)
+              }
+            })
+            const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.87))
+            files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
+          }
+          $('candyImages').files=files.files
+          $('candyImages').dispatchEvent(new Event('change'))
+        }"""
+        p.evaluate(upload)
+        p.wait_for_selector("#candyReview[open]")
+        assert p.locator(".scanRow").count() == 6
+        assert p.locator(".needsCheck").count() == 3
+        assert p.evaluate("inventory.リオル===null")
+        p.get_by_text("キャンセル",exact=True).click()
+        assert p.evaluate("inventory.リオル===null")
+        p.evaluate(upload)
+        p.wait_for_selector("#candyReview[open]")
+        assert p.evaluate("$('candyReview').scrollWidth <= $('candyReview').clientWidth")
+        p.locator('.scanRow input[type=text]').nth(1).fill("42")
+        p.locator('.scanRow input[type=checkbox]').first.check()
+        assert p.locator('.scanRow input[type=checkbox]').nth(4).is_disabled()
+        p.click("#scanApply")
+        assert p.evaluate("inventory.ばんのうS===8")
+        p.reload()
+        assert p.evaluate("[inventory.コイル, inventory.ワニノコ, inventory.リオル, inventory.マネネ, inventory.ピカチュウ, inventory.ばんのうS]") == [123,42,56,7,1234,8]
+        # 「どうぐ」画面。説明文の交換数と左側の在庫を区別する。
+        p.evaluate("openStock()")
+        p.click("#otherTab")
+        tools_upload = """async () => {
+          const files=new DataTransfer()
+          const keys=itemKeys.filter(k=>!families.includes(k))
+          for(let i=0;i<keys.length;i+=5){
+            const c=document.createElement('canvas')
+            c.width=1015;c.height=2048
+            const t=c.getContext('2d')
+            t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
+            keys.slice(i,i+5).forEach((key,j)=>{
+              const u=key.startsWith('ばんのう'), y=360+j*295
+              const text=key.slice(0,-1)+(u?'アメ':'タイプのアメ')+key.at(-1)
+              t.font='bold 38px sans-serif';t.fillStyle='#454545'
+              t.fillText(text,318,y+15)
+              t.font='bold 27px sans-serif';t.fillStyle='#797979'
+              t.fillText('ポケモンのアメ x25',318,y+76)
+              t.fillStyle='#6a3011';t.font='bold 28px Arial'
+              if(i+j!==2)t.fillText('x'+(i+j+1),181,y+(u?120:141)+10)
+            })
+            const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))
+            files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
+          }
+          $('candyImages').files=files.files
+          $('candyImages').dispatchEvent(new Event('change'))
+        }"""
+        p.evaluate(tools_upload)
+        p.wait_for_selector("#candyReview[open]")
+        tools = p.evaluate("""()=>Array.from(document.querySelectorAll('.scanRow'),r=>[
+          r.querySelector('select').value,r.querySelector('input[type=text]').value,
+          r.querySelector('input[type=checkbox]').checked])""")
+        keys = p.evaluate("itemKeys.filter(k=>!families.includes(k))")
+        assert tools == [[k, str(i+1) if i!=2 else '', i!=2] for i,k in enumerate(keys)], tools
+        assert p.evaluate("inventory.ばんのうS===8")
+        p.click("#scanApply")
+        p.reload()
+        assert p.evaluate("inventory.ばんのうS===1 && inventory.ばんのうL===null && inventory.コイル===123")
+        p.evaluate("openStock()")
+        p.click("#csvTab")
+        assert not p.is_visible("#stockRows") and not p.is_visible("#scanPanel")
+        for ext, sep in [('csv',','),('tsv','\t')]:
+            p.once('dialog', lambda d: d.accept())
+            p.set_input_files('#stockFile', dict(name='stock.'+ext, mimeType='text/plain',
+                buffer=('コイル'+sep+'87').encode()))
+            p.wait_for_function("document.getElementById('stockMsg').textContent.includes('保存')")
+        p.reload()
+        assert p.evaluate("inventory.コイル===87")
+        p.fill("#g", "7")
+        p.get_by_role("button",name="設定",exact=True).click()
+        assert p.is_disabled('#deleteData')
+        p.check('#wipeCandy')
+        p.once('dialog',lambda d:d.dismiss())
+        p.click('#deleteData')
+        assert p.evaluate("inventory.コイル===87")
+        for box in ['wipeCandy','wipeResources','wipeBoxData']:
+            p.check('#'+box)
+            p.once('dialog',lambda d:d.accept())
+            p.click('#deleteData')
+            p.reload()
+            assert p.evaluate("inventory.コイル===null && inventory.ばんのうS===null")
+            assert p.evaluate("all.length") == (0 if box=='wipeBoxData' else 2)
+            assert p.input_value('#g') == ('7' if box=='wipeCandy' else '0')
+            p.get_by_role("button",name="設定",exact=True).click()
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
