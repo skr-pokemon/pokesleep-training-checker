@@ -752,7 +752,6 @@ footer { margin-top: 20px }
 .supplyPanel strong { display:block; font-size:20px }
 .supplyPanel span + span { border-left:1px solid #b0d7d2 }
 #boxPanel .oldScore { display:inline-block; margin-left:5px; color:#526478; font-size:12px }
-.foodTrial #lineRow[hidden] { display:none }
 .supplyPanel small { display:block; margin:5px 0 }
 .supplyPanel label { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-weight:bold }
 .roleSwitch { display:flex; background:#edf3f6; padding:4px; border-radius:12px }
@@ -777,3 +776,20 @@ footer { margin-top: 20px }
   #pageTabs button { font-size:clamp(13px,3.9vw,16px); white-space:nowrap }
   .roleTables :is(th,td) { font-size:14px; width:3.8rem }
 }
+#selectionPolicy { border-top:1px solid #e3ebec; margin-top:14px; padding-top:12px }
+#selectionPolicy h3 { margin:0 0 10px; font-size:16px }
+.policyGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:10px; margin-bottom:8px; align-items:start }
+.policyGrid > div { background:#f2f8fd; border-radius:12px; padding:12px; min-width:0 }
+.policyGrid label { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap }
+.policyGrid select { min-width:8em; margin-left:auto }
+.policyGrid small { display:block; margin:6px 0; line-height:1.6; color:#435b6b }
+#workspace .policyGrid details { padding:8px 0 0; margin:8px 0 0; border:0; border-top:1px solid #dbe6ee; border-radius:0; background:transparent; font-size:14px }
+.policyGrid details label,.policyGrid details button { margin-top:9px }
+.selectionCheck { border:1px solid #cfe2df; padding:12px; margin:12px 0; border-radius:10px; background:white; color:#174d47 }
+.selectionCheck p { margin:6px 0; font-size:14px }
+.selectionCheck small { display:block; margin:5px 0; font-size:13px; line-height:1.5 }
+.selectionCheck .miss { color:#9f4029 }
+.selectionCheck .pass { color:#186852 }
+.selectionCheck label { display:flex; align-items:center; gap:6px; min-height:44px; font-weight:bold; white-space:normal }
+.roleBadge.pending { background:#fff2dd; color:#895311 }
+.roleTables .roleBadge { margin-bottom:2px }

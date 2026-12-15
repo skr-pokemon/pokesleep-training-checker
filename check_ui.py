@@ -89,12 +89,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.locator("#foodMode").is_hidden()
         p.click("#paramsTab")
         assert p.locator("#paramsPanel #playStyle #foodMode").is_visible()
+        assert p.input_value("#berryPreset") == "1"
+        p.select_option("#berryPreset","2")
+        p.click("#berryCustom summary")
+        assert p.input_value("#berryBonus") == "50"
+        p.select_option("#berrySpeed","2")
+        p.select_option("#berryDeadline","25")
+        assert p.input_value("#berryPreset") == "-1"
+        p.click("#foodCustom summary")
         assert p.locator("#playStyle #foodLine").is_visible()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
         p.select_option("#foodLine", "95")
         p.reload()
         p.click("#paramsTab")
         assert p.input_value("#foodLine") == "95"
+        assert p.input_value("#berryDeadline") == "25"
+        assert p.input_value("#foodPreset") == "-1"
+        p.click("#berryCustom summary")
+        p.click("#berryReset")
+        assert p.input_value("#berryPreset") == "1"
+        p.click("#foodCustom summary")
         assert p.evaluate("all[0].pick") == "とくせんエッグ"
         p.select_option("#foodMode", "legacy")
         assert p.input_value("#quickW") == "44"

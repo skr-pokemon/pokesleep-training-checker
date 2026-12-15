@@ -22,7 +22,7 @@ for (const [name,d,,a,b,c,,t] of Object.values(db)) {
   }
 }
 
-function foodOwners(candidates,line) {
+function foodOwners(candidates,rule) {
   const owners = {}
   for (const p of candidates) {
     const key = mainIngredient(p)
@@ -31,9 +31,12 @@ function foodOwners(candidates,line) {
     const manual = p.pick === key
     const current = p.today.food[key] || 0
     p.foodRatio = ratio
+    p.selection = selectionResult(p,rule)
+    const qualified = manual || p.selection.qualified
     const prev = owners[key]
-    if (!prev || manual || (!prev.manual && (ratio > prev.ratio || (ratio === prev.ratio && current > prev.current))))
-      owners[key] = {p,ratio,current,manual,qualified:manual || ratio >= line}
+    const stronger = !prev || ratio > prev.ratio || (ratio === prev.ratio && current > prev.current)
+    if (!prev || manual || (!prev.manual && (qualified !== prev.qualified ? qualified : stronger)))
+      owners[key] = {p,ratio,current,manual,qualified}
   }
   return owners
 }
@@ -76,8 +79,9 @@ function evaluateSupply(rows, pins, menu) {
   })
   opt.quick = opt.trialQuick
   for (const p of rows) p.lv = score(opt.quick*p.short + (1-opt.quick)*p.long)
-  const line = Number($('foodLine').value) || 85
-  const owners = foodOwners(candidates,line)
+  const rule = readPolicies().food
+  const line = rule[0]
+  const owners = foodOwners(candidates,rule)
   for (const p of candidates) {
     const key = mainIngredient(p)
     const ref = foodBenchmarks[key]

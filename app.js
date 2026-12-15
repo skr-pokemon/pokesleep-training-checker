@@ -392,16 +392,13 @@ function foodDone(p) {
 function supplyPanel(p) {
   const s = p.supply
   const owner = summary.supply.owners[p.target]
-  const entry = roleGroups(all,false).get(p.target).find(x=>x.p === p)
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
   return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
     '<div>' + stat('現在',s.now) + stat('Lv.60',s.mid) + stat('Lv.70',s.future) + '</div>' +
-    '<b>' + entry.status + '</b>' +
     (owner.p === p ? '' : '<small>評価上の担当　' + nicks(owner.p) + '</small>') +
     '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
     (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
-    '<label><input type="checkbox" id="foodPick" onchange="chooseFood(' + p.i + ',this.checked)"' +
-    (p.pick ? ' checked' : '') + '>この個体で厳選終了</label>' +
+    selectionPanel(p) +
     (owner.manual && owner.p !== p ? '<small>チェックすると今の手動指定を変更します。</small>' : '') +
     (p.steps ? '<small>現在は' + p.orig + '、比較は' + p.name + 'を想定。</small>' : '') +
     '<small>総合順（全体）　公開版 ' + p.previous.rank + '位・' + p.previous.lv +
@@ -452,29 +449,45 @@ function roleGroups(rows, berry) {
     const future = berry ? daily(p,70,opt.bb).berriesCount : p.supply.future
     const done = berry ? p.L >= 70 && !p.steps : foodDone(p)
     const ready = done || (!p.steps && p.L >= 60 && now > 0)
-    const qualified = berry ? p.active(70).includes(0) : p.foodRatio >= p.supply.line
-    const manual = !berry && p.pick === key
-    groups.get(key)?.push({p,now,future,done,ready,qualified,manual})
+    const {qualified,upgrade} = p.selection
+    const manual = p.pick === key
+    groups.get(key)?.push({p,now,future,done,ready,qualified,manual,upgrade})
   }
   for (const list of groups.values()) {
     list.sort((a,b) => b.ready-a.ready || (a.ready ? b.now-a.now : b.future-a.future) || a.p.i-b.p.i)
     const covered = list.some(x => x.ready || x.manual)
     const bestFuture = list.reduce((best,x) => !best || x.future > best.future ? x : best,null)
     for (const x of list) {
-      x.status = x.done ? '育成完了' : x.ready ? '育成済み' : x.manual ? '厳選終了' :
-        x.qualified ? (covered ? '追加候補' : '厳選終了候補') : '育成候補'
-      if (x.manual) x.status += '（手動）'
-      x.primary = x.ready || x.manual || x.qualified || x === bestFuture || x === list[0]
+      x.training = x.done ? '育成完了' : x.ready ? '育成済み' : '育成途中'
+      x.status = x.manual ? '厳選終了（手動）' : x.qualified ?
+        (x.ready ? '厳選条件達成' : covered ? '追加候補' : '厳選終了候補') :
+        x.upgrade.length ? '銀種で達成可能' : '条件未達'
+      x.primary = x.ready || x.manual || x.qualified || x.upgrade.length || x === bestFuture || x === list[0]
     }
   }
   return groups
 }
 
+function selectionPanel(p) {
+  const {checks,met,upgrade} = p.selection
+  const entry = roleGroups(all,p.berry).get(p.berry?p.b:p.target).find(x=>x.p===p)
+  const id = p.berry ? 'berryPick' : 'foodPick'
+  return '<section class="selectionCheck"><b>' + entry.training + ' ・ ' + entry.status + '</b>' +
+    '<p>厳選条件　' + met + ' / ' + checks.length + ' 達成</p>' +
+    checks.map(c=>'<small class="' + (c.ok?'pass':'miss') + '">' + (c.ok?'✓ ':'× ') + c.label + '</small>').join('') +
+    (upgrade.length ? '<p>銀種で達成可能　' + upgrade.join('、') +
+      '</p><small>対象枠の解放後に強化できます。銀種の在庫や抽選結果は考慮していません。</small>' : '') +
+    '<label><input type="checkbox" id="' + id + '" onchange="chooseRole(' + p.i + ',this.checked)"' +
+    (p.pick?' checked':'') + '>この個体で厳選終了</label>' +
+    (p.berry ? '<small>同じきのみで複数匹を指定できます。</small>' : '') + '</section>'
+}
 function roleRow(x,berry) {
   const {p,now,future,status,ready,manual} = x
   const species = p.steps ? p.orig + '（進化後 ' + p.name + '）' : p.orig
-  const info = berry ? (x.qualified ? 'きのみの数Sあり' : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
-  return '<tr><td><span class="roleBadge' + (ready || manual ? ' ready' : '') + '">' + status +
+  const bfs = levels[p.ss.indexOf(0)]
+  const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
+  return '<tr><td><span class="roleBadge' + (ready ? ' ready' : '') + '">' + x.training +
+    '</span> <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
     '</span><button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
     '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
     '<td>' + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
@@ -485,8 +498,8 @@ function renderRoles(berry) {
   $('roleBerry').setAttribute('aria-pressed',String(berry))
   $('mealReport').hidden = berry || !all.length
   $('roleGuide').textContent = berry
-    ? 'きのみ得意でLv.70までに「きのみの数S」が解放される個体を厳選終了候補とします。Lv.60から育成済み、Lv.70で育成完了が目安です。'
-    : '食材得意を主食材で分類します。Lv.60から育成済み、供給量がピークの95%に達したら育成完了が目安です。厳選終了ライン以上の個体は、担当がいれば追加候補として表示します。'
+    ? 'パラメーターで設定したきのみ得意の厳選条件を使います。Lv.60から育成済み、Lv.70で育成完了が目安です。'
+    : '食材得意を主食材で分類します。Lv.60から育成済み、供給量がピークの95%に達したら育成完了が目安です。厳選条件を満たす個体は、担当がいれば追加候補として表示します。'
   const target = $('roleList')
   if (!all.length || (!berry && !summary.supply)) {
     target.innerHTML = !all.length ? '<p>ボックスにポケモンを登録すると担当を確認できます。</p>' :
@@ -560,7 +573,7 @@ function rankGraph(p) {
   const budget = p.L < 70 && !p.afford.length && opt.quick > 0
     ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
   return '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
-    (p.supply ? supplyPanel(p) : '') +
+    (p.supply ? supplyPanel(p) : p.berry ? selectionPanel(p) : '') +
     scoreBar(p.supply ? '供給力' : '個体適性',p.q,'#197964',p.supply ? 18 : 11) +
     scoreBar('代替不足',p.gap,'#197964',10) +
     scoreBar('短期',p.short,'#457bb8',5) +
@@ -790,9 +803,11 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   raw = txt
   label = title
   if (!bad.length) rows.forEach((p,i) => {
-    if (p.food && picks[i] === mainIngredient(p)) p.pick = picks[i]
+    if ((p.food && picks[i] === mainIngredient(p)) || (p.berry && picks[i] === p.b)) p.pick = picks[i]
   })
   all = rank(rows, num('g'), num('z'), +$('field').value)
+  const berryRule = readPolicies().berry
+  for (const p of all) if (p.berry) p.selection = selectionResult(p,berryRule)
   populate(changed)
   updateCoverage()
   $('results').hidden = !all.length
@@ -1430,11 +1445,11 @@ function refresh() {
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
 $('foodMode').oninput = () => {
   const legacy = $('foodMode').value === 'legacy'
-  $('lineRow').hidden = legacy
+  $('foodPolicy').hidden = legacy
   $('quickW').value = legacy ? 44 : 30
   refresh()
 }
-$('foodLine').oninput = () => { refresh(); persist5() }
+initPolicies()
 for (let k of [
   'g',
   'z',
@@ -1485,7 +1500,8 @@ function hint(i, label='') {
   )
 }
 let anchor = null,
-  pinnedHelp = false
+  pinnedHelp = false,
+  helpTop = 0
 function closeHelp() {
   if (anchor) {
     anchor.setAttribute('aria-expanded', 'false')
@@ -1510,6 +1526,7 @@ function showHelp(btn, sticky = false) {
   let r = btn.getBoundingClientRect(),
     w = pop.offsetWidth,
     h = pop.offsetHeight
+  helpTop = r.top
   pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'
   pop.style.top = Math.max(8, r.bottom + h + 14 <= innerHeight ? r.bottom + 7 : r.top - h - 7) + 'px'
 }
@@ -1540,7 +1557,10 @@ function wireHelp() {
       closeHelp()
     }
   })
-  document.addEventListener('scroll', closeHelp, true)
+  // ボタンへ移動した直後に遅れて届くスクロール通知では説明を閉じない。
+  document.addEventListener('scroll', () => {
+    if (anchor && anchor.getBoundingClientRect().top !== helpTop) closeHelp()
+  }, true)
   window.addEventListener('resize', closeHelp)
 }
 let roleBerryMode = false
@@ -1850,16 +1870,21 @@ function encode5() {
 function picks5(skip = null) {
   return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => p.pick || null)
 }
-function chooseFood(i,checked) {
+function chooseRole(i,checked) {
   const p = all.find(x=>x.i === i)
-  if (!p?.supply) return
-  for (const x of all) if (x.pick === p.target) delete x.pick
-  if (checked) p.pick = p.target
+  if (!p?.selection) return
+  if (p.berry) {
+    if (checked) p.pick = p.b
+    else delete p.pick
+  } else {
+    for (const x of all) if (x.pick === p.target) delete x.pick
+    if (checked) p.pick = p.target
+  }
   const full = $('info').dataset.full === 'true'
   refresh()
   persist5()
   show(i,full)
-  $('foodPick').focus({preventScroll:true})
+  $(p.berry?'berryPick':'foodPick').focus({preventScroll:true})
 }
 function records5() {
   return [...all].sort((a, b) => a.i - b.i).map((p) => p.source)
@@ -1979,7 +2004,7 @@ function persist5() {
       JSON.stringify({
         box: records5(),
         foodPicks: picks5(),
-        foodLine: $('foodLine').value,
+        policies: readPolicies(),
         items: inventory,
         confirmedCounts: [...confirmedCounts],
         counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
@@ -2018,7 +2043,8 @@ function boot5() {
     for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
     for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
     stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
-    if (['85','95','75'].includes(saved.foodLine)) $('foodLine').value = saved.foodLine
+    setPolicy('berry',saved.policies?.berry)
+    setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
     if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
