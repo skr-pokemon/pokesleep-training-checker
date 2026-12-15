@@ -1,0 +1,8 @@
+*
+!/.gitignore
+!/index.html
+!/README.md
+!/SOURCES.md
+!/MAINTENANCE.md
+!/check.cjs
+!/.nojekyll

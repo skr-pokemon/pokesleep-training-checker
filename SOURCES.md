@@ -1,0 +1,45 @@
+# 参考資料と権利表記
+
+2026年12月15日整理。リンクは計算の根拠や互換形式を確認するための資料です。全数値の独立検証は行っていません。
+
+## 個体・料理・育成・イベント
+
+ポケモンスリープ攻略・検証Wiki、Pokémon Sleep 公式ニュース、nitoyon 氏の個体データ形式、RaenonX を参照先として記載しています。
+
+- [料理](https://wikiwiki.jp/poke_sleep/料理/レシピの一覧)
+- [ホリデー](https://www.pokemonsleep.net/news/343734363633303739343630373332393334/)
+- [ミニ](https://www.pokemonsleep.net/news/343537333139333632323032363937373335/)
+- [種族別推定値](https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧)
+- [かたまり換算](https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート)
+- [おてブ](https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト)
+- [nitoyon 氏の公開形式](https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts)
+- [ポケモンの一覧](https://wikiwiki.jp/poke_sleep/ポケモンの一覧)
+- [育成/レベル](https://wikiwiki.jp/poke_sleep/育成/レベル)
+- [育成/経験値タイプ](https://wikiwiki.jp/poke_sleep/育成/経験値タイプ)
+- [メインスキル](https://wikiwiki.jp/poke_sleep/メインスキル)
+- [どうぐ/サブスキルのたね](https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね)
+- [RaenonX](https://pks.raenonx.cc/ja/stats/base-rates)
+
+## 推定値と権利について
+
+食材確率・スキル発動確率は、[RaenonXポケスリ攻略ツール（SP研究チーム）](https://pks.raenonx.cc/ja/stats/base-rates) の研究に基づく数値を掲載した[ポケモンスリープ攻略・検証Wikiの推定値一覧](https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧) を参照しています。公式発表値ではありません。データ収集・検証に携わった皆様に感謝します。
+
+[RaenonXの出典明記について](https://pks.raenonx.cc/ja/docs/view/site/credits) に従い、画面とREADMEにも出典を記載しています。第三者のデータについて包括的な再配布許諾を示すものではありません。
+
+[Pokémon Sleep 公式サイト利用規約](https://www.pokemonsleep.net/rules/) ・ [WIKIWIKI 利用規約](https://wikiwiki.jp/pp/policies)
+
+## nitoyon / pokesleep-tool
+
+個体データの互換処理に関する参考実装のライセンスを以下に掲示します。アプリ全体や第三者のデータにこのライセンスを適用するものではありません。本プロジェクト独自部分の配布ライセンスは未設定です。
+
+[原文](https://github.com/nitoyon/pokesleep-tool/blob/main/LICENSE.md)
+
+MIT License
+
+Copyright (c) 2023-2026 nitoyon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
