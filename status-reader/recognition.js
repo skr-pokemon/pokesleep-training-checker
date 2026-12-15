@@ -135,6 +135,59 @@ const StatusReader = (() => {
     if (!alternative || alternative.score < .32 || all.score-alternative.score > .10) return null
     return {...alternative,review:true}
   }
+  // 黒～灰色の数字だけを抽出し、カード枠やオレンジの SP 表記を除外。
+  function readNumber(ctx,rect,key) {
+    const [x,y,w,h] = rect
+    const data = ctx.getImageData(x,y,w,h).data
+    const bits = new Uint8Array(w*h), cols = new Uint16Array(w)
+    const m = {w,h,bits,cols}
+    for (let i=0; i<bits.length; i++) {
+      const r=data[i*4], g=data[i*4+1], b=data[i*4+2]
+      if (Math.max(r,g,b)<161 && Math.max(r,g,b)-Math.min(r,g,b)<45) {
+        bits[i]=1
+        cols[i%w]++
+      }
+    }
+    let runs = StatusLayout.runs(cols,1)
+    if (!runs.length) return null
+    if (key==='mainLevel') {
+      // Lv. の右端の1桁だけを対象にする。数字の欠落時に L を採用しない。
+      const [last] = runs.at(-1)
+      if (runs.length<2 || last<w*.56 || last>w*.84) return null
+      runs = runs.slice(-1)
+    }
+    if (key==='capacity') {
+      // 末尾の「個」は数字より背が高い。偏と旁が離れる場合も一緒に除外。
+      const end = runs.at(-1).reduce((a,b)=>a+b)
+      const unit = descriptor(m,Math.max(0,end-Math.round(.60*h)),end,true)
+      if (!unit || unit.height<h*.55) return null
+      const boundary = end-Math.round(unit.height*.96)
+      runs = runs.filter(([start])=>start<boundary-h*.10)
+        .map(([start,len])=>[start,Math.min(len,boundary-start)])
+    }
+    let text='', review=false, comma=-1
+    for (const [start,len] of runs) {
+      const shape = descriptor(m,start,start+len,true)
+      if (key==='sp' && (!shape || shape.height<h*.34)) {
+        if (!text || comma!==-1) return null
+        comma=text.length
+        continue
+      }
+      if (!shape || shape.height<h*.35 || shape.height>h*.78 || start===0 || start+len===w) return null
+      const n = shape.aspect>1.1 ? Math.round(shape.aspect/.79) : 1
+      if (n>3) return null
+      for (let j=0; j<n; j++) {
+        const part=descriptor(m,start+Math.round(len*j/n),start+Math.round(len*(j+1)/n),true)
+        const hit=match(part,Array.from('0123456789'),true)
+        if (!hit) return null
+        text+=hit.text
+        review ||= hit.review || n>1
+      }
+    }
+    if (comma>=0 && text.length-comma!==3) return null
+    if (!/^[1-9]\d*$/.test(text)) return null
+    return {text,review}
+  }
   function scan(ctx) {
     const layout = StatusLayout.locate(ctx)
     if (!layout) return null
@@ -151,6 +204,16 @@ const StatusReader = (() => {
     })
     for (const f of fields.slice(2))
       if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true
+    for (const [key,label,max] of [
+      ['mainLevel','メインスキルレベル',8],
+      ['sp','SP',99999],
+      ['capacity','最大所持数',999]
+    ]) {
+      const rect = layout[key]
+      const hit = rect && readNumber(ctx,rect,key)
+      const text = hit && Number(hit.text)<=max ? hit.text : ''
+      fields.push({rect,label,max,text,review:!text || hit.review})
+    }
     return {fraction:layout.fraction,fields}
   }
   return {scan}

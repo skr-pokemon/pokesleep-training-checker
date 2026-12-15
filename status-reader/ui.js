@@ -16,7 +16,7 @@ function row(ctx,field,i) {
   const label = document.createElement('label')
   const title = document.createElement('span')
   title.className = 'line'
-  const name = i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル '+(i-1)
+  const name = field.label || (i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル '+(i-1))
   const color = field.group === 'blue' ? '水色' : field.group === 'gold' ? '金色' : ''
   title.textContent = name + (color ? '（'+color+'）' : '')
   const state = document.createElement('small')
@@ -27,11 +27,12 @@ function row(ctx,field,i) {
     crop.width = w; crop.height = h
     crop.getContext('2d').drawImage(ctx.canvas,...field.rect,0,0,w,h)
   }
-  const input = document.createElement(i===0 ? 'input':'select')
+  const numeric = i===0 || field.max
+  const input = document.createElement(numeric ? 'input':'select')
   input.setAttribute('aria-label',name)
-  if (i===0) {
+  if (numeric) {
     input.type = 'number'; input.inputMode = 'numeric'
-    input.min = 1; input.max = 100; input.placeholder = 'レベルを入力'
+    input.min = 1; input.max = field.max || 100; input.placeholder = name+'を入力'
   } else {
     input.add(new Option('選択してください',''))
     for (const word of i===1 ? names : fullSubs) input.add(new Option(word,word))

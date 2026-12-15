@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -25,7 +25,16 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    const green='#18d56b'
    const left=tablet?175:52, width=tablet?953:1010
    const y=tablet?259:shortCard?156:148, x=tablet?353:242
-   write('SP 4,236',x+115,y-62,40)
+   const [main,sp,capacity]=numbers || (shortCard?['1','541','10']:tablet?['3','4,236','29']:['3','4,907','30'])
+   function number(text,x,y,size){
+     g.font='bold '+size+'px Arial'
+     g.textAlign='left'
+     g.textBaseline='middle'
+     g.fillStyle='#505050'
+     g.fillText(text,x,y)
+   }
+   write('SP',x+62,y-61,22,'#ff7855')
+   if(level) number(sp,tablet?445:338,y-(tablet?61:65),42)
    write('Lv.',x+17,y,24,green)
    g.font='bold 26px sans-serif'
    g.textAlign='left'
@@ -35,7 +44,13 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      fill(green,left,start,width,tablet?59:62)
      write(title,left+240,start+30,34,'white')
    }
-   write('Lv.3',left+width-90,tablet?680:900,32)
+   if(level){
+     const capY=tablet?333:shortCard?571:531
+     const mainY=tablet?679:shortCard?938:900
+     number(capacity+'個',tablet?585:486,capY,40)
+     number('Lv.',tablet?1011:945,mainY,32)
+     number(main,tablet?1063:1000,mainY,32)
+   }
    const colors=skills.map((word,i)=>{
      const j=fullSubs.indexOf(word)
      if(j<7) return i>2?'#fff5d0':'#ffdd55'
@@ -63,12 +78,16 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
  return c.toDataURL('image/jpeg',.9)
 }"""
 
-def test(page, args, expected):
+def test(page, args, expected, numeric=None):
     import base64
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
     page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
     page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
     actual = page.locator('#rows input,#rows select').evaluate_all('items=>items.map(x=>x.value)')
+    if expected and expected[0]:
+        extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
+                 else ['3','4236','29'] if args[0] else ['3','4907','30'])
+        expected = expected + [value.replace(',','') for value in extra]
     assert actual == expected, (args,actual)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if expected:
@@ -97,7 +116,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
         for scale,shift in [(1,0),(.72,-65)]:
             test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
-        page.locator('#rows input').fill('53')
+        page.locator('#rows input').first.fill('53')
         assert '修正済み' in page.inner_text('#rows')
         page.click('#clear')
         assert page.is_hidden('#results') and page.locator('#rows canvas').count()==0
@@ -113,8 +132,21 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     test(page,[True,1,'60','やんちゃ',['睡眠EXPボーナス']*5,0,False,False,True],
          ['60','やんちゃ','睡眠EXPボーナス','','睡眠EXPボーナス','','睡眠EXPボーナス'])
     assert page.inner_text('#rows').count('水色') == 2
-    test(page,[True,1,'','',[],0,False],['']*7)
-    assert page.locator('.attention').count() == 7
+    test(page,[True,1,'','',[],0,False],['']*10)
+    assert page.locator('.attention').count() == 10
+    # 固定カードと本文の数字を独立に変更し、欠落時の誤採用も確認。
+    for values,expected in [
+        (['8','12,345','7'],['8','12345','7']),
+        (['6','987','52'],['6','987','52']),
+        (['','',''],['','','']),
+        (['9','1,23','18'],['','','18']),
+    ]:
+        test(page,[True,1,'60','やんちゃ',[],0,False,False,False,values],
+             ['60','やんちゃ']+['']*5,expected)
+    for label in ('メインスキルレベル','SP','最大所持数'):
+        field = page.get_by_label(label,exact=True)
+        field.fill('4')
+        assert '修正済み' in field.locator('..').inner_text()
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
     assert not errors, errors

@@ -39,9 +39,16 @@ const StatusLayout = (() => {
         bands.push({left, top, width})
     }
     // 見出し間はスキル説明の行数で可変。詳細側から逆算すると行数に依存しない。
-    const detail = bands.find(b => bands.some(a =>
-      Math.abs(a.left-b.left) < w*.03 && Math.abs(a.width-b.width) < w*.05 &&
-      b.top-a.top > b.width*.92 && b.top-a.top < b.width*1.27))
+    let heading, detail
+    for (const b of bands) {
+      heading = bands.find(a =>
+        Math.abs(a.left-b.left) < w*.03 && Math.abs(a.width-b.width) < w*.05 &&
+        b.top-a.top > b.width*.92 && b.top-a.top < b.width*1.27)
+      if (heading) {
+        detail = b
+        break
+      }
+    }
     if (!detail) return null
     const {left, top, width} = detail
     function box(cx, cy, bw, bh) {
@@ -93,7 +100,13 @@ const StatusLayout = (() => {
     }
     offsets.sort((a,b)=>a-b)
     const dy = offsets.length >= 3 ? offsets[Math.floor(offsets.length/2)] : 0
+    // SP は固定カード、最大所持数とスキルLvはスクロールする見出しが基準。
+    const anchor = (heading.top-top)/width
+    const card = level && (level[1]+level[3]/2-top)/width
     return {
+      mainLevel: box(.918,anchor+.204,.099,.055),
+      sp: level && box(.402,card-.064,.254,.059),
+      capacity: box(.507,anchor-.160,.166,.057),
       fraction: width / w, level,
       nature: box(.253,.206,.33,.055),
       skills: centers.map(([cx,cy]) => box(cx,cy+dy,.423,.058))
