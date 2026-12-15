@@ -605,6 +605,9 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   label = title
   all = rank(rows, num('g'), num('z'), +$('field').value)
   populate(changed)
+  updateCoverage()
+  $('results').hidden = !all.length
+  $('boxConditions').textContent = cfg.warn || ('金種 ' + num('g') + '　銀種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%')
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
@@ -613,7 +616,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   draw()
   if (!all.length)
     $('status').textContent =
-      'ボックスは空です。「＋ 手動登録」または「ボックス管理・読込」から追加できます。'
+      'ボックスは空です。右下の「＋」で手動登録するか、「ボックス管理・読込」から追加してください。'
   return true
 }
 function draw() {
@@ -675,12 +678,7 @@ function draw() {
     ]
       .map((title, i) => {
         let key = ['i', '', '', 'lv', 'delta', 'short', 'long', '', 'gold', 'silver', 'gap', 'q'][i]
-        return col(
-          simple && i === 6 ? '次の目標' : simple && i === 7 ? '長期目標' : title,
-          i,
-          simple && (i === 6 || i === 7) ? '' : key,
-          k,
-        )
+        return col(title, i, key, k)
       })
       .join('') +
     '</tr>'
@@ -742,7 +740,7 @@ function sortBy(k) {
 }
 function show(i, full = false) {
   editIndex = i
-  if (simple && !full) return simpleDetail(all.find((x) => x.i === i))
+  if (!full) return showOverview(all.find((x) => x.i === i))
   let p = all.find((x) => x.i === i)
   $('info').innerHTML =
     '<h2>' +
@@ -833,7 +831,7 @@ function show(i, full = false) {
     '<hr><h3>長期 Lv.' +
     p.goal +
     '　' +
-    (p.end ? fmt(p.end.c) + '個 / かけら ' + fmt(p.end.h) : '維持') +
+    (p.end ? fmt(p.end.c) + '個 / ゆめのかけら ' + fmt(p.end.h) : '維持') +
     '</h3><p>' +
     p.fam +
     ' ' +
@@ -859,7 +857,7 @@ function show(i, full = false) {
         i +
         ')"> 個</label><div id="budget"></div><small>経験値タイプ ' +
         [600, 900, 1080, 1320][p.type] +
-        ' ／ 現在Lv内のEXPは0。進化費用を除く。</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>かけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
+        ' ／ 現在Lv内のEXPは0。進化費用を除く。</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
       : '')
   if (p.free) calc(i)
   if (!$('detail').open) $('detail').showModal()
@@ -880,7 +878,7 @@ function calc(i) {
       '個</strong>'
     : '次のLvまでアメ不足 ' +
       Math.max(0, p.choices[0].c - c) +
-      '個 ／ かけら不足 ' +
+      '個 ／ ゆめのかけら不足 ' +
       Math.max(0, p.choices[0].h - cfg.shards)
   $('cost').innerHTML = p.choices
     .map(
@@ -916,7 +914,7 @@ function report() {
       '　／　ブースト枠 ' +
       cfg.limit +
       ' 個' +
-      (cfg.limit ? '（EXP ×2・かけら ×' + cfg.multi + '）' : '') +
+      (cfg.limit ? '（EXP ×2・ゆめのかけら ×' + cfg.multi + '）' : '') +
       '　／　ばんのう換算 ' +
       fmt(inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100) +
       ' 個'
@@ -1035,11 +1033,11 @@ function allocate() {
   $('plan').innerHTML =
     '<p>' +
     list.length +
-    '匹 ／ 使用かけら ' +
+    '匹 ／ 使用したゆめのかけら ' +
     fmt(used) +
     ' ／ ブースト残り ' +
     limit +
-    '個（在庫は変更しません）</p><table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>かけら</th><th>変換</th></tr>' +
+    '個（在庫は変更しません）</p><table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
     list.join('') +
     '</table>'
 }
@@ -1087,7 +1085,7 @@ function save(tsv = false) {
         '長期',
         '目標Lv',
         '目標アメ',
-        '目標かけら',
+        '目標までのゆめのかけら',
         '系統在庫',
         '到達Lv',
         '金種点',
@@ -1253,7 +1251,7 @@ const tips = [
   '育成で期待する主な働きです。食材型や担当きのみも確認できます。',
   '短期と長期の育成優先度を合成した100点満点の目安です。標準は短期44%、長期56%です。',
   '他の4匹を固定して育成後の候補を入れたときの変化率。役割ごとに指標が違います。基準値が0なら実数差です。',
-  '手持ちのアメとかけらで、成長に対して費用効率が最も良いレベルと優先度です。',
+  '手持ちのアメとゆめのかけらで、成長に対して費用効率が最も良いレベルと優先度です。',
   '資源の制限を外した場合の育成目標と優先度です。今すぐ上げる必要はありません。',
   '上段は進化系統で共有するアメ。下段は選択中の資源と予算で、この1匹だけに使ったときの到達レベルです。',
   'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
@@ -1328,19 +1326,29 @@ function wireHelp() {
   document.addEventListener('scroll', closeHelp, true)
   window.addEventListener('resize', closeHelp)
 }
-let simple = false,
-  priorSort = 'lv'
-function toggleView() {
-  simple = !simple
-  document.body.classList.toggle('simple', simple)
-  $('simpleToggle').textContent = simple ? '詳細表示' : 'かんたん表示'
-  $('simpleToggle').setAttribute('aria-pressed', String(simple))
-  if (simple) {
-    priorSort = $('sort').value
-    if (!['lv', 'gold', 'silver', 'i'].includes(priorSort)) $('sort').value = 'lv'
-  } else $('sort').value = priorSort
-  draw()
+const pageTabs = [$('boxTab'), $('paramsTab')]
+function selectPage(tab) {
+  closeHelp()
+  const wasSticky = $('pageTabs').getBoundingClientRect().top <= 0
+  for (const button of pageTabs) {
+    const selected = button === tab
+    button.tabIndex = selected ? 0 : -1
+    button.setAttribute('aria-selected', String(selected))
+    $(button.getAttribute('aria-controls')).hidden = !selected
+  }
+  tab.focus({ preventScroll: true })
+  if (wasSticky) window.scrollTo(0, 0)
 }
+for (const tab of pageTabs) {
+  tab.onclick = () => selectPage(tab)
+  tab.onkeydown = (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - pageTabs.indexOf(tab)
+    selectPage(pageTabs[index])
+  }
+}
+$('backToBox').onclick = () => selectPage($('boxTab'))
 function col(title, i, key, k) {
   let sorted = k === key
   return (
@@ -1362,7 +1370,7 @@ function col(title, i, key, k) {
     '</th>'
   )
 }
-function simpleDetail(p) {
+function showOverview(p) {
   $('info').innerHTML =
     '<h2>' +
     name(p) +
@@ -1376,7 +1384,7 @@ function simpleDetail(p) {
     p.lv +
     '点</b><br>' +
     (p.best
-      ? '次の目標　Lv.' + p.best.l + ' ／ アメ ' + fmt(p.best.c) + '個・かけら ' + fmt(p.best.h)
+      ? '次の目標　Lv.' + p.best.l + ' ／ アメ ' + fmt(p.best.c) + '個・ゆめのかけら ' + fmt(p.best.h)
       : '今は現在のレベルを維持') +
     '<br>長期目標　Lv.' +
     p.goal +
@@ -1659,6 +1667,53 @@ function saveMon() {
   }
 }
 
+// 初期表示の 0 と、手持ちが 0 だと確認した項目を区別する。
+const confirmedCounts = new Set()
+const resourceNames = ['金種', '銀種', 'ゆめのかけら', 'ゆめのかたまりS', 'ゆめのかたまりM', 'ゆめのかたまりL']
+function activeCounts() {
+  return $('usePile').checked ? stock5 : stock5.slice(0, 3)
+}
+function updateCoverage() {
+  const counts = activeCounts()
+  const candy = new Set()
+  for (const p of all) {
+    candy.add(p.fam)
+    if (cfg.use >= 1) {
+      candy.add(p.kind + 'S')
+      candy.add(p.kind + 'M')
+    }
+  }
+  if (cfg.use === 2) for (const size of 'SML') candy.add('ばんのう' + size)
+  const missing = []
+  const zeros = []
+  for (const id of counts) {
+    const input = $(id)
+    const name = resourceNames[stock5.indexOf(id)]
+    if (!input.value || !input.validity.valid || (num(id) === 0 && !confirmedCounts.has(id))) {
+      missing.push(name)
+      if (input.value === '0') zeros.push(name)
+    }
+  }
+  $('confirmZeros').hidden = !zeros.length
+  $('confirmZeros').textContent = zeros.join('・') + 'を0個で確認'
+  for (const key of candy) {
+    if (inventory[key] == null) missing.push(key + (key.endsWith('S') || key.endsWith('M') || key.endsWith('L') ? '' : 'のアメ'))
+  }
+  const total = counts.length + candy.size
+  const done = total - missing.length
+  $('coverageValue').textContent = Math.floor(100 * done / total) + '%（' + done + '/' + total + '）'
+  $('missingResources').textContent = missing.length ? '未入力・未確認　' + missing.join('、') : '対象の資源はすべて入力済みです。'
+}
+$('reviewResources').onclick = () => {
+  selectPage($('paramsTab'))
+  $('resources').scrollIntoView()
+  $('resourceStock').focus({ preventScroll: true })
+}
+$('confirmZeros').onclick = () => {
+  for (const id of activeCounts()) if ($(id).value === '0') confirmedCounts.add(id)
+  updateCoverage()
+  persist5()
+}
 const stock5 = ['g', 'z', 'shards', 'pieceS', 'pieceM', 'pieceL']
 function storageKeys(path) {
   const base = 'pokesleep-public-v1:' + path.replace(/\/index\.html$/, '/')
@@ -1681,6 +1736,7 @@ function persist5() {
       JSON.stringify({
         box: records5(),
         items: inventory,
+        confirmedCounts: [...confirmedCounts],
         counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
       }),
     )
@@ -1712,17 +1768,19 @@ function boot5() {
   } catch {
     $('storeMsg').textContent = '保存データを参照できません。初期データで開きました。'
   }
+  confirmedCounts.clear()
   if (saved && Array.isArray(saved.box) && saved.items && Array.isArray(saved.counts)) {
+    for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
     for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
     stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
     if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
   } else readBox('', 'マイボックス', 'txt', true)
-  if (!simple) toggleView()
 }
 function import5() {
   let txt = $('paste').value
   if (readBox(txt, '入力データ', ext)) {
+    if ($('boxPanel').hidden) selectPage($('boxTab'))
     persist5()
     $('formChoices').replaceChildren()
     $('paste').value = $('file').value = ''
@@ -1756,7 +1814,10 @@ function deleteSelected() {
     $('stockRows').replaceChildren()
     $('stockMsg').textContent = $('stockFile').value = ''
   }
-  if ($('wipeResources').checked) for (const id of stock5) $(id).value = 0
+  if ($('wipeResources').checked) {
+    confirmedCounts.clear()
+    for (const id of stock5) $(id).value = 0
+  }
   if ($('wipeBoxData').checked) clearBox()
   else refresh()
   persist5()
@@ -1787,5 +1848,12 @@ function backupBox() {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
-for (let id of stock5) $(id).addEventListener('change', persist5)
+for (const id of stock5) {
+  $(id).addEventListener('input', () => {
+    if ($(id).value !== '' && $(id).validity.valid) confirmedCounts.add(id)
+    else confirmedCounts.delete(id)
+    updateCoverage()
+  })
+  $(id).addEventListener('change', persist5)
+}
 boot5()

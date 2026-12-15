@@ -79,7 +79,42 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("all.map(x=>x.f)") == [1, 12]
         p.goto(url + "index.html")
         assert p.evaluate("all.map(x=>x.f)") == [1, 12]
+        # 同じ系統の2匹は1項目。ゆめのかけら720のみ入力済み。
+        assert p.inner_text("#coverageValue") == "25%（1/4）"
+        p.click("#coverage summary")
+        p.click("#reviewResources")
+        assert p.is_visible("#dreamBudget #shards")
+        p.click("#confirmZeros")
+        assert p.text_content("#coverageValue") == "75%（3/4）"
+        p.click("#resourceStock")
+        assert p.is_visible("#stock")
+        family_input = p.evaluate("'#inv'+itemKeys.indexOf(all[0].fam)")
+        p.fill(family_input, "0")
+        p.locator("#stock > button").first.click()
+        assert p.text_content("#coverageValue") == "100%（4/4）"
+        p.select_option("#use", "2")
+        assert p.text_content("#coverageValue") == "44%（4/9）"
+        p.click("#dreamBudget summary")
+        p.check("#usePile")
+        assert p.text_content("#coverageValue") == "33%（4/12）"
+        p.reload()
+        assert p.inner_text("#coverageValue") == "100%（4/4）"
+        p.select_option("#sort", "long")
+        add = p.locator("#addMon")
+        pos = add.bounding_box()
+        assert w - 90 < pos["x"] < w - 50 and 800 < pos["y"] < 850
+        p.evaluate("document.querySelector('#boxPanel > details').open=true")
+        p.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        assert p.evaluate("scrollY > 0") and add.bounding_box() == pos
+        assert p.locator("#boxTab").bounding_box()["y"] == 0
+        p.click("#paramsTab")
+        assert add.is_hidden() and p.is_visible("#paramsPanel")
+        p.fill("#pot", "42")
+        p.click("#backToBox")
+        assert add.is_visible() and p.input_value("#sort") == "long"
+        assert "鍋 42" in p.inner_text("#boxConditions")
         p.locator('tr[data-i="0"] button').first.click()
+        p.get_by_text("詳しい計算を見る", exact=True).click()
         p.once("dialog", lambda d: d.dismiss())
         p.click("#deleteBtn")
         assert p.evaluate("all.length") == 2
@@ -93,7 +128,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#mSubmit")
         p.reload()
         assert p.evaluate("all[0].nick") == "edit"
-        p.get_by_text("＋ 手動登録", exact=True).click()
+        p.get_by_role("button", name="手動登録", exact=True).click()
         p.fill("#mFind", "フシギダネ")
         p.locator("#mChoices button").first.click()
         p.click("#mSubmit")
@@ -206,6 +241,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.wait_for_function("document.getElementById('stockMsg').textContent.includes('保存')")
         p.reload()
         assert p.evaluate("inventory.コイル===87")
+        p.click("#paramsTab")
         p.fill("#g", "7")
         p.get_by_role("button",name="設定",exact=True).click()
         assert p.is_disabled('#deleteData')

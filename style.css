@@ -407,46 +407,6 @@ input:disabled {
 #slotUI b {
   text-align: center;
 }
-#simpleInfo {
-  display: none;
-}
-.simple #simpleInfo {
-  display: block;
-}
-.simple main > details,
-.simple #conditions,
-.simple section > details,
-.simple #meta,
-.simple section #evo,
-.simple section > div.line > label:last-child,
-.simple #field,
-.simple .advancedOnly,
-.simple #filters button {
-  display: none;
-}
-.simple .wrap table :is(th, td):is(:nth-child(5), :nth-child(8), :nth-child(11), :nth-child(12)) {
-  display: none;
-}
-.simple .wrap tbody td:nth-child(6),
-.simple .wrap tbody td:nth-child(7) {
-  font-size: 0;
-}
-.simple .wrap tbody td:nth-child(6) small,
-.simple .wrap tbody td:nth-child(7) small {
-  font-size: 14px;
-  color: #183b44;
-}
-.simple .wrap tbody td:nth-child(6):not(:has(small)) {
-  font-size: 13px;
-}
-#simpleToggle {
-  background: #285365;
-  color: white;
-  border: 1px solid #8fc0c9;
-}
-#simpleToggle:hover {
-  background: #366b7e;
-}
 .explainMore {
   padding: 9px;
   margin: 8px 0;
@@ -637,3 +597,108 @@ button.danger:hover {
   .stockTabs {gap:2px}
   .stockTabs button {font-size:clamp(10px,3.2vw,14px)}
 }
+
+/* ボックス・パラメーター共通ナビゲーション */
+header main { justify-content: flex-start; gap: 8px; padding-block: 15px }
+header main > div { margin-right: auto }
+#workspace { padding-top: 0; padding-bottom: calc(90px + env(safe-area-inset-bottom)) }
+#pageTabs {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  margin-bottom: 16px;
+  background: #fff;
+  border-bottom: 1px solid #cbdada;
+  box-shadow: 0 3px 8px #13354509;
+}
+#pageTabs button {
+  flex: 1;
+  color: #516775;
+  font-size: 16px;
+  padding: 12px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#pageTabs [aria-selected=true] {
+  color: #106ac5;
+  background: #f4faff;
+  box-shadow: inset 0 -3px #1976d2;
+}
+#addMon {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 10;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: #1976d2;
+  box-shadow: 0 4px 12px #10395a4d;
+  font: 500 30px/1 sans-serif;
+  touch-action: manipulation;
+}
+#addMon:hover { background: #105eae }
+#addMon:active { transform: scale(.96) }
+#boxPanel:has(#results[hidden]) #status {
+  margin-top: 14px;
+  padding: 32px 16px;
+  background: #f2f8fd;
+  color: #254b69;
+  border-radius: 10px;
+  text-align: center;
+}
+#stats,#paramsPanel h2 { font-size: 18px }
+#paramsPanel .muted { margin: 4px 0 16px }
+#baseSettings,#filters { justify-content: flex-start }
+#paramsPanel select,#paramsPanel input { max-width: 100% }
+#paramsPanel label { white-space: normal }
+#conditions label { display: inline-block }
+#paramsPanel .period { flex-wrap: wrap }
+#paramsPanel .note { margin-top: 10px }
+#backToBox { display: block; margin: 16px auto; padding: 10px 24px }
+#filters #q { flex: 1 1 210px; min-width: 0 }
+#cards article { overflow-wrap: anywhere }
+#cards article button { padding: 4px 9px }
+#boxPanel .wrap { max-height: 68dvh }
+#boxPanel .wrap td:first-child { position: sticky; left: 0; background: white }
+#boxPanel .wrap th { z-index: 1 }
+#boxPanel .wrap th:first-child { left: 0; z-index: 2 }
+#workspace :is(input,select,summary,button) { scroll-margin-top: 64px }
+footer { margin-top: 20px }
+@media (max-width: 720px) {
+  header h1 { font-size: clamp(18px,5.3vw,23px) }
+  header main > button { flex: auto; padding: 7px 4px; font-size: 13px }
+  #pageTabs { margin-inline: -3.2%; margin-bottom: 12px }
+  #workspace section,#workspace details { padding: 12px }
+  #cards { gap: 8px }
+  #cards article { min-width: 100%; padding: 9px 12px }
+  #cards article b { font-size: 16px }
+  #filters { gap: 6px }
+  #filters #q { flex-basis: 100% }
+  #filters :is(button,select) { padding: 7px 6px }
+  #boxPanel :is(td,th) { padding: 8px }
+  #boxPanel :is(td,th):first-child { min-width: min(128px, 36vw); max-width: 36vw; white-space: normal; overflow-wrap: anywhere }
+  #boxPanel td:first-child button { max-width: 100%; padding: 6px }
+  #baseSettings { gap: 8px }
+  #paramsPanel .weights { grid-template-columns: minmax(0,1fr) }
+  #paramsPanel fieldset { padding: 8px }
+  #paramsPanel .inputs > label { max-width: 100% }
+  #paramsPanel .period { padding: 4px }
+}
+
+#resources { border-top: 1px solid #dae5e5; margin-top: 10px; padding-top: 12px; scroll-margin-top: 65px }
+#resources .line { justify-content: flex-start; gap: 8px; margin-bottom: 12px }
+#resourceStock { margin-left: auto }
+#dreamBudget { padding: 12px; background: #f2f8fd; border-radius: 12px }
+#dreamBudget small { display: block; margin-top: 4px }
+#dreamBudget details { margin: 8px 0 0; padding: 8px }
+#dreamBudget summary span { display: block; font-size: 13px; font-weight: normal }
+#dreamBudget .inputs label { display: flex; flex-wrap: wrap; gap: 4px; align-items: center }
+#confirmZeros { margin-top: 10px; font-size: 13px }
+#coverage { padding: 9px 12px; margin: 10px 0; font-size: 14px }
+#coverageValue { color: #106ac5 }

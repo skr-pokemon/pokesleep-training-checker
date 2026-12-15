@@ -2,7 +2,7 @@
 const vm = require('node:vm'),
   assert = require('node:assert/strict')
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8')
-const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)(?:\?v=[\d.]+)?"><\/script>/g)].map((m) =>
+const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)(?:\?v=[\w.]+)?"><\/script>/g)].map((m) =>
   require('node:fs').readFileSync(__dirname + '/' + m[1], 'utf8'),
 )
 const source = scripts.join('\n;\n')
@@ -10,6 +10,7 @@ assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.
 const map = {},
   data = new Map()
 const el = () => ({
+  validity: { valid: true },
   value: '',
   textContent: '',
   checked: false,
@@ -39,7 +40,7 @@ const document = {
 vm.runInNewContext(
   source +
     String.raw`
-assert(simple && !all.length && stock5.every(k=>$(k).value==='0'))
+assert(!all.length && stock5.every(k=>$(k).value==='0'))
 assert(itemKeys.every(k=>inventory[k]===null))
 for(const budget of ['', '0', '720']){
  $('shards').value=budget;persist5();$('shards').value='1';boot5()
