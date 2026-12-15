@@ -567,7 +567,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
     return false
   }
   if (!rows.length && !(internal && txt === '')) {
-    $('err').textContent = '読み込めません。個体値計算機のエクスポート形式を確認してください。'
+    $('err').textContent = '読み込めません。「個体値計算機 for ポケモンスリープ」から書き出した TXT・CSV・TSV、または本チェッカーで保存した個体の TXT を選んでください。'
     return
   }
   if (

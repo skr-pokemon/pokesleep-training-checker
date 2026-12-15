@@ -4,7 +4,7 @@
 
 ## 個体・料理・育成・イベント
 
-ポケモンスリープ攻略・検証Wiki、Pokémon Sleep 公式ニュース、nitoyon 氏の個体データ形式、RaenonX を参照先として記載しています。
+ポケモンスリープ攻略・検証Wiki、Pokémon Sleep 公式ニュース、「個体値計算機 for ポケモンスリープ」の個体データ形式、RaenonX を参照先として記載しています。
 
 - [料理](https://wikiwiki.jp/poke_sleep/料理/レシピの一覧)
 - [ホリデー](https://www.pokemonsleep.net/news/343734363633303739343630373332393334/)
@@ -28,7 +28,9 @@
 
 [Pokémon Sleep 公式サイト利用規約](https://www.pokemonsleep.net/rules/) ・ [WIKIWIKI 利用規約](https://wikiwiki.jp/pp/policies)
 
-## nitoyon / pokesleep-tool
+## 個体値計算機 for ポケモンスリープ（nitoyon 氏）
+
+[ツール本体](https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html) ・ [公開ソースコード（pokesleep-tool）](https://github.com/nitoyon/pokesleep-tool)
 
 個体データの互換処理に関する参考実装のライセンスを以下に掲示します。アプリ全体や第三者のデータにこのライセンスを適用するものではありません。本プロジェクト独自部分の配布ライセンスは未設定です。
 
