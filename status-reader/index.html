@@ -64,7 +64,8 @@
 <p id="registration" aria-live="polite"></p>
 <p id="duplicate" role="status" hidden>同じ種族・レベル・ニックネームの個体がいます。追加すると別の個体として登録されます。</p>
 <p id="draftError" role="alert"></p>
-<button id="handoff" disabled>ボックスに追加</button>
+<div id="requirements" aria-live="polite" aria-atomic="true"></div>
+<button id="handoff" aria-describedby="requirements" disabled>ボックスに追加</button>
 <a class="cancel" href="../">登録せずに戻る</a>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>

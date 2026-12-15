@@ -75,3 +75,7 @@ summary { cursor:pointer; font-weight:bold }
 .capacityInput { margin-top:14px; flex-wrap:wrap }
 #capacityInput { width:5em; flex:1 }
 #summary { overflow-wrap:anywhere }
+#requirements { display:grid; gap:6px; padding:12px; margin-bottom:10px; background:#fff5e7; color:#873c12; border-radius:10px; font-weight:600 }
+#requirements button { min-height:44px; text-align:left; border-color:#e9c8a4 }
+#requirements button::after { content:'↑'; float:right }
+#requirements.ready { background:#e3f5ef; color:#075b53; text-align:center }

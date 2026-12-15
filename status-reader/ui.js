@@ -13,6 +13,7 @@ function reset() {
   chosen.value=''
   ribbon.selectedIndex=0
   mint.checked=false
+  requirements.replaceChildren()
   registration.textContent=''
   duplicate.hidden=true
   handoff.textContent='ボックスに追加'
@@ -274,7 +275,6 @@ function markChoice() {
   }
   choiceNote.textContent=!chosen.value ? '候補が1件でも、選択してから進んでください。' :
     matched ? '選択中　'+formLabel(chosen.value) : '候補外の種族を選択しています。'
-  handoff.disabled=!chosen.value
   updateRegistration()
 }
 const filterNames=document.getElementById('filterNames')
@@ -345,37 +345,67 @@ function loadExisting() {
     existing=null
   }
 }
+const requirements=document.getElementById('requirements')
 function updateRegistration() {
+  const foodInput=document.getElementById('pattern')
+  if (!foodInput) return
   const key=Number(chosen.value)
-  const level=rows.querySelector('input[type=number]')?.valueAsNumber
-  const nick=rows.querySelector('input[type=text]')?.value.trim()
-  registration.textContent=key ? [formLabel(key),level ? 'Lv.'+level : '',nick].filter(Boolean).join('　') : '登録するポケモンを選択してください。'
+  const special=SpecialFood.get(key)
+  const [levelInput,skillInput]=rows.querySelectorAll('input[type=number]')
+  const level=levelInput.valueAsNumber, skill=skillInput.valueAsNumber
+  const [natureInput,...subInputs]=rows.querySelectorAll('select')
+  const nature=natureInput.value, subs=subInputs.map(el=>el.value)
+  const nick=rows.querySelector('input[type=text]').value.trim()
+  const pattern=foodInput.value
+  registration.textContent=key ? [formLabel(key),level ? 'Lv.'+level : '',nick].filter(Boolean).join('　') : ''
   duplicate.hidden=!existing?.some(p=>p.id+4096*p.f===key && p.L===level && p.nick===nick)
+
+  const issues=[]
+  if (!dex5.includes(key)) issues.push(['ポケモンの種類',chosen])
+  if (!special && (!pattern || foodInput.selectedOptions[0]?.disabled))
+    issues.push(['食材構成',foodInput])
+  if (!Number.isInteger(level) || level<1 || level>70) issues.push(['レベル（1〜70）',levelInput])
+  if (!nature) issues.push(['せいかく',natureInput])
+  subs.forEach((value,i)=>{
+    if (value && subs.indexOf(value)!==i)
+      issues.push(['サブスキル Lv.'+levels[i]+'（重複）',subInputs[i]])
+  })
+  if (!Number.isInteger(skill) || skill<1 || skill>8)
+    issues.push(['メインスキルレベル（1〜8）',skillInput])
+  handoff.disabled=issues.length>0 || !existing
+  requirements.classList.toggle('ready',!handoff.disabled)
+  requirements.replaceChildren(issues.length ? '入力・修正が必要な項目（'+issues.length+'件）' : '')
+  for (const [name,input] of issues) {
+    const link=document.createElement('button')
+    link.type='button'
+    link.textContent=name
+    link.onclick=()=>{
+      input.focus({preventScroll:true})
+      input.scrollIntoView({block:'center'})
+    }
+    requirements.append(link)
+  }
+  if (!existing) requirements.append('ボックスを読み込めません。ブラウザの保存設定やデータを確認してください。')
+  if (handoff.disabled) return
+  requirements.textContent='必須項目がそろいました。'
+  return {key,level,skill,nature,subs,pattern:special?null:pattern,
+    ribbon:ribbon.selectedIndex,mint:mint.checked,
+    items:special?SpecialFood.read(slots):null,nick:rows.querySelector('input[type=text]').value}
 }
 loadExisting()
 window.addEventListener('storage',()=>{loadExisting();updateRegistration()})
-rows.addEventListener('input',updateRegistration)
-results.addEventListener('input',()=>{draftError.textContent=''})
+results.addEventListener('input',event=>{
+  draftError.textContent=''
+  // 種族と数値・スキルの編集時は候補の更新に伴って再判定される。
+  if (event.target.matches('input[type=text]') && rows.contains(event.target)) updateRegistration()
+})
+food.addEventListener('change',updateRegistration)
 chosen.onchange=selectSpecies
 handoff.onclick=()=>{
-  const key=Number(chosen.value)
-  const level=rows.querySelector('input[type=number]').valueAsNumber
-  const skill=rows.querySelectorAll('input[type=number]')[1].valueAsNumber
-  const [nature,...subs]=Array.from(rows.querySelectorAll('select'),el=>el.value)
-  const chosenSubs=subs.filter(Boolean)
-  const pattern=document.getElementById('pattern').value
-  const special=SpecialFood.get(key)
-  if (!dex5.includes(key)) return
-  if (!Number.isInteger(level) || level<1 || level>70 || !Number.isInteger(skill) || skill<1 || skill>8 || !nature)
-    return draftError.textContent='レベル（1〜70）、メインスキルレベル（1〜8）、性格を確認してください。'
-  if (new Set(chosenSubs).size!==chosenSubs.length)
-    return draftError.textContent='サブスキルが重複しています。未検出の枠は空欄にできます。'
-  if (!special && !pattern) return draftError.textContent='食材構成を選択してください。'
-  if (!existing) return draftError.textContent='ボックスを読み込めません。ブラウザの保存設定やデータを確認してください。'
+  const draft=updateRegistration()
+  if (!draft) return
   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
-  const draft={token,key,level,skill,nature,subs,pattern:special?null:pattern,
-    ribbon:ribbon.selectedIndex,mint:mint.checked,
-    items:special?SpecialFood.read(slots):null,nick:rows.querySelector('input[type=text]').value}
+  draft.token=token
   try {
     sessionStorage.setItem('reader:'+target.pathname,JSON.stringify(draft))
     target.hash='reader-'+token
