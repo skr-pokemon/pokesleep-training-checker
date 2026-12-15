@@ -61,7 +61,7 @@ assert.equal(all.length,dex5.length)
 assert(all.every(p=>Number.isFinite(p.lv)))
 // 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
 assert.equal($('foodMode').value,'supply')
-$('foodMode').value='legacy'
+$('foodMode').value='legacy';$('quickW').value=44
 refresh()
 const expectedHashes=[
  '2da9a7f29ae86c1893cfb2303d82ffcd0c25c77774448ad8375c6911821e54dd',
@@ -83,7 +83,7 @@ for(const mode of [0,1,2]){
  const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
  assert.equal(digest(JSON.stringify(results)),expectedHashes[mode],'評価・費用の変更 mode='+mode)
  const legacy=all.map(p=>[p.lv,p.gold,p.silver,p.short,p.long,p.goal,p.q])
- $('foodMode').value='supply'
+ $('foodMode').value='supply';$('quickW').value=30
  refresh()
  let changed=0
  for(const [i,p] of all.entries()){
@@ -92,16 +92,16 @@ for(const mode of [0,1,2]){
   assert.equal(p.gold,old[1])
   assert.equal(p.silver,old[2])
   assert(!/NaN|undefined/.test(rankGraph(p)))
-  if(!p.food) assert.deepEqual([p.lv,p.gold,p.silver,p.short,p.long,p.goal,p.q],old)
+  if(!p.food) assert.deepEqual([p.lv,p.short,p.long,p.goal,p.q],[score(.3*old[3]+.7*old[4]),...old.slice(3)])
   else{
    assert(p.supply && Number.isFinite(p.lv) && p.goal>=p.L && p.goal<=70)
    changed+=Number(p.lv!==old[0])
   }
  }
  assert(changed>0)
- $('foodMode').value='legacy'
+ $('foodMode').value='legacy';$('quickW').value=44
 }
-$('foodMode').value='supply'
+$('foodMode').value='supply';$('quickW').value=30
 $('ex').value=0
 const header11='ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3'
 const bear11=(pat,l)=>'キテルグマ,'+l+',1,てれや,'+Array.from(pat,k=>({A:'ワカクサコーン',B:'マメミート',C:'とくせんエッグ'})[k]).join(',')
@@ -138,6 +138,52 @@ assert.equal(all[0].supply.fixed,all[1].today.food['マメミート'])
 assert(all[0].supply.fixed>0)
 $('who0').value=''
 assert(potComparison('マメミート').includes('併用'))
+// 同じ進化系統でも食材別に判定する。育成資源と厳選判定を切り離す。
+function roleFixture(key,l,pat,skills=[3,8]) {
+ monDraft={key,N:names.indexOf('やんちゃ'),ss:[...skills,...Array(5-skills.length).fill(31)]}
+ $('mLv').value=l;$('mSl').value=1;$('mFood').value=['AAA','AAB','AAC','ABA','ABB','ABC'].indexOf(pat)
+ $('mNick').value='TEST'
+ return encode5()
+}
+const potato='ほっこりポテト', milk='モーモーミルク'
+const group12=[roleFixture(906,13,'ABA',[8,7,3]),roleFixture(908,30,'AAA'),roleFixture(906,13,'ABB',[8,14,7])]
+for(const stock of [0,500,null]){
+ inventory[family(906)]=stock
+ assert(readBox(group12.join('\n'),'TEST','txt',true))
+ const [aba,aaa,abb]=all
+ assert.equal(summary.supply.owners[potato].p,aaa)
+ assert(aaa.q>aba.q && aaa.lv>aba.lv && aaa.supply.mid>aba.supply.mid)
+ assert.equal(aba.supply.factor,0.4)
+ assert.equal(abb.target,milk)
+ assert.equal(abb.supply.factor,1)
+ assert(abb.long>0)
+}
+const milkBefore=all[2].long
+assert(readBox([...group12,roleFixture(9,70,'AAA',[8,14,7])].join('\n'),'TEST','txt',true))
+assert(all[2].long<milkBefore && all[2].supply.factor===0.65)
+assert.equal(ownerStatus(summary.supply.owners[milk]),'育成完了')
+$('foodLine').value='95';refresh()
+assert.equal(all[0].supply.factor,1)
+$('info').dataset={}
+chooseFood(all[0].i,true)
+assert.equal(all[1].supply.factor,0.4)
+chooseFood(all[1].i,true)
+assert(!all[0].pick && all[1].pick===potato)
+chooseFood(all[2].i,true)
+deleteMon(all[0].i)
+boot5()
+assert.deepEqual(picks5(),[potato,milk,null])
+assert.equal($('foodLine').value,'95')
+roleFixture(908,32,'AAA')
+monDraft.i=all[0].i
+assert(saveMon())
+assert.deepEqual(picks5(),[potato,milk,null])
+$('mFood').value=4
+assert(saveMon())
+assert.deepEqual(picks5(),[null,milk,null])
+chooseFood(all[1].i,false)
+assert.equal(summary.supply.owners[milk].p,all[2])
+$('foodLine').value='85'
 const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
 assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
 assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)

@@ -18,7 +18,8 @@ function tune() {
     noDay: $('noDay').checked,
     noNight: $('noNight').checked,
     quality: read('qualityW', 57) / 100,
-    quick: read('quickW', 44) / 100,
+    quick: $('foodMode').value === 'supply' ? 0.44 : read('quickW',44) / 100,
+    trialQuick: read('quickW',30) / 100,
     stack: read('stackW', 35) / 100,
     types: read('varieties', 3, 1, 5) | 0,
     weak: read('weakW', 63) / 100,
@@ -385,11 +386,25 @@ function supplyReason(p) {
       'Lv.' + p.goal + 'で主食材の供給がピークの95%に届きます。') + short + loss
 }
 
+function ownerStatus(owner) {
+  if (!owner) return '担当不足'
+  if (!owner.qualified) return '暫定担当あり'
+  const p = owner.p
+  const done = !p.steps && p.goal === p.L && owner.current >= p.supply.peak * 0.95
+  return (done ? '育成完了' : owner.manual ? '厳選終了' : '厳選終了候補あり') + (owner.manual ? '（手動）' : '')
+}
 function supplyPanel(p) {
   const s = p.supply
+  const owner = summary.supply.owners[p.target]
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
   return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
     '<div>' + stat('現在',s.now) + stat('Lv.60',s.mid) + stat('Lv.70',s.future) + '</div>' +
+    '<b>' + ownerStatus(owner) + '</b>　' + (owner.p === p ? 'この個体' : nicks(owner.p)) +
+    '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
+    (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
+    '<label><input type="checkbox" id="foodPick" onchange="chooseFood(' + p.i + ',this.checked)"' +
+    (p.pick ? ' checked' : '') + '>この個体で厳選終了</label>' +
+    (owner.manual && owner.p !== p ? '<small>チェックすると今の手動指定を変更します。</small>' : '') +
     (p.steps ? '<small>現在は' + p.orig + '、比較は' + p.name + 'を想定。</small>' : '') +
     '<small>総合順（全体）　公開版 ' + p.previous.rank + '位・' + p.previous.lv +
     '点 → 試算 ' + p.supplyRank + '位・' + p.lv + '点</small></section>'
@@ -416,10 +431,12 @@ function potComparison(key) {
 function supplyBreakdown(p) {
   const s = p.supply
   return rankGraph(p) + '<p class="note">総合 ＝ 短期 × ' + dec(opt.quick,2) +
-    ' ＋ 長期 × ' + dec(1-opt.quick,2) + '<br>供給力の基準は1日' + s.ref +
+    ' ＋ 長期 × ' + dec(1-opt.quick,2) + '<br>供給力の比較基準は' + foodStandards[p.target].name + '（' + foodStandards[p.target].pat +
+    '）。代替不足の需要は1日' + s.ref +
     '個（収録料理での最多使用量 × 3）。他の食材得意1匹と指定きのみ担当の合計は' +
     dec(s.others) + '個／日。<br>長期 ＝（供給力 × ' + dec(opt.quality,2) +
-    ' ＋ 代替不足 × ' + dec(1-opt.quality,2) + '）× 残りの伸び ' + dec(s.growth,2) +
+    ' ＋ 代替不足 × ' + dec(1-opt.quality,2) + ' ＋ おてつだいボーナスの仲間分 ' + s.support + '、上限100）× 残りの伸び ' + dec(s.growth,2) +
+    ' × 担当による調整 ' + dec(s.factor,2) +
     '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.70で' + dec(s.future) +
     '個。<br>短期は主食材の伸びと、今の鍋で作れる上位料理の材料を補う効果を育成費用で調整。' +
     '金種・銀種は公開版の計算を維持。</p>' +
@@ -429,9 +446,15 @@ function supplyBreakdown(p) {
 
 function supplyReport() {
   const select = all.filter(p => present(p).s.includes('食材セレクト')).map(nicks)
-  const {sources,fixed} = summary.supply
+  const {sources,fixed,owners} = summary.supply
   $('foodTitle').textContent = '食材ごとの供給力と上位料理'
-  $('foods').innerHTML = '<p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
+  $('foods').innerHTML = '<p>主食材ごとの担当候補です。名前を押すと厳選終了を指定できます。</p>' +
+    '<div class="ownerList">' + foodList.map(k => {
+      const owner = owners[k], p = owner?.p
+      return '<div><b>' + k + '</b>　' + ownerStatus(owner) +
+        (p ? '<br><button onclick="show(' + p.i + ')">' + nicks(p) + '</button> 現在 ' +
+          dec(owner.current) + ' → Lv.70 ' + dec(p.supply.future) + '個／日' : '') + '</div>'
+    }).join('') + '</div><p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
     '<div class="scroll"><table><tr><th>食材</th><th>食材得意の首位</th><th>指定きのみ</th></tr>' +
     foodList.map(k => {
       const first = sources[k][0]
@@ -637,7 +660,7 @@ $('paste').oninput = () => {
   ext = ''
   $('formChoices').replaceChildren()
 }
-function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false) {
+function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = []) {
   let rows, bad, pending
   const choices = {}
   if (!internal)
@@ -706,6 +729,9 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   }
   raw = txt
   label = title
+  if (!bad.length) rows.forEach((p,i) => {
+    if (p.food && picks[i] === mainIngredient(p)) p.pick = picks[i]
+  })
   all = rank(rows, num('g'), num('z'), +$('field').value)
   populate(changed)
   updateCoverage()
@@ -855,6 +881,7 @@ function sortBy(k) {
 }
 function show(i, full = false) {
   editIndex = i
+  $('info').dataset.full = String(full)
   if (!full) return showOverview(all.find((x) => x.i === i))
   let p = all.find((x) => x.i === i)
   $('info').innerHTML =
@@ -1337,11 +1364,17 @@ $('stockFile').onchange = async (e) => {
 }
 function refresh() {
   budgets = {}
-  readBox(raw, label, currentExt, true)
+  readBox(raw, label, currentExt, true, picks5())
 }
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
+$('foodMode').oninput = () => {
+  const legacy = $('foodMode').value === 'legacy'
+  $('lineRow').hidden = legacy
+  $('quickW').value = legacy ? 44 : 30
+  refresh()
+}
+$('foodLine').oninput = () => { refresh(); persist5() }
 for (let k of [
-  'foodMode',
   'g',
   'z',
   'field',
@@ -1366,7 +1399,7 @@ const tips = [
   '上段はニックネームまたは種名です。進化を想定する場合は下段に進化先を表示します。名前を押すと詳細が開きます。',
   '登録時のポケモンのレベルとメインスキルレベルです。',
   '育成で期待する主な働きです。食材型や担当きのみも確認できます。',
-  '短期と長期の育成優先度を合成した100点満点の目安です。標準は短期44%、長期56%です。',
+  '短期と長期の育成優先度を合成した100点満点の目安です。初期値は試算で短期30%・長期70%、公開版で短期44%・長期56%です。',
   '他の4匹を固定して育成後の候補を入れたときの変化率。役割ごとに指標が違います。基準値が0なら実数差です。',
   '今の予算で効率よく育てられるほど高い点です。レベルを上げられないときは0点です。未入力の資源は無制限として計算します。',
   '資源の制限を外した場合の育成目標と優先度です。今すぐ上げる必要はありません。',
@@ -1381,7 +1414,7 @@ const tips = [
   '3つの好物を指定すると、通常とEXの比率に応じておてつだい時間と競合を補正します。未指定ならタイプ分散だけを評価します。',
   '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
   '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
-  'Lv.70で1日に集める主食材を、収録料理で最も多く使う1食分の3倍と比べます。100点が上限です。',
+  'Lv.70で1日に集める主食材を、食材別の基準と比較。90%を超える部分は100点に近づくほど緩やかに加点します。',
 ]
 function hint(i, label='') {
   return (
@@ -1532,6 +1565,7 @@ function resetSlots() {
 const adv = { qualityW: 57, quickW: 44, stackW: 35, varieties: 3, limitFood: 49, weakW: 63 }
 function resetWeights() {
   for (let [k, v] of Object.entries(adv)) $(k).value = v
+  if ($('foodMode').value === 'supply') $('quickW').value = 30
   refresh()
 }
 for (let id of [
@@ -1745,6 +1779,20 @@ function encode5() {
       .replace(/[\r\n]/g, ' ')
   )
 }
+function picks5(skip = null) {
+  return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => p.pick || null)
+}
+function chooseFood(i,checked) {
+  const p = all.find(x=>x.i === i)
+  if (!p?.supply) return
+  for (const x of all) if (x.pick === p.target) delete x.pick
+  if (checked) p.pick = p.target
+  const full = $('info').dataset.full === 'true'
+  refresh()
+  persist5()
+  show(i,full)
+  $('foodPick').focus({preventScroll:true})
+}
 function records5() {
   return [...all].sort((a, b) => a.i - b.i).map((p) => p.source)
 }
@@ -1765,7 +1813,7 @@ function deleteMon(i) {
     .filter((x) => x.i !== i)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.source)
-  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true)) return
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i))) return
   $('detail').close()
   $('info').replaceChildren()
   editIndex = null
@@ -1787,7 +1835,9 @@ function saveMon() {
   let codes = records5(),
     pos = [...all].sort((a, b) => a.i - b.i).findIndex((p) => p.i === monDraft.i)
   codes[pos < 0 ? codes.length : pos] = code
-  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true)) {
+  const picks = picks5()
+  if (pos >= 0 && family(all.find(x=>x.i===monDraft.i).id) !== family(monDraft.key % 4096)) picks[pos] = null
+  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks)) {
     $('manual').close()
     $('status').textContent =
       (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
@@ -1860,6 +1910,8 @@ function persist5() {
       store5,
       JSON.stringify({
         box: records5(),
+        foodPicks: picks5(),
+        foodLine: $('foodLine').value,
         items: inventory,
         confirmedCounts: [...confirmedCounts],
         counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
@@ -1898,7 +1950,9 @@ function boot5() {
     for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
     for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
     stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
-    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true))
+    if (['85','95','75'].includes(saved.foodLine)) $('foodLine').value = saved.foodLine
+    const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
+    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
     return !$('storeMsg').textContent && all.length === saved.box.length
   }

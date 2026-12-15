@@ -750,3 +750,10 @@ footer { margin-top: 20px }
 .supplyPanel strong { display:block; font-size:20px }
 .supplyPanel span + span { border-left:1px solid #b0d7d2 }
 #boxPanel .oldScore { display:inline-block; margin-left:5px; color:#526478; font-size:12px }
+.foodTrial #lineRow { margin-top:10px }
+.foodTrial #lineRow[hidden] { display:none }
+.supplyPanel small { display:block; margin:5px 0 }
+.supplyPanel label { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-weight:bold }
+.ownerList { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:8px }
+.ownerList > div { border:1px solid #cee1dd; border-radius:10px; padding:10px; overflow-wrap:anywhere }
+.ownerList button { color:#146756; padding:6px; margin:5px 0; max-width:100%; white-space:normal }

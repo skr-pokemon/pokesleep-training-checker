@@ -203,7 +203,7 @@ function expected(n, p, slots) {
   let a = Math.floor(n)
   return bin(a) + (bin(a + 1) - bin(a)) * (n - a)
 }
-function daily(p, l, hb = 0, bonus = 0) {
+function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
   let [fi, sk, counts, bn, random] = rates[p.name],
     a = p.active(l),
     has = (j) => Number(a.includes(j)),
@@ -213,21 +213,14 @@ function daily(p, l, hb = 0, bonus = 0) {
       (1 - 0.002 * (l - 1)) *
       (t >= 13 && t <= 16 ? 0.9 : [5, 9, 17, 21].includes(t) ? 1.075 : 1) *
       Math.max(0.65, 1 - 0.14 * has(7) - 0.07 * has(13) - 0.05 * Math.min(5, hb + has(3))) *
-      opt.energy) /
-    (opt.cb ? 1.2 : 1)
+      (standardFood ? 1 : opt.energy)) /
+    (!standardFood && opt.cb ? 1.2 : 1)
   let left = remaining[p.name] || 0
   if (left && p.ribbon >= 2) time *= left === 1 ? (p.ribbon >= 4 ? 0.88 : 0.95) : p.ribbon >= 4 ? 0.75 : 0.89
   let fp =
     (fi / 100) *
     (1 + 0.18 * has(14) + 0.36 * has(8)) *
     (t >= 21 ? 1.2 : [6, 11, 14, 19].includes(t) ? 0.8 : 1)
-  let sp =
-    (sk / 100) *
-    (1 + 0.18 * has(16) + 0.36 * has(12)) *
-    (t >= 17 && t <= 20 ? 1.2 : [7, 12, 15, 23].includes(t) ? 0.8 : 1)
-  let skill = p.d === 'スキル' || p.d === 'オール',
-    pity = opt.pity ? (skill ? Math.ceil(opt.pity / p.t) : 78) : 0
-  let eff = pity ? sp / (1 - (1 - sp) ** (pity + 1)) : sp
   let m = l >= 60 ? 3 : l >= 30 ? 2 : 1,
     food = {},
     avg = 0
@@ -247,6 +240,18 @@ function daily(p, l, hb = 0, bonus = 0) {
       food[key] = (food[key] || 0) + q
       avg += q
     }
+  // 厳選比較専用。げんき・回収間隔・キャンプ・島補正に左右されない通常供給量。
+  if (standardFood) {
+    for (const k in food) food[k] *= 86400 * fp / time
+    return food
+  }
+  let sp =
+    (sk / 100) *
+    (1 + 0.18 * has(16) + 0.36 * has(12)) *
+    (t >= 17 && t <= 20 ? 1.2 : [7, 12, 15, 23].includes(t) ? 0.8 : 1)
+  let skill = p.d === 'スキル' || p.d === 'オール',
+    pity = opt.pity ? (skill ? Math.ceil(opt.pity / p.t) : 78) : 0
+  let eff = pity ? sp / (1 - (1 - sp) ** (pity + 1)) : sp
   let per = bn + has(0),
     unit = berryBase[p.b],
     energy = Math.round(Math.max(unit + l - 1, unit * 1.025 ** (l - 1)))

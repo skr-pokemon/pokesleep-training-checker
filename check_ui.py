@@ -66,13 +66,28 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "とくせんエッグ" in p.inner_text(".supplyPanel")
         p.get_by_text("詳しい計算を見る", exact=True).click()
         assert "大幅減点" not in p.inner_text("#info")
+        p.locator("#foodPick").check()
+        assert "厳選終了（手動）" in p.inner_text(".supplyPanel")
         p.get_by_text("鍋の条件別にとくせんエッグの使い道を見る").click()
         assert "併用" in p.inner_text("#info")
         p.keyboard.press("Escape")
+        p.select_option("#foodLine", "95")
+        p.reload()
+        assert p.input_value("#foodLine") == "95"
+        assert p.evaluate("all[0].pick") == "とくせんエッグ"
         p.select_option("#foodMode", "legacy")
+        assert p.input_value("#quickW") == "44"
+        assert not p.locator("#foodLine").is_visible()
         assert p.evaluate("[all[0].lv,raw]") == trial[1:]
         assert not p.locator(".oldScore").count()
         p.select_option("#foodMode", "supply")
+        assert p.input_value("#quickW") == "30"
+        p.locator('#list button').first.click()
+        assert p.locator("#foodPick").is_checked()
+        p.locator("#foodPick").uncheck()
+        assert not p.evaluate("!!all[0].pick")
+        p.keyboard.press("Escape")
+        p.select_option("#foodLine", "85")
         assert p.evaluate("[all[0].lv,all[0].previous.lv,raw]") == trial
         p.evaluate("readBox('', 'TEST', 'txt', true)")
         p.get_by_text("ボックス管理・読込", exact=True).click()
