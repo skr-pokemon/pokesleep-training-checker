@@ -457,9 +457,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     assert page.is_visible('#duplicate')
     page.fill('#rows input[type=text]','変更')
     assert page.is_hidden('#duplicate')
-    page.click('#clear')
-    page.click('header a')
-    assert page.evaluate('all.length')==3
+    # 編集途中でも最下部から戻れる。登録前の入力は手持ちに書き込まない。
+    saved=page.evaluate('JSON.stringify(localStorage)')
+    for mode in ('editing','empty','bottom','cleared'):
+        if mode!='editing':
+            page.click('#addMon')
+            page.click('.scanLink')
+            if mode!='empty':
+                test(page,args,['14','ゆうかん']+['']*5)
+                if mode=='cleared':
+                    page.click('#clear')
+        page.evaluate('scrollTo(0,document.body.scrollHeight)')
+        back=page.locator('header a')
+        assert back.bounding_box()['y'] >= 0
+        assert back.bounding_box()['height'] >= 44
+        (page.locator('.cancel') if mode=='bottom' else back).click()
+        page.wait_for_selector('#addMon')
+        assert page.is_visible('#boxPanel')
+        assert page.evaluate('all.length')==3
+        assert page.evaluate('JSON.stringify(localStorage)')==saved
+        assert page.evaluate('sessionStorage.getItem("reader:/")') is None
     print('PASS direct registration, ribbon, mint, special food, edit, reload, duplicate and cancel')
     assert not errors, errors
     browser.close()

@@ -7,7 +7,10 @@
 <title>個体情報の読み取り｜ポケスリ育成推奨チェッカー 開発版</title>
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="reader.css">
-<header><div>ポケスリ育成推奨チェッカー　/　開発版　<a href="../" style="color:white">本体へ戻る</a></div></header>
+<header><div>
+<a href="../" class="back"><span aria-hidden="true">←</span> ボックスに戻る</a>
+<span>スクショ登録（開発版）</span>
+</div></header>
 <main>
 <h1>個体情報の読み取り</h1>
 <p>日本語のステータス画面を1枚選んでください。画像は端末内で処理します。読み取り結果を確認して「ボックスに追加」を押すと、登録してチェッカーに戻ります。</p>
@@ -62,6 +65,7 @@
 <p id="duplicate" role="status" hidden>同じ種族・レベル・ニックネームの個体がいます。追加すると別の個体として登録されます。</p>
 <p id="draftError" role="alert"></p>
 <button id="handoff" disabled>ボックスに追加</button>
+<a class="cancel" href="../">登録せずに戻る</a>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
 <br><small>所持数の出典　<a href="https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json">個体値計算機 for ポケモンスリープ（nitoyon 氏）</a></small>

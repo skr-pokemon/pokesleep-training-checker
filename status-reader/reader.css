@@ -1,6 +1,11 @@
 * { box-sizing:border-box }
 body { margin:0; background:#f3f7f6; color:#153448; font:15px/1.65 system-ui,sans-serif }
-header { background:#133646; color:#cfefec; font-size:13px; padding:16px 0 }
+html { scroll-padding-top:72px }
+header { position:sticky; top:0; z-index:2; background:#133646; color:#cfefec; font-size:13px; padding:6px 0 }
+header div { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.back,.cancel { display:flex; align-items:center; justify-content:center; min-height:44px; font-weight:bold }
+.back { gap:6px; flex-shrink:0; padding:0 12px; border-radius:10px; background:white; color:#133646; font-size:15px; text-decoration:none }
+.cancel { color:#155662; margin-top:8px }
 header div,main { width:min(94%,700px); margin:auto }
 main { padding-bottom:48px }
 h1 { font-size:24px; margin:24px 0 0 }
