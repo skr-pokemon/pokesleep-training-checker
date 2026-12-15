@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
 from threading import Thread
+from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 
 handler = partial(
@@ -12,14 +13,31 @@ handler = partial(
 )
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    b = pw.chromium.launch(executable_path=which("chromium"))
+    b = pw.chromium.launch_persistent_context("", executable_path=which("chromium"))
     for w in (390, 1440):
-        p = b.new_page(viewport=dict(width=w, height=900))
+        p = b.new_page()
+        p.set_viewport_size(dict(width=w, height=900))
         p.set_default_timeout(7000)
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
         url = f"http://127.0.0.1:{server.server_port}/"
         p.goto(url)
+        if w == 390:
+            session = p.context.new_cdp_session(p)
+            manifest = session.send("Page.getAppManifest")
+            assert not manifest["errors"], manifest["errors"]
+            assert manifest["url"] == urljoin(url, "manifest.webmanifest")
+            assert p.locator('link[rel="apple-touch-icon"]').get_attribute("href") == "./icon-180.png"
+            for size in (180, 192, 512):
+                assert p.evaluate("""async size => {
+                    const icon = new Image()
+                    icon.src = './icon-' + size + '.png'
+                    await icon.decode()
+                    return icon.naturalWidth === size && icon.naturalHeight === size
+                }""", size)
+            issues = session.send("Page.getInstallabilityErrors")["installabilityErrors"]
+            assert not issues, issues
+            session.detach()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
         for budget in ("", "0", "720"):
             p.evaluate(
@@ -84,6 +102,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         )
         p.goto(url)
         assert p.is_visible("#legacyNotice") and p.evaluate("all.length===2")
+        p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
         p.close()
