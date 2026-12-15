@@ -66,6 +66,14 @@ const expectedHashes=[
  '0624f91578bdfa461f9d77364a5340c3bb7d729a16a3cfb959c3bb221fb2f5ae'
 ]
 assert.equal(all.length,257)
+assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
+const tyrunt = all.find(p=>p.id===696)
+assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
+assert(rankReason({...tyrunt,missingBerry:false}).includes('オボンのみ'))
+assert(rankReason({...tyrunt,L:70}).includes('上限'))
+assert(rankReason({...all.find(p=>p.id===52),peers:[]}).includes('ゆめのかけら'))
+const dish = summary.menu[0]
+if (dish) assert(rankReason({food:true,good:true,L:14,target:Object.keys(dish[4])[0]}).includes(dish[1]))
 for(const mode of [0,1,2]){
  $('ex').value=mode;$('mainB').value=berries[0];$('sub1').value=berries[1];$('sub2').value=berries[2]
  $('shards').value='';$('g').value=3;$('z').value=2;refresh()

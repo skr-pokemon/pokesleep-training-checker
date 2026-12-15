@@ -557,6 +557,7 @@ function rank(all, g, z, focus) {
         )
       gap = 100 / (1 + pressure * 1.65)
       let missing = !same.some((x) => x.berry && x.L >= 60)
+      p.missingBerry = missing
       impact = (missing ? 1.12 : 0.74) * (L >= 65 ? 0.82 : 1)
       why = p.b + ' ・ ' + (missing ? '他のLv60以上のきのみ担当なし' : '同じ実の主力あり')
     } else {

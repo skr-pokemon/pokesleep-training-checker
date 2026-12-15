@@ -367,20 +367,50 @@ function silverDelta(p) {
     '</table></div><small>現種・現在Lvでの1日差。SLv上昇による1回の効果増や所持数の個体差はこの表の対象外です。</small>'
   )
 }
+// 採点済みの条件だけで理由を説明する。表示用に絞った一覧からは再判定しない。
+function rankReason(p) {
+  if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
+  if (p.food) {
+    if (!p.good) return 'この評価では、同じ食材を集めやすいAAA・ABBの構成を優先するため、この個体は減点されています。'
+    const other = summary.ready[p.target]?.some(x => x !== p)
+    const supply = other ? p.target + 'を集める仲間がすでに育っているため、優先度は低めです。'
+      : p.L >= 60 ? 'すでにLv.60以上で' + p.target + 'を集められるため、追加育成の優先度は低めです。'
+      : p.target + 'を集める仲間がまだ十分に育っていません。この個体で補えます。'
+    const recipe = summary.menu.find(x => x[4][p.target])
+    return supply + (recipe
+      ? '今の鍋（容量' + cfg.pot + '）で作れる上位料理「' + recipe[1] + '」に、1食あたり' + recipe[4][p.target] + '個使います。'
+      : '')
+  }
+  if (p.power) {
+    return p.missingBerry
+      ? p.kind + 'タイプで、きのみが得意なLv.60以上の仲間がほかにいないため、育成の優先度が上がっています。'
+      : p.b + 'を集めるLv.60以上のきのみ得意がほかにいるため、育成の優先度は控えめです。'
+  }
+  const roleName = '「' + p.r + '」'
+  if (!p.peers.length) return roleName + 'の担当候補は、この個体だけです。'
+  if (p.boostInfo) return '「おてつだいブースト」は、事前に貯める場合と' + p.kind + 'タイプの仲間と使う場合の両方で評価しています。'
+  return roleName + 'を担える仲間がほかにもいます。仲間のレベルやスキルが育つほど、この個体の優先度は下がります。'
+}
+function scoreBar(label, value, color, help) {
+  const tip = help == null ? '' : ' ' + hint(help,label)
+  return '<div class="scale"><span>' + label + tip +
+    '</span><div><div style="width:' + clamp(value,0,100) + '%;background:' +
+    color + '"></div></div><b>' + dec(value,0) + '</b></div>'
+}
+function rankGraph(p) {
+  const budget = p.L < 70 && !p.best && opt.quick > 0
+    ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
+  return '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
+    scoreBar('個体適性',p.q,'#197964',11) +
+    scoreBar('代替不足',p.gap,'#197964',10) +
+    scoreBar('短期',p.short,'#457bb8',5) +
+    scoreBar('長期',p.long,'#457bb8',6) +
+    scoreBar('総合',p.lv,'#197964',3)
+}
 function breakdown(p) {
-  let bar = (label, v, clr = '#197964') =>
-    '<div class="scale"><span>' +
-    label +
-    '</span><div><div style="width:' +
-    clamp(v, 0, 100) +
-    '%;background:' +
-    clr +
-    '"></div></div><b>' +
-    dec(v, 0) +
-    '</b></div>'
   let d = p.detail
   return (
-    '<h3>なぜこの順位？</h3><p>' +
+    rankGraph(p) + '<p>' +
     p.why +
     '。' +
     (p.peers.length
@@ -392,11 +422,6 @@ function breakdown(p) {
         '。'
       : '同じ基準の競合なし。') +
     '</p>' +
-    bar('個体適性', p.q) +
-    bar('代替不足', p.gap) +
-    bar('短期', p.short, '#457bb8') +
-    bar('長期', p.long, '#457bb8') +
-    bar('総合', p.lv) +
     '<p class="note">総合 ' +
     p.lv +
     ' ＝ 短期 ' +
@@ -451,7 +476,7 @@ function breakdown(p) {
       : '今は使用不可') +
     '</p></details>' +
     '<p><b>銀種の抽選候補と価値</b></p>' +
-    (p.opts.map((x, i) => bar(x, d.weights[i], '#798ca9')).join('') || '対象なし') +
+    (p.opts.map((x, i) => scoreBar(x, d.weights[i], '#798ca9')).join('') || '対象なし') +
     silverDelta(p) +
     (p.berry
       ? '<p>きのみ得意は速度を優先。所持数やスキレベが増えても、通常のきのみ回収速度は上がりません。</p>'
@@ -660,9 +685,12 @@ function draw() {
       )
     })
     .join('')
+  const compact = !$('allColumns').checked
+  const metric = {short:'短期',long:'長期',gold:'金種',silver:'銀種',gap:'代替不足',q:'適性',delta:'編成差'}[k]
   $('head').innerHTML =
     '<tr>' +
-    [
+    (compact ? col('個体',0,'i',k) + col('総合',3,'lv',k) +
+      (metric ? '<th>' + metric + '</th>' : '<th>現在</th>') : [
       '個体 / 進化想定',
       '現在',
       '役割',
@@ -680,12 +708,18 @@ function draw() {
         let key = ['i', '', '', 'lv', 'delta', 'short', 'long', '', 'gold', 'silver', 'gap', 'q'][i]
         return col(title, i, key, k)
       })
-      .join('') +
+      .join('')) +
     '</tr>'
   $('list').innerHTML = view
     .map((p) => {
       let bar = (i) =>
         '<td><b>' + p[keys[i]] + '</b><i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
+      if (compact) {
+        const value = k==='delta' ? compareText(p) : metric ? p[k] : 'Lv.' + p.L
+        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : '',metric ? 'Lv.'+p.L : '',p.d].filter(Boolean)
+        return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + name(p) +
+          '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + '<td>' + value + '</td></tr>'
+      }
       return (
         '<tr data-i="' +
         p.i +
@@ -732,7 +766,9 @@ function draw() {
       )
     })
     .join('')
-  document.querySelector('.wrap').scrollTop = 0
+  const wrap = document.querySelector('.wrap')
+  wrap.classList.toggle('compact',compact)
+  wrap.scrollLeft = wrap.scrollTop = 0
 }
 function sortBy(k) {
   $('sort').value = k
@@ -1223,7 +1259,7 @@ function refresh() {
   budgets = {}
   readBox(raw, label, currentExt, true)
 }
-for (let k of ['q', 'd', 'sort']) $(k).oninput = draw
+for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
 for (let k of [
   'g',
   'z',
@@ -1246,12 +1282,12 @@ for (let k of [
   $(k).oninput = refresh
 
 const tips = [
-  '上段はニックネームまたは種名、下段は評価時の進化想定です。名前を押すと詳細が開きます。',
+  '上段はニックネームまたは種名です。進化を想定する場合は下段に進化先を表示します。名前を押すと詳細が開きます。',
   '登録時のポケモンのレベルとメインスキルレベルです。',
   '育成で期待する主な働きです。食材型や担当きのみも確認できます。',
   '短期と長期の育成優先度を合成した100点満点の目安です。標準は短期44%、長期56%です。',
   '他の4匹を固定して育成後の候補を入れたときの変化率。役割ごとに指標が違います。基準値が0なら実数差です。',
-  '手持ちのアメとゆめのかけらで、成長に対して費用効率が最も良いレベルと優先度です。',
+  '今の予算で効率よく育てられるほど高い点です。レベルを上げられないときは0点です。未入力の資源は無制限として計算します。',
   '資源の制限を外した場合の育成目標と優先度です。今すぐ上げる必要はありません。',
   '上段は進化系統で共有するアメ。下段は選択中の資源と予算で、この1匹だけに使ったときの到達レベルです。',
   'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
@@ -1265,11 +1301,11 @@ const tips = [
   '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
   '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
 ]
-function hint(i) {
+function hint(i, label='') {
   return (
     '<button type="button" class="hint" data-help="' +
     i +
-    '" aria-label="説明を表示" aria-expanded="false">?</button>'
+    '" aria-label="' + (label ? label+'の説明' : '説明を表示') + '" aria-expanded="false">?</button>'
   )
 }
 let anchor = null,
@@ -1287,6 +1323,8 @@ function showHelp(btn, sticky = false) {
   if (!btn) return
   closeHelp()
   let pop = $('bubble')
+  const host = btn.closest('dialog') || document.body
+  if (pop.parentElement !== host) host.append(pop)
   anchor = btn
   pinnedHelp = sticky
   btn.setAttribute('aria-expanded', 'true')
@@ -1301,12 +1339,12 @@ function showHelp(btn, sticky = false) {
 }
 function wireHelp() {
   document.addEventListener('pointerover', (e) => {
-    let b = e.target.closest('[data-help],th[data-info]')
+    let b = e.target.closest('[data-help]')
     if (!pinnedHelp && b && e.pointerType === 'mouse')
-      showHelp(b.matches('th') ? b.querySelector('.hint') : b)
+      showHelp(b)
   })
   document.addEventListener('pointerout', (e) => {
-    let b = e.target.closest('th[data-info]') || e.target.closest('.hint')
+    let b = e.target.closest('.hint')
     if (!pinnedHelp && b && !b.contains(e.relatedTarget)) closeHelp()
   })
   document.addEventListener('focusin', (e) => {
@@ -1321,7 +1359,10 @@ function wireHelp() {
     else showHelp(b, true)
   })
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeHelp()
+    if (e.key === 'Escape' && anchor) {
+      e.preventDefault()
+      closeHelp()
+    }
   })
   document.addEventListener('scroll', closeHelp, true)
   window.addEventListener('resize', closeHelp)
@@ -1392,15 +1433,15 @@ function showOverview(p) {
     p.gold +
     '点　銀種 ' +
     p.silver +
-    '点</p><p>' +
-    p.why +
-    '</p><button onclick="show(' +
+    '点</p>' + rankGraph(p) +
+    '<button onclick="show(' +
     p.i +
     ',true)">詳しい計算を見る</button>'
   $('detail').showModal()
 }
 
 wireHelp()
+$('detail').addEventListener('close',closeHelp)
 function resetSlots() {
   started = false
   $('compareSlot').value = ''

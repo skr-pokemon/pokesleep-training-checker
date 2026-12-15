@@ -724,3 +724,20 @@ footer { margin-top: 20px }
 #scanPanel.dragging {background:#d4f5e9;outline:3px dashed #096f64}
 .dropHint {display:none}
 @media (any-pointer:fine) { .dropHint {display:inline;font-weight:normal;font-size:14px} }
+
+/* ボックスでは個体と総合を常に隣に置く。 */
+#leaders #cards { margin:12px 0 0 }
+.columns { display:inline-flex; align-items:center; gap:6px; min-height:40px; cursor:pointer }
+.columns input { width:18px; height:18px; accent-color:#197964 }
+.compact table { table-layout:fixed; white-space:normal }
+#boxPanel .compact :is(td,th) { padding:9px 7px; overflow-wrap:anywhere }
+#boxPanel .compact :is(td,th):first-child { min-width:0; max-width:none }
+.compact th:nth-child(2) { width:clamp(88px,25%,260px) }
+.compact th:last-child { width:clamp(66px,23%,210px) }
+.compact td button { max-width:100%; overflow-wrap:anywhere; padding:0; background:none; border:0; text-align:left }
+.compact td:nth-child(2) b { font-size:18px; color:#116652 }
+.compact td i { width:100%; max-width:155px }
+#info .reason { line-height:1.75; margin-bottom:12px; overflow-wrap:anywhere }
+#info .scale .hint { width:30px; height:30px }
+#info .scale + button { margin-top:12px }
+#info .reason small { display:block; margin-top:4px }

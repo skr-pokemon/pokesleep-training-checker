@@ -99,7 +99,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.text_content("#coverageValue") == "33%（4/12）"
         p.reload()
         assert p.inner_text("#coverageValue") == "100%（4/4）"
+        # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
+        before = p.evaluate("all.map(x=>x.lv)")
+        for width in (320,393,w):
+            p.set_viewport_size(dict(width=width,height=900))
+            assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth")
+            assert p.locator('#list tr').first.locator('td').nth(1).inner_text()==str(max(before))
+        p.check('#allColumns')
+        assert p.locator('#head th').count()==12
+        p.uncheck('#allColumns')
+        assert p.evaluate("all.map(x=>x.lv)")==before
         p.select_option("#sort", "long")
+        assert p.locator('#head th').last.inner_text()=='長期'
         add = p.locator("#addMon")
         pos = add.bounding_box()
         assert w - 90 < pos["x"] < w - 50 and 800 < pos["y"] < 850
@@ -114,6 +125,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert add.is_visible() and p.input_value("#sort") == "long"
         assert "鍋 42" in p.inner_text("#boxConditions")
         p.locator('tr[data-i="0"] button').first.click()
+        assert p.inner_text('#info .reason')
+        for hint in p.locator('#info .scale .hint').all():
+            hint.click()
+            assert p.is_visible('#detail #bubble') and p.inner_text('#bubble')
+            p.keyboard.press('Escape')
+            assert p.is_hidden('#bubble') and p.is_visible('#detail')
         p.get_by_text("詳しい計算を見る", exact=True).click()
         p.once("dialog", lambda d: d.dismiss())
         p.click("#deleteBtn")
