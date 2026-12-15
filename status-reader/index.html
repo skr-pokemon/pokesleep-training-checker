@@ -26,6 +26,11 @@
 <h2>ポケモンの候補</h2>
 <div id="evidence"></div>
 <label for="skillName">メインスキル名</label><select id="skillName"></select>
+<div id="duration">
+<div class="line"><b>おてつだい時間</b><button id="noTime" type="button">時間を外す</button></div>
+<canvas id="timeCrop"></canvas>
+<div class="line"><input aria-label="時間" type="number" inputmode="numeric" min="0" max="9">時間<input aria-label="分" type="number" inputmode="numeric" min="0" max="59">分<input aria-label="秒" type="number" inputmode="numeric" min="0" max="59">秒</div>
+<small id="timeStatus"></small></div>
 <p id="summary" role="status"></p><div id="matches"></div>
 <small id="condition"></small>
 </div>

@@ -111,6 +111,7 @@ const StatusLayout = (() => {
       mainLevel: box(.918,anchor+.204,.099,.055),
       nickname: level && box(.431,card,.296,.051),
       sp: level && box(.402,card-.064,.254,.059),
+      duration: box(.630,anchor-.299,.414,.058),
       capacity: box(.507,anchor-.160,.166,.057),
       fraction: width / w, level,
       nature: box(.253,.206,.33,.055),

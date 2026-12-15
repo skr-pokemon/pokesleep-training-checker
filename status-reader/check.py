@@ -78,6 +78,10 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    if(level){
      const capY=tablet?333:shortCard?571:531
      const mainY=tablet?679:shortCard?938:900
+     g.fillStyle='#464646'
+     g.textAlign='left'
+     g.font='bold 39px "Noto Sans CJK JP",sans-serif'
+     g.fillText(tablet?'秒ごと':shortCard?'1時間13分3秒ごと':'36分37秒ごと',tablet?726:486,tablet?199:shortCard?431:391)
      number(capacity+'個',tablet?585:486,capY,40)
      g.font='bold 32px "Noto Sans CJK JP", sans-serif'
      g.fillText(tablet?'エナジーチャージS':shortCard?'げんきチャージS':'料理チャンスS',tablet?397:288,mainY)
@@ -126,6 +130,9 @@ def test(page, args, expected, numeric=None):
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
                  else ['3','4236','29'] if args[0] else ['3','4907','30'])
         expected = expected + extra[:1]
+        clock=page.locator('#duration input').evaluate_all('els=>els.map(el=>el.value)')
+        want=['','',''] if args[0] else ['1','13','3'] if len(args)>7 and args[7] else ['0','36','37']
+        assert clock==want,(args[:3],clock,want)
         main = 'エナジーチャージS' if args[0] else 'げんきチャージS' if len(args)>7 and args[7] else '料理チャンスS'
         assert page.input_value('#skillName') == main, page.input_value('#skillName')
         assert page.text_content('#reference') == f"SP {extra[1] or '未検出'} ／ 最大所持数 {extra[2] or '未検出'}", page.text_content('#reference')
@@ -173,6 +180,15 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
         for scale,shift in [(1,0),(.72,-65)]:
             test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
+        assert 'アーボ' in page.inner_text('#speciesPanel')
+        assert '9件 → 2件' in page.inner_text('#timeStatus')
+        assert 'ミニリュウ' in page.inner_text('#matches')
+        page.get_by_label('秒',exact=True).fill('57')
+        assert '元の候補' in page.inner_text('#timeStatus')
+        assert '9件' in page.inner_text('#summary')
+        page.get_by_label('秒',exact=True).fill('3')
+        assert '9件 → 2件' in page.inner_text('#timeStatus')
+        page.click('#noTime')
         assert 'アーボ' in page.inner_text('#matches')
         assert '未確定' in page.inner_text('#summary')
         page.select_option('#skillName','げんきオールS')
@@ -255,6 +271,26 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             && !!find('',10,5,[]).reason && !!find('ゆびをふる',0,5,[]).reason
             && !!find('ゆびをふる',20,25,[bonus[0],bonus[0]]).reason
     }''')
+    assert page.evaluate('''() => {
+        const {find,seconds}=SpeciesCandidates
+        const ekans=(t,ss=['ゆめのかけらボーナス'])=>find('げんきチャージS',10,14,ss,t,'ゆうかん')
+        const speed=['おてつだいスピードS','おてつだいスピードM']
+        return seconds(23,14,'ゆうかん',[],0)===4383
+            && Math.floor(seconds(260,65,'さみしがり',['おてつだいボーナス'],0))===2197
+            && seconds(23,1,'ずぶとい',[],0)===5375
+            && seconds(23,1,'すなお',speed,0)===3950
+            && seconds(23,1,'すなお',[],2)===4750
+            && seconds(23,1,'すなお',[],4)===4400
+            && seconds(1,1,'すなお',[],4)===3300
+            && ekans(4383).keys.includes(23)
+            && ekans(4383).keys.length===2
+            && ekans(4383,[]).skipped
+            && ekans(4383,['ゆめのかけらボーナス',...speed]).keys.includes(23)
+            && !ekans(0).used && ekans(4383+10000).skipped
+            && ekans(4870).keys.includes(23)
+            && find('げんきチャージS',13,14,['ゆめのかけらボーナス'],4163,'ゆうかん').used
+    }''')
+    print('PASS duration, nature, speed skills, ribbon, fallback')
     print('PASS 257 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')

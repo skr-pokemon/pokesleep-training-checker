@@ -37,3 +37,8 @@ small,#layout { color:#526c78 }
 #summary { font-weight:bold; color:#096f64; margin-bottom:6px }
 #matches { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px }
 #matches span { background:#e9f4f3; padding:3px 8px; border-radius:6px; font-size:14px }
+#duration { margin-top:14px }
+#duration .line { white-space:nowrap }
+#duration button { font-size:13px; padding:6px 10px }
+#timeCrop { display:block; width:100%; max-width:335px; height:auto; margin:6px 0 }
+#timeStatus { display:block; margin-top:6px }

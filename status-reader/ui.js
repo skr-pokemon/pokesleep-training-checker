@@ -11,6 +11,10 @@ function reset() {
   rows.replaceChildren()
   food.replaceChildren()
   panel.hidden=true
+  clockInputs.forEach(input=>{input.value='';input.oninput=null})
+  noTime.onclick=null
+  timeCrop.width=0
+  timeStatus.textContent=''
   rows.oninput=skillName.onchange=null
   evidence.replaceChildren()
   matches.replaceChildren()
@@ -149,7 +153,27 @@ const condition=document.getElementById('condition')
 skillName.add(new Option('未検出・選択してください',''))
 for (const skill of SpeciesCandidates.skills) skillName.add(new Option(skill,skill))
 
-function showCandidates(ctx,{main,nameRect,capacity,capacityRect}) {
+const clockInputs=Array.from(document.querySelectorAll('#duration input'))
+const timeCrop=document.getElementById('timeCrop')
+const noTime=document.getElementById('noTime')
+const timeStatus=document.getElementById('timeStatus')
+
+function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRect}) {
+  timeCrop.hidden=!timeRect
+  if (timeRect) {
+    timeCrop.width=timeRect[2]; timeCrop.height=timeRect[3]
+    timeCrop.getContext('2d').drawImage(ctx.canvas,...timeRect,0,0,timeCrop.width,timeCrop.height)
+  }
+  let checkTime=duration?.review
+  clockInputs.forEach((input,i)=>{
+    input.value=duration?.parts[i] ?? ''
+    input.oninput=()=>{checkTime=false;refresh()}
+  })
+  noTime.onclick=()=>{
+    clockInputs.forEach(input=>input.value='')
+    refresh()
+  }
+  const nature=rows.querySelector('select')
   panel.hidden=false
   for (const rect of [nameRect,capacityRect]) {
     if (!rect) continue
@@ -163,8 +187,13 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect}) {
   const level=rows.querySelector('input[type=number]')
   const subs=Array.from(rows.querySelectorAll('select')).slice(1)
   function refresh() {
+    const [h,m,s]=clockInputs.map(el=>el.valueAsNumber)
+    const time=clockInputs.every(el=>el.validity.valid && el.value!=='') ? h*3600+m*60+s : 0
     const current=SpeciesCandidates.find(skillName.value,Number(capacity?.text),
-      level.valueAsNumber,subs.map(s=>s.value))
+      level.valueAsNumber,subs.map(s=>s.value),time,nature.value)
+    timeStatus.textContent=current.skipped || (current.used ?
+      (checkTime?'要確認・':'')+'時間で照合　'+current.before+'件 → '+current.keys.length+'件' :
+      time ? '候補がないため時間は未使用です。' : '時間は未使用です。入力する場合は0時間も記入してください。')
     matches.replaceChildren()
     condition.textContent='最大所持数 '+(capacity ? capacity.text+'個' : '未検出')
     if (current.reason) {
@@ -172,7 +201,8 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect}) {
       return
     }
     const {keys,missing,bonus}=current
-    const uncertain=checkName || capacity?.review || missing ||
+    const uncertain=current.skipped || (current.used && (checkTime || nature.closest('label').classList.contains('attention'))) ||
+      checkName || capacity?.review || missing ||
       [level,...subs.slice(0,levels.filter(l=>l<=level.valueAsNumber).length)]
         .some(el=>el.closest('label').classList.contains('attention'))
     condition.textContent+=' ／ 解放済みの所持数補正 +'+bonus+

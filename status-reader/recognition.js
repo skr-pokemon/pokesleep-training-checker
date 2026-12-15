@@ -242,6 +242,39 @@ const StatusReader = (() => {
     }
     return best[runs.length]?.text || ''
   }
+  // 時間・分・秒を順に照合。先頭がカードに隠れた場合や単位欠落は採用しない。
+  function readDuration(ctx,rect) {
+    if (!rect) return null
+    const m=mask(ctx,rect)
+    const runs=StatusLayout.runs(m.cols,1)
+    if (!runs.length || runs[0][0]>.065*m.w || runs.length>26) return null
+    const alphabet=Array.from('0123456789時間分秒')
+    const paths=[{text:'',score:0,review:false}]
+    for (let i=0;i<runs.length;i++) {
+      const path=paths[i]
+      if (!path) continue
+      const x=runs[i][0]
+      for (let j=i;j<Math.min(i+4,runs.length);j++) {
+        const end=runs[j][0]+runs[j][1]
+        if (end-x>m.h*.93) break
+        const f=descriptor(m,x,end,true)
+        if (!f || f.height<m.h*.38 || f.height>m.h*.84) continue
+        const hit=match(f,alphabet,true)
+        if (!hit) continue
+        const text=path.text+hit.text
+        const review=path.review || hit.review
+        const parsed=text.match(/^(?:([1-9])時間)?([0-5]?\d)分([0-5]?\d)秒$/)
+        if (parsed) {
+          const [,hours='0',minutes,seconds]=parsed
+          return {parts:[+hours,+minutes,+seconds],review}
+        }
+        if (!/^(?:\d時間)?\d{0,2}(?:分\d{0,2})?$|^\d時$/.test(text)) continue
+        const score=path.score+(end-x)*hit.score
+        if (!paths[j+1] || score>paths[j+1].score) paths[j+1]={text,score,review}
+      }
+    }
+    return null
+  }
   function scan(ctx) {
     const layout = StatusLayout.locate(ctx)
     if (!layout) return null
@@ -260,7 +293,7 @@ const StatusReader = (() => {
       if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true
     const reference = []
     const main = layout.mainName && match(descriptor(mask(ctx,layout.mainName)),SpeciesCandidates.skills)
-    const evidence = {main, nameRect:layout.mainName, capacityRect:layout.capacity}
+    const evidence = {duration:readDuration(ctx,layout.duration), timeRect:layout.duration, main, nameRect:layout.mainName, capacityRect:layout.capacity}
     for (const [key,label,max] of [
       ['mainLevel','メインスキルレベル',8],
       ['sp','SP',99999],
