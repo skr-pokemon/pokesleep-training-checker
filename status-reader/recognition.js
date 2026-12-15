@@ -272,7 +272,7 @@ const StatusReader = (() => {
     }
     const rect = layout.nickname
     fields.push({label:'ニックネーム',optional:true,rect,text:rect ? nickname(ctx,rect) : '',review:true})
-    return {fraction:layout.fraction,fields,reference}
+    return {fraction:layout.fraction,fields,reference,food:layout.food}
   }
   return {scan}
 })()

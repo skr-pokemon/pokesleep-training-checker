@@ -2,12 +2,14 @@ const file = document.getElementById('file')
 const message = document.getElementById('message')
 const results = document.getElementById('results')
 const rows = document.getElementById('rows')
+const food = document.getElementById('food')
 let serial = 0
 function reset() {
   serial++
   file.value = ''
   results.hidden = true
   rows.replaceChildren()
+  food.replaceChildren()
   document.getElementById('extra').open = false
   document.getElementById('reference').textContent = ''
   message.textContent = ''
@@ -87,6 +89,7 @@ file.onchange = async () => {
     document.getElementById('layout').textContent =
       (result.fraction < .82 ? '余白の広い配置（iPad相当）' : '全幅に近い配置（iPhone相当）') +
       ' · 見出し幅 '+Math.round(result.fraction*100)+'%'
+    showFood(Ingredients.scan(ctx,result.food))
     result.fields.forEach((field,i)=>row(ctx,field,i))
     document.getElementById('reference').textContent = result.reference.join(' ／ ')
     message.textContent = ''
@@ -97,4 +100,36 @@ file.onchange = async () => {
     URL.revokeObjectURL(url)
     canvas.width = 0
   }
+}
+
+function showFood(result) {
+  const header = document.createElement('div')
+  header.className='line'
+  const label=document.createElement('label')
+  label.htmlFor='pattern'
+  label.textContent='食材構成'
+  const state=document.createElement('small')
+  state.textContent=result.value ? '要確認' : '要選択'
+  header.append(label,state)
+  const icons=document.createElement('div')
+  icons.className='icons'
+  result.slots.forEach(({canvas},i)=>{
+    const tile=document.createElement('figure')
+    const caption=document.createElement('figcaption')
+    caption.textContent='Lv.'+[1,30,60][i]
+    tile.append(canvas,caption)
+    icons.append(tile)
+  })
+  const select=document.createElement('select')
+  select.id='pattern'
+  select.add(new Option('食材構成を選択',''))
+  for (const p of result.patterns) select.add(new Option(p,p))
+  select.value=result.value
+  const note=document.createElement('small')
+  note.textContent=result.note
+  select.onchange=()=>{
+    state.textContent=select.value ? '手動選択' : '要選択'
+    note.textContent=select.value ? 'この画面でのみ変更されます。' : result.note
+  }
+  food.append(header,icons,select,note)
 }

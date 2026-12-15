@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick, foods])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -45,6 +45,32 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      g.fillText(nick ?? (tablet?'AAA':shortCard?'ABA勇敢':''),tablet?456:345,y)
    }
    g.translate(0,offset)
+   // 手本画像は不要。位置・形と未解放の濃淡を合成して比較する。
+   if(foods) [...foods].forEach((item,i)=>{
+     const x=tablet?[647,823,998][i]:[550,738,922][i]
+     const y=tablet?30:248
+     g.save()
+     g.translate(x,y)
+     g.fillStyle='#fffbdb'
+     g.beginPath();g.arc(0,0,77,0,2*Math.PI);g.fill()
+     if(i>0) g.globalAlpha=.38
+     if(item==='A'){
+       g.rotate(.62)
+       fill('#964726',-25,-49,50,98)
+       fill('#f98b46',-21,-45,42,90)
+       fill('#fffccc',-14,-28,27,7)
+     }
+     if(item==='B'){
+       g.fillStyle='#90545c'
+       g.beginPath();g.ellipse(0,4,33,47,0,0,2*Math.PI);g.fill()
+       g.fillStyle='#fff8df'
+       g.beginPath();g.ellipse(0,4,29,42,0,0,2*Math.PI);g.fill()
+     }
+     if(item==='C') fill('#267b26',-47,-15,94,30)
+     g.restore()
+     write('x'+(i+1),x+44,y+67,20,'#aa5817')
+     if(i>0) write('Lv.'+(30*i),x,y-64,23,'#aa5817')
+   })
    for(const [start,title] of [[tablet?484:shortCard?732:693,'メインスキル・サブスキル'],[tablet?1480:shortCard?1784:1776,'詳細ステータス']]){
      fill(green,left,start,width,tablet?59:62)
      write(title,left+240,start+30,34,'white')
@@ -171,12 +197,31 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     for nick in ('アーボ','ひかり','ABC',''):
         test(page,[False,1,'14','ゆうかん',[],0,False,True,False,None,nick],
              ['14','ゆうかん']+['']*5)
+    assert page.input_value('#pattern') == ''
+    for tablet,scale,pattern,expected in [
+        (True,1,'AAA','AAA'), (True,.72,'AAA','AAA'),
+        (False,1,'ABA','ABA'), (False,.72,'ABB','ABB'),
+        (False,1,'ABC','ABC'), (False,1,'AAB',''), (False,1,'AAC',''),
+        (False,1,'A-A',''),
+    ]:
+        args=[tablet,scale,'14','ゆうかん',[],0,False,not tablet,False,None,'AAA',pattern]
+        test(page,args,['14','ゆうかん']+['']*5)
+        value=page.input_value('#pattern')
+        assert value==expected, (pattern,value,page.inner_text('#food'))
+        assert page.locator('#food canvas').count()==3
+        if pattern in ('AAB','AAC'):
+            assert 'BかC' in page.inner_text('#food')
+            page.select_option('#pattern',pattern)
+            assert '手動選択' in page.inner_text('#food')
+    print('PASS food patterns, partial crops, locked slots, missing icon, correction')
     assert page.locator('#extra').evaluate('el=>!el.open')
     assert page.locator('#extra input').count()==0
     for label in ('メインスキルレベル','ニックネーム'):
         field = page.get_by_label(label,exact=True)
         field.fill('4')
         assert '修正済み' in field.locator('..').inner_text()
+    page.click('#clear')
+    assert not page.locator('#food canvas').count()
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
     assert not errors, errors

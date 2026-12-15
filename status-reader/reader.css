@@ -24,3 +24,9 @@ small,#layout { color:#526c78 }
   #rows label { grid-template-columns:1fr }
   canvas { max-width:260px; height:38px; object-position:left }
 }
+#food { background:#f3f7f6; padding:14px; margin:16px 0; border-radius:12px }
+#food .icons { display:flex; justify-content:space-around; margin:10px 0 }
+#food figure { margin:0; text-align:center; width:30% }
+#food canvas { display:block; margin:auto; max-width:88px; height:auto; max-height:none; background:white }
+#food small { display:block; margin-top:6px }
+#food .line small { margin:0; color:#974005 }
