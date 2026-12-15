@@ -69,6 +69,11 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      const top=tablet?[978,1145,1312][i>>1]:shortCard?[1237,1414,1590][i>>1]:[1258,1435,1612][i>>1]
      const w=tablet?425:451
      fill(colors[i],center-w/2,top-49,w,98)
+     // iPadの右列。旧切り抜きでは右端の青い枠線が文字に混ざる。
+     if(tablet && i%2) {
+       fill(i===1?'#448af4':'#a2bde9',center+w/2-5,top-42,5,84)
+       fill('#ffffff',center+w/2,top-42,8,84)
+     }
      if(shortCard) fill('#bba899',center-w/2,top+48,w,3)
      if(i>2 || (shortCard && i>0)){
        fill('#946e54',center-w/2,top-68,146,33)
@@ -100,6 +105,8 @@ def test(page, args, expected, numeric=None):
     assert actual == expected, (args,actual)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if expected:
+        labels = page.locator('#rows select').evaluate_all('els=>els.map(el=>el.getAttribute("aria-label"))')
+        assert labels[1:] == [f'サブスキル Lv.{lv}' for lv in (10,25,50,70,80)]
         assert ('iPad' if args[0] else 'iPhone') in page.inner_text('#layout')
     else:
         assert '見出し' in page.inner_text('#message')
@@ -121,6 +128,15 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             skills = words.split()
             for scale,shift in [(1,0),(.72,-65)]:
                 test(page,[tablet,scale,lv,nature,skills,max(shift,-10) if tablet else shift,False],[lv,nature,*skills])
+                if tablet:
+                    for unlock in (25,70):
+                        crop = page.get_by_label(f'サブスキル Lv.{unlock}', exact=True).locator('../canvas')
+                        # 全高にわたる枠線や文字切れが左右端にないこと。
+                        assert crop.evaluate("""c=>{
+                          const ctx=c.getContext('2d')
+                          return [0,c.width-8].every(x=>ctx.getImageData(x,0,8,c.height)
+                            .data.every((v,i)=>i%4!==1 || v>205))
+                        }""")
         # 短いスキル説明と未解放4枠。見出しから各枠までの間隔が異なる。
         skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
         for scale,shift in [(1,0),(.72,-65)]:

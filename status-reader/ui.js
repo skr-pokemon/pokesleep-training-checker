@@ -18,7 +18,7 @@ function row(ctx,field,i) {
   const label = document.createElement('label')
   const title = document.createElement('span')
   title.className = 'line'
-  const name = field.label || (i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル '+(i-1))
+  const name = field.label || (i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル Lv.'+levels[i-2])
   const color = field.group === 'blue' ? '水色' : field.group === 'gold' ? '金色' : ''
   title.textContent = name + (color ? '（'+color+'）' : '')
   const state = document.createElement('small')

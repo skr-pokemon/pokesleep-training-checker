@@ -76,8 +76,10 @@ const StatusLayout = (() => {
     }
     // 詳細見出しと最下段の間隔は一定でない。各枠の中央付近で
     // 文字列の縦位置を探し、鍵や枠線の影響を避けるため5枠の中央値を使う。
+    // ゴローニャの例では見出しの左端175、幅953、右列の中心896。
+    // 右端の青い枠線を除くため、右列だけ左右の余白を広く取る。
     const centers = Array.from({length:5}, (_,i) =>
-      [i%2 ? .774 : .253, -.520 + Math.floor(i/2)*.175])
+      [i%2 ? .757 : .253, -.520 + Math.floor(i/2)*.175])
     const offsets = []
     for (const [cx,cy] of centers) {
       const strip = box(cx,cy,.134,.112)
@@ -110,7 +112,7 @@ const StatusLayout = (() => {
       capacity: box(.507,anchor-.160,.166,.057),
       fraction: width / w, level,
       nature: box(.253,.206,.33,.055),
-      skills: centers.map(([cx,cy]) => box(cx,cy+dy,.423,.058))
+      skills: centers.map(([cx,cy],i) => box(cx,cy+dy,i%2 ? .402 : .423,.058))
     }
   }
   return {locate, runs}
