@@ -24,3 +24,10 @@
 
 !/candy-reader.js
 !/candy-ui.js
+
+!/status-reader/
+!/status-reader/*.js
+!/status-reader/*.css
+!/status-reader/*.html
+!/status-reader/*.py
+!/status-reader/README.md

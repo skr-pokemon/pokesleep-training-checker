@@ -1,0 +1,105 @@
+"""実画像を含めず、端末ごとの余白・配置と日本語ラベルを再現して検査する。"""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from pathlib import Path
+from shutil import which
+from playwright.sync_api import sync_playwright
+
+DRAW = """([tablet, scale, level, nature, skills, offset, blank])=>{
+ const c=document.createElement('canvas')
+ c.width=(tablet?1311:1124)*scale
+ c.height=(tablet?1888:2048)*scale
+ const g=c.getContext('2d')
+ g.scale(scale,scale)
+ function fill(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+ function write(text,x,y,size,color='#464646'){
+   g.fillStyle=color
+   g.font='800 '+size+'px "Noto Sans CJK JP", sans-serif'
+   g.textAlign='center'
+   g.textBaseline='middle'
+   g.fillText(text,x,y)
+ }
+ fill('white',0,0,1400,2200)
+ if (!blank) {
+   const green='#18d56b'
+   const left=tablet?175:52, width=tablet?953:1010
+   const y=tablet?259:148, x=tablet?353:242
+   write('SP 4,236',x+115,y-62,40)
+   write('Lv.',x+17,y,24,green)
+   g.font='bold 26px sans-serif'
+   g.textAlign='left'
+   g.fillText(level,x+43,y)
+   g.translate(0,offset)
+   for(const [start,title] of [[tablet?484:693,'メインスキル・サブスキル'],[tablet?1480:1776,'詳細ステータス']]){
+     fill(green,left,start,width,tablet?59:62)
+     write(title,left+240,start+30,34,'white')
+   }
+   write('Lv.3',left+width-90,tablet?680:900,32)
+   const colors=['#ffdd55','#d5f4ff','#fafafa','#effaff','#fff5d0']
+   skills.forEach((text,i)=>{
+     const center=tablet?[416,896][i%2]:[308,818][i%2]
+     const top=tablet?[978,1145,1312][i>>1]:[1258,1435,1612][i>>1]
+     const w=tablet?425:451
+     fill(colors[i],center-w/2,top-49,w,98)
+     if(i>2){
+       fill('#946e54',center-w/2,top-68,146,33)
+       write('Lv.'+(tablet?70:75),center-w/2+72,top-52,18,'white')
+     }
+     write(text,center,top,tablet?29:31,['#794025','#213258','#753f25','#9ca9b5','#bcaa83'][i])
+   })
+   write(nature,tablet?416:308,tablet?1680:1990,tablet?32:34)
+   g.translate(0,-offset)
+   fill('#ff7956',0,tablet?1710:2040,1400,220)
+ }
+ return c.toDataURL('image/jpeg',.9)
+}"""
+
+def test(page, args, expected):
+    import base64
+    data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
+    page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
+    page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
+    actual = page.locator('#rows input,#rows select').evaluate_all('items=>items.map(x=>x.value)')
+    assert actual == expected, (args,actual)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if expected:
+        assert ('iPad' if args[0] else 'iPhone') in page.inner_text('#layout')
+    else:
+        assert '見出し' in page.inner_text('#message')
+
+handler = partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parents[1]))
+with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever,daemon=True).start()
+    browser = pw.chromium.launch(executable_path=which('chromium'))
+    page = browser.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(f'http://127.0.0.1:{server.server_port}/status-reader/')
+    for width in (320,390,1024):
+        page.set_viewport_size(dict(width=width,height=844))
+        for tablet, lv, nature, words in [
+            (True,'60','やんちゃ','睡眠EXPボーナス おてつだいスピードM 食材確率アップS 食材確率アップM げんき回復ボーナス'),
+            (False,'65','さみしがり','おてつだいボーナス きのみの数S スキル確率アップM おてつだいスピードM スキル確率アップS')
+        ]:
+            skills = words.split()
+            for scale,shift in [(1,0),(.72,-65)]:
+                test(page,[tablet,scale,lv,nature,skills,shift,False],[lv,nature,*skills])
+        page.locator('#rows input').fill('53')
+        assert '修正済み' in page.inner_text('#rows')
+        page.click('#clear')
+        assert page.is_hidden('#results') and page.locator('#rows canvas').count()==0
+        test(page,[False,1,'8','',[],0,True],[])
+        print('PASS',width)
+    # 辞書の全項目、1桁と2桁、未検出、複数の画面幅を確認する。
+    natures, subs = page.evaluate('[names,fullSubs]')
+    for i,nature in enumerate(natures):
+        lv = str(i+1 if i<9 else 46+i)
+        skills = [subs[(i+j)%len(subs)] for j in range(5)]
+        test(page,[bool(i%2),.85,lv,nature,skills,-20,False],[lv,nature,*skills])
+    test(page,[True,1,'','',[],0,False],['']*7)
+    assert page.locator('.attention').count() == 7
+    assert page.evaluate('localStorage.length') == 0
+    print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
+    assert not errors, errors
+    browser.close()

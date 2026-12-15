@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>個体情報の読み取り｜ポケスリ育成推奨チェッカー 開発版</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="reader.css">
+<header><div>ポケスリ育成推奨チェッカー　/　開発版</div></header>
+<main>
+<h1>個体情報の読み取り</h1>
+<p>日本語のステータス画面を1枚選んでください。画像と結果は端末内で処理し、保存やボックスへの登録は行いません。</p>
+<section>
+<b>撮影のポイント</b>
+<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部に個体の Lv. が出ていることも確認してください。</p>
+<label class="pick">スクショを選択<input type="file" accept="image/*" id="file"></label>
+</section>
+<p id="message" role="status"></p>
+<section id="results" hidden>
+<div class="line"><h2>読み取り結果</h2><button id="clear">クリア</button></div>
+<p id="layout"></p>
+<p>切り抜きと照合し、誤りは欄内で修正できます。サブスキルは左上から右へ、表示順に並びます。</p>
+<div id="rows"></div>
+</section>
+<small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
+</main>
+<script src="../species.js"></script>
+<script src="layout.js"></script>
+<script src="recognition.js"></script>
+<script src="ui.js"></script>
+</html>

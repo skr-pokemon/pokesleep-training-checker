@@ -1,0 +1,85 @@
+const file = document.getElementById('file')
+const message = document.getElementById('message')
+const results = document.getElementById('results')
+const rows = document.getElementById('rows')
+let serial = 0
+function reset() {
+  serial++
+  file.value = ''
+  results.hidden = true
+  rows.replaceChildren()
+  message.textContent = ''
+}
+document.getElementById('clear').onclick = reset
+
+function row(ctx,field,i) {
+  const label = document.createElement('label')
+  const title = document.createElement('span')
+  title.className = 'line'
+  const name = i===0 ? 'ポケモンのレベル' : i===1 ? 'せいかく' : 'サブスキル '+(i-1)
+  title.textContent = name
+  const state = document.createElement('small')
+  title.append(state)
+  const crop = document.createElement('canvas')
+  if (field.rect) {
+    const [,,w,h] = field.rect
+    crop.width = w; crop.height = h
+    crop.getContext('2d').drawImage(ctx.canvas,...field.rect,0,0,w,h)
+  }
+  const input = document.createElement(i===0 ? 'input':'select')
+  input.setAttribute('aria-label',name)
+  if (i===0) {
+    input.type = 'number'; input.inputMode = 'numeric'
+    input.min = 1; input.max = 100; input.placeholder = 'レベルを入力'
+  } else {
+    input.add(new Option('選択してください',''))
+    for (const word of i===1 ? names : fullSubs) input.add(new Option(word,word))
+  }
+  input.value = field.text
+  function mark(edited) {
+    const missing = !input.value || !input.validity.valid
+    label.classList.toggle('attention',missing || (!edited && field.review))
+    state.textContent = missing ? (edited ? '要入力' : '未検出') :
+      edited ? '修正済み' : field.review ? '要確認' : '読み取り候補'
+  }
+  mark(false)
+  input.oninput = () => mark(true)
+  label.append(title,crop,input)
+  rows.append(label)
+}
+
+file.onchange = async () => {
+  const imageFile = file.files[0]
+  if (!imageFile) return
+  reset()
+  const id = serial
+  message.textContent = '画像を読み取っています…'
+  const url = URL.createObjectURL(imageFile)
+  const canvas = document.createElement('canvas')
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    if (id !== serial) return
+    const scale = Math.min(1,1500/img.width,3400/img.height)
+    canvas.width = Math.round(img.width*scale); canvas.height = Math.round(img.height*scale)
+    const ctx = canvas.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(img,0,0,canvas.width,canvas.height)
+    const result = StatusReader.scan(ctx)
+    if (!result) {
+      message.textContent = '2本の見出しを検出できません。両方が見える縦向きのスクショを選び直してください。'
+      return
+    }
+    document.getElementById('layout').textContent =
+      (result.fraction < .82 ? '余白の広い配置（iPad相当）' : '全幅に近い配置（iPhone相当）') +
+      ' · 見出し幅 '+Math.round(result.fraction*100)+'%'
+    result.fields.forEach((field,i)=>row(ctx,field,i))
+    message.textContent = ''
+    results.hidden = false
+  } catch {
+    message.textContent = '画像を処理できませんでした。PNGまたはJPEGで試してください。'
+  } finally {
+    URL.revokeObjectURL(url)
+    canvas.width = 0
+  }
+}

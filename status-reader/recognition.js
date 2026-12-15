@@ -1,0 +1,126 @@
+// 端末のフォントで辞書を描き、文字領域の濃淡分布を比較する。
+// 一般の文章を認識するOCRではなく、対象は数字・性格・サブスキルに限定。
+const StatusReader = (() => {
+  const cache = new Map()
+  function mask(ctx, rect, green = false) {
+    const [x,y,w,h] = rect
+    const data = ctx.getImageData(x,y,w,h).data
+    const bits = new Uint8Array(w*h), cols = new Uint16Array(w)
+    for (let i = 0; i < bits.length; i++) {
+      const r = data[4*i], g = data[4*i+1], b = data[4*i+2]
+      // 未解放欄の淡い茶色・青灰色も含める。背景や枠は明るい。
+      if (green ? g > 140 && g-r > 62 && g-b > 32 : g < 194 && r < 220 && b < 228) {
+        bits[i] = 1
+        cols[i%w]++
+      }
+    }
+    return {bits, cols, w, h}
+  }
+
+  function descriptor(m, from = 0, to = m.w, digit = false) {
+    let x0 = to, x1 = -1, y0 = m.h, y1 = -1
+    for (let y = 0; y < m.h; y++) for (let x = from; x < to; x++) {
+      if (!m.bits[y*m.w+x]) continue
+      x0 = Math.min(x0,x); x1 = Math.max(x1,x)
+      y0 = Math.min(y0,y); y1 = Math.max(y1,y)
+    }
+    const w = x1-x0+1, h = y1-y0+1
+    if (w < 2 || h < 5) return null
+    const nx = digit ? 10 : 64, ny = 12
+    const a = new Float32Array(nx*ny)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!m.bits[y*m.w+x]) continue
+      const u = (x-x0+.5)*nx/w-.5, v = (y-y0+.5)*ny/h-.5
+      for (let j = Math.floor(v); j <= v+1; j++)
+        for (let i = Math.floor(u); i <= u+1; i++)
+          if (i>=0 && i<nx && j>=0 && j<ny)
+            a[j*nx+i] += (1-Math.abs(i-u))*(1-Math.abs(j-v))
+    }
+    const avg = a.reduce((s,v)=>s+v,0)/a.length
+    const norm = Math.sqrt(a.reduce((s,v)=>s+(v-avg)**2,0)) || 1
+    return {a:a.map(v=>(v-avg)/norm), aspect:w/h, height:h}
+  }
+
+  function templates(text, digit) {
+    if (cache.has(text)) return cache.get(text)
+    const canvas = document.createElement('canvas')
+    canvas.width = digit ? 60 : 480
+    canvas.height = 60
+    const c = canvas.getContext('2d', {willReadFrequently:true})
+    const forms = []
+    for (const font of ['bold 32px sans-serif','900 36px system-ui','700 28px Arial','bold 30px Verdana']) {
+      c.fillStyle = 'white'
+      c.fillRect(0,0,canvas.width,60)
+      c.fillStyle = '#333'
+      c.font = font
+      c.fillText(text,4,43)
+      const m = mask(c,[0,0,canvas.width,60])
+      const ref = descriptor(m,0,m.w,digit)
+      if (ref) forms.push(ref)
+    }
+    canvas.width = 0
+    cache.set(text, forms)
+    return forms
+  }
+  function match(f, words, digit = false) {
+    if (!f) return null
+    const scores = words.map(text => {
+      let score = -1
+      for (const ref of templates(text,digit)) {
+        const diff = Math.abs(Math.log(ref.aspect/f.aspect))
+        if (diff > .52) continue
+        let sim = 0
+        for (let i=0; i<f.a.length; i++) sim += f.a[i]*ref.a[i]
+        score = Math.max(score,sim-.25*diff)
+      }
+      return {text,score}
+    }).sort((a,b)=>b.score-a.score)
+    const {text,score} = scores[0], gap = score-scores[1].score
+    if (score < (digit ? .35 : .22)) return null
+    return {text, review:score < .52 || gap < .045}
+  }
+  function level(m) {
+    // Lv. の末尾の点より後の、十分な高さの文字だけを読む。
+    const runs = StatusLayout.runs(m.cols,1)
+    if (!runs.length) return null
+    const result = []
+    for (const [x,w] of runs) {
+      if (x-runs[0][0] < .29*m.w) continue
+      const f = descriptor(m,x,x+w,true)
+      if (!result.length && (!f || f.height < m.h*.38)) continue
+      if (!f || f.height < m.h*.55) return null
+      // 縮小時に隣り合う数字の境界がつぶれたら等幅で分け、確認を促す。
+      const count = f.aspect > 1.1 ? Math.round(f.aspect/.8) : 1
+      if (count > 3) return null
+      for (let i=0; i<count; i++) {
+        const part = descriptor(m,x+Math.round(i*w/count),x+Math.round((i+1)*w/count),true)
+        const d = match(part,Array.from('0123456789'),true)
+        if (!d) return null
+        if (count > 1) d.review = true
+        result.push(d)
+      }
+    }
+    const text = result.map(d=>d.text).join('')
+    if (!/^(?:[1-9][0-9]?|100)$/.test(text)) return null
+    return {text, review:result.some(d=>d.review)}
+  }
+  function scan(ctx) {
+    const layout = StatusLayout.locate(ctx)
+    if (!layout) return null
+    const fields = [layout.level,layout.nature,...layout.skills].map((rect,i) => {
+      const choices = i === 1 ? names : fullSubs
+      let hit = null
+      if (rect) {
+        const m = mask(ctx,rect,i===0)
+        // 未解放バッジが切り抜き上端に入る場合に除く。
+        if (i>=2) m.bits.fill(0,0,Math.round(m.h*.105)*m.w)
+        hit = i===0 ? level(m) : match(descriptor(m),choices)
+      }
+      return {rect, text:hit?.text || '', review:!hit || hit.review}
+    })
+    for (const f of fields.slice(2))
+      if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true
+    return {fraction:layout.fraction,fields}
+  }
+  return {scan}
+})()
