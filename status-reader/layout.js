@@ -67,11 +67,36 @@ const StatusLayout = (() => {
       level = [start, y-2, end-start, height+4]
       break
     }
+    // 詳細見出しと最下段の間隔は一定でない。各枠の中央付近で
+    // 文字列の縦位置を探し、鍵や枠線の影響を避けるため5枠の中央値を使う。
+    const centers = Array.from({length:5}, (_,i) =>
+      [i%2 ? .774 : .253, -.520 + Math.floor(i/2)*.175])
+    const offsets = []
+    for (const [cx,cy] of centers) {
+      const strip = box(cx,cy,.134,.112)
+      if (!strip) continue
+      const [x,y,sw,sh] = strip
+      const ink = new Uint16Array(sh)
+      for (let j=0; j<sh; j++) {
+        for (let i=0; i<sw; i++) {
+          const g = data[4*((y+j)*w+x+i)+1]
+          if (g < 207) ink[j]++
+        }
+        if (ink[j] > sw*.93) ink[j] = 0
+      }
+      const lines = runs(ink,sw*.035).filter(([,length]) =>
+        length > width*.016 && length < width*.041)
+      if (lines.length === 1) {
+        const [start,length] = lines[0]
+        offsets.push((start + length/2 - sh/2)/width)
+      }
+    }
+    offsets.sort((a,b)=>a-b)
+    const dy = offsets.length >= 3 ? offsets[Math.floor(offsets.length/2)] : 0
     return {
       fraction: width / w, level,
       nature: box(.253,.206,.33,.055),
-      skills: Array.from({length:5}, (_,i) =>
-        box(i%2 ? .774 : .253, -.520 + Math.floor(i/2)*.175, .423, .058))
+      skills: centers.map(([cx,cy]) => box(cx,cy+dy,.423,.058))
     }
   }
   return {locate, runs}

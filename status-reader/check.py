@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -24,31 +24,33 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank])=>{
  if (!blank) {
    const green='#18d56b'
    const left=tablet?175:52, width=tablet?953:1010
-   const y=tablet?259:148, x=tablet?353:242
+   const y=tablet?259:shortCard?156:148, x=tablet?353:242
    write('SP 4,236',x+115,y-62,40)
    write('Lv.',x+17,y,24,green)
    g.font='bold 26px sans-serif'
    g.textAlign='left'
    g.fillText(level,x+43,y)
    g.translate(0,offset)
-   for(const [start,title] of [[tablet?484:693,'メインスキル・サブスキル'],[tablet?1480:1776,'詳細ステータス']]){
+   for(const [start,title] of [[tablet?484:shortCard?732:693,'メインスキル・サブスキル'],[tablet?1480:shortCard?1784:1776,'詳細ステータス']]){
      fill(green,left,start,width,tablet?59:62)
      write(title,left+240,start+30,34,'white')
    }
    write('Lv.3',left+width-90,tablet?680:900,32)
    const colors=['#ffdd55','#d5f4ff','#fafafa','#effaff','#fff5d0']
+   if(shortCard) colors.splice(0,5,'#ffe467','#fcfcfc','#fff4bf','#fff4bf','#fcfcfc')
    skills.forEach((text,i)=>{
      const center=tablet?[416,896][i%2]:[308,818][i%2]
-     const top=tablet?[978,1145,1312][i>>1]:[1258,1435,1612][i>>1]
+     const top=tablet?[978,1145,1312][i>>1]:shortCard?[1237,1414,1590][i>>1]:[1258,1435,1612][i>>1]
      const w=tablet?425:451
      fill(colors[i],center-w/2,top-49,w,98)
-     if(i>2){
+     if(shortCard) fill('#bba899',center-w/2,top+48,w,3)
+     if(i>2 || (shortCard && i>0)){
        fill('#946e54',center-w/2,top-68,146,33)
        write('Lv.'+(tablet?70:75),center-w/2+72,top-52,18,'white')
      }
-     write(text,center,top,tablet?29:31,['#794025','#213258','#753f25','#9ca9b5','#bcaa83'][i])
+     write(text,center,top,tablet?29:31,shortCard?['#733821','#c0b3b2','#c6ab80','#c6ab80','#cfc7c6'][i]:['#794025','#213258','#753f25','#9ca9b5','#bcaa83'][i])
    })
-   write(nature,tablet?416:308,tablet?1680:1990,tablet?32:34)
+   write(nature,tablet?416:308,tablet?1680:shortCard?1995:1990,tablet?32:34)
    g.translate(0,-offset)
    fill('#ff7956',0,tablet?1710:2040,1400,220)
  }
@@ -85,6 +87,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             skills = words.split()
             for scale,shift in [(1,0),(.72,-65)]:
                 test(page,[tablet,scale,lv,nature,skills,shift,False],[lv,nature,*skills])
+        # 短いスキル説明と未解放4枠。見出しから各枠までの間隔が異なる。
+        skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
+        for scale,shift in [(1,0),(.72,-65)]:
+            test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
         page.locator('#rows input').fill('53')
         assert '修正済み' in page.inner_text('#rows')
         page.click('#clear')

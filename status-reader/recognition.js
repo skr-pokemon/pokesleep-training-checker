@@ -2,14 +2,26 @@
 // 一般の文章を認識するOCRではなく、対象は数字・性格・サブスキルに限定。
 const StatusReader = (() => {
   const cache = new Map()
-  function mask(ctx, rect, green = false) {
+  // 文字の薄い未解放枠では、暗い側の5%点と背景の中央値の中間で分ける。
+  function skillThreshold(data) {
+    const counts = new Uint32Array(256)
+    for (let i=1; i<data.length; i+=4) counts[data[i]]++
+    function percentile(p) {
+      let remaining = p*data.length/4
+      for (let g=0; g<256; g++) if ((remaining -= counts[g]) <= 0) return g
+      return 255
+    }
+    return Math.min(218, (percentile(.05)+percentile(.5))/2)
+  }
+  function mask(ctx, rect, green = false, skill = false) {
     const [x,y,w,h] = rect
     const data = ctx.getImageData(x,y,w,h).data
+    const threshold = skill ? skillThreshold(data) : 194
     const bits = new Uint8Array(w*h), cols = new Uint16Array(w)
     for (let i = 0; i < bits.length; i++) {
       const r = data[4*i], g = data[4*i+1], b = data[4*i+2]
       // 未解放欄の淡い茶色・青灰色も含める。背景や枠は明るい。
-      if (green ? g > 140 && g-r > 62 && g-b > 32 : g < 194 && r < 220 && b < 228) {
+      if (green ? g > 140 && g-r > 62 && g-b > 32 : g < threshold && (skill || (r < 220 && b < 228))) {
         bits[i] = 1
         cols[i%w]++
       }
@@ -111,7 +123,7 @@ const StatusReader = (() => {
       const choices = i === 1 ? names : fullSubs
       let hit = null
       if (rect) {
-        const m = mask(ctx,rect,i===0)
+        const m = mask(ctx,rect,i===0,i>=2)
         // 未解放バッジが切り抜き上端に入る場合に除く。
         if (i>=2) m.bits.fill(0,0,Math.round(m.h*.105)*m.w)
         hit = i===0 ? level(m) : match(descriptor(m),choices)
