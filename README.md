@@ -48,9 +48,14 @@ ZIP で使う場合は「Code」→「Download ZIP」で取得し、フォルダ
 
 ボックスの読み込みには、[個体値計算機 for ポケモンスリープ](https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html) の[公開ソースコード](https://github.com/nitoyon/pokesleep-tool)を参考にしました。開発とソースコードの公開に尽力された nitoyon 氏に感謝します。本チェッカーは独立して開発した非公式ツールで、育成の優先順位と配点は独自のものです。
 
-## お問い合わせ
+## お問い合わせ・ご要望
 
-本チェッカーへの読み込みの不具合や評価結果については、[本チェッカーの GitHub Issues](https://github.com/skr-pokemon/pokesleep-training-checker/issues) にお寄せください。nitoyon 氏へのお問い合わせはお控えください。投稿は公開されるため、個人情報やボックスデータは掲載しないでください。
+本チェッカーに関するご質問、不具合の報告、機能のご要望は、次のどちらでも受け付けています。
+
+- [GitHub Issues](https://github.com/skr-pokemon/pokesleep-training-checker/issues)
+- [X（@sokra_pokemon）](https://x.com/sokra_pokemon)
+
+公開の投稿には個人情報やボックスデータを載せないでください。本チェッカーについて nitoyon 氏へのお問い合わせはお控えください。
 
 ## 前提と免責
 
