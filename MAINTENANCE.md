@@ -23,6 +23,7 @@
 |game-data.js / recipes.js|育成費用、きのみ、ブースト、料理|
 |scoring.js|個体の復号・素質、育成費用計算、日産、編成、独自の優先度評価|
 |import.js|TXT・CSV・TSV の変換、同名候補の判定|
+|box-record.js|本体とスクショ登録で共有する保存先と個体情報の読み取り|
 |app.js|入力設定、表示、編成操作、保存・移行|
 |check.cjs / check_ui.py|Node.js 回帰テストと任意の Chromium 操作試験|
 

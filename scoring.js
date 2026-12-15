@@ -33,13 +33,7 @@ const role = (s) =>
               : s
 const score = (x) => Math.max(0, Math.min(100, Math.round(x)))
 function parse(line, i, evo) {
-  let [code, ...n] = line.trim().split('@')
-  if (!/^[a-zA-Z0-9+/-]{12}([a-zA-Z0-9+/-]{4})?$/.test(code)) throw Error()
-  let a = atob(code.replaceAll('-', '/')),
-    w = (j) => a.charCodeAt(j) + 256 * (a.charCodeAt(j + 1) || 0),
-    id = w(0) >> 4,
-    f = w(2) & 63,
-    L = (w(2) >> 6) & 127,
+  let {a,w,id,f,L,nick} = recordHeader(line),
     S = ((w(4) >> 2) & 15) + 1,
     N = (w(4) >> 6) & 31,
     mint = w(6) >> 15,
@@ -148,7 +142,7 @@ function parse(line, i, evo) {
     N,
     ss,
     pat: my ? '特殊' : pat,
-    nick: n.join('@'),
+    nick,
     orig: formLabel(id + 4096 * f),
     name,
     d,

@@ -333,18 +333,27 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
                 assert options.nth(0).locator('option[value="6"]').count()==0
             for i,num in enumerate(['2','3','6']):
                 options.nth(i).select_option(num)
-        page.click('#handoff')
-        page.wait_for_selector('#manual[open]')
-        assert page.evaluate('all.length')==index
-        assert page.evaluate('sessionStorage.getItem("reader:/")') is None
-        assert page.input_value('#mNick')=='ABA勇敢'
-        assert page.evaluate('monDraft.key')==key
-        assert page.evaluate('document.querySelector("#manual").scrollWidth<=document.querySelector("#manual").clientWidth')
+        assert not page.is_checked('#mint')
+        assert page.input_value('#ribbon')=='なし'
         if key==23:
-            assert page.input_value('#mFood')=='3'
-        else:
-            assert page.evaluate("SpecialFood.read($('specialSlots'))")==[2,3,6]
-        page.click('#mSubmit')
+            page.check('#mint')
+            page.select_option('#ribbon',index=3)
+            page.fill('#rows input[type=number] >> nth=0','71')
+            page.click('#handoff')
+            assert 'レベル' in page.inner_text('#draftError')
+            assert page.evaluate('localStorage.length')==0
+            page.fill('#rows input[type=number] >> nth=0','14')
+            assert not page.inner_text('#draftError')
+        assert page.is_hidden('#duplicate')
+        page.click('#handoff')
+        page.wait_for_function("typeof all!=='undefined' && !location.hash")
+        assert not page.is_visible('#manual')
+        assert '追加しました' in page.inner_text('#status'),(page.inner_text('#status'),errors)
+        assert page.evaluate('sessionStorage.getItem("reader:/")') is None
+        assert page.evaluate('all.length')==index+1
+        assert page.evaluate('id=>all.find(p=>p.id===id).nick',key)=='ABA勇敢'
+        if key==23:
+            assert page.evaluate('all[0].pat==="ABA" && all[0].mint===1 && all[0].ribbon===3')
         page.reload()
         assert page.evaluate('all.length')==index+1
         assert not page.is_visible('#manual')
@@ -354,6 +363,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             page.locator('#specialSlots select').last.select_option('0')
             page.click('#mSubmit')
             assert page.evaluate('id=>all.find(p=>p.id===id).specialSlots',key)==[2,3,0]
-    print('PASS screenshot to draft, explicit add, special food, edit and reload')
+    assert page.evaluate('all.some(p=>p.id===23 && p.mint && p.ribbon===3)')
+    page.click('#addMon')
+    page.click('.scanLink')
+    test(page,args,['14','ゆうかん']+['']*5)
+    page.select_option('#chosen','23')
+    assert page.is_visible('#duplicate')
+    page.fill('#rows input[type=text]','変更')
+    assert page.is_hidden('#duplicate')
+    page.click('#clear')
+    page.click('header a')
+    assert page.evaluate('all.length')==3
+    print('PASS direct registration, ribbon, mint, special food, edit, reload, duplicate and cancel')
     assert not errors, errors
     browser.close()

@@ -10,7 +10,7 @@
 <header><div>ポケスリ育成推奨チェッカー　/　開発版　<a href="../" style="color:white">本体へ戻る</a></div></header>
 <main>
 <h1>個体情報の読み取り</h1>
-<p>日本語のステータス画面を1枚選んでください。画像は端末内で処理します。チェッカーで「ボックスに追加」を押すまで登録されません。</p>
+<p>日本語のステータス画面を1枚選んでください。画像は端末内で処理します。読み取り結果を確認して「ボックスに追加」を押すと、登録してチェッカーに戻ります。</p>
 <section>
 <b>撮影のポイント</b>
 <p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠、最大所持数の数字が隠れないようにしてください。</p>
@@ -44,12 +44,21 @@
 <b>ひらめきのたねの食材</b><p>画像を見て現在の食材を選んでください。未解放・不明の枠は計算対象外です。</p><div id="slots"></div></div>
 <div id="rows"></div>
 <details id="extra"><summary>参考値（入力不要）</summary><p id="reference"></p></details>
+<div id="extras">
+<h2>追加情報</h2>
+<small>画像からは読み取れない項目です。該当する場合に設定してください。</small>
+<label class="line">おやすみリボン<select id="ribbon"><option>なし</option><option>200時間</option><option>500時間</option><option>1,000時間</option><option>2,000時間</option></select></label>
+<label><input type="checkbox" id="mint"> まっしろミント使用済み（性格補正なし）</label>
+</div>
+<p id="registration" aria-live="polite"></p>
+<p id="duplicate" role="status" hidden>同じ種族・レベル・ニックネームの個体がいます。追加すると別の個体として登録されます。</p>
 <p id="draftError" role="alert"></p>
-<button id="handoff" disabled>チェッカーで登録内容を確認</button>
+<button id="handoff" disabled>ボックスに追加</button>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
 <br><small>所持数の出典　<a href="https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json">個体値計算機 for ポケモンスリープ（nitoyon 氏）</a></small>
 </main>
+<script src="../box-record.js"></script>
 <script src="../species.js"></script>
 <script src="../special-food.js"></script>
 <script src="capacity.js"></script>

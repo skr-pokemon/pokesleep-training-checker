@@ -11,6 +11,11 @@ function reset() {
   rows.replaceChildren()
   food.replaceChildren()
   chosen.value=''
+  ribbon.selectedIndex=0
+  mint.checked=false
+  registration.textContent=''
+  duplicate.hidden=true
+  handoff.textContent='ボックスに追加'
   document.getElementById('basis').open=false
   slots.replaceChildren()
   myth.hidden=true
@@ -247,6 +252,7 @@ function markChoice() {
   choiceNote.textContent=!chosen.value ? '候補が1件でも、選択してから進んでください。' :
     matched ? '選択中　'+formLabel(chosen.value) : '候補外の種族を選択しています。'
   handoff.disabled=!chosen.value
+  updateRegistration()
 }
 function displayCandidates(keys) {
   for (const k of keys) {
@@ -277,6 +283,32 @@ function selectSpecies() {
   draftError.textContent=''
   markChoice()
 }
+const ribbon=document.getElementById('ribbon')
+const mint=document.getElementById('mint')
+const registration=document.getElementById('registration')
+const duplicate=document.getElementById('duplicate')
+const target=new URL('../',location.href)
+const [boxKey,oldKey]=storageKeys(target.pathname)
+let existing=[]
+function loadExisting() {
+  try {
+    const data=JSON.parse(localStorage.getItem(boxKey) ?? localStorage.getItem(oldKey))
+    existing=(data?.box || []).map(recordHeader)
+  } catch {
+    existing=null
+  }
+}
+function updateRegistration() {
+  const key=Number(chosen.value)
+  const level=rows.querySelector('input[type=number]')?.valueAsNumber
+  const nick=rows.querySelector('input[type=text]')?.value.trim()
+  registration.textContent=key ? [formLabel(key),level ? 'Lv.'+level : '',nick].filter(Boolean).join('　') : '登録するポケモンを選択してください。'
+  duplicate.hidden=!existing?.some(p=>p.id+4096*p.f===key && p.L===level && p.nick===nick)
+}
+loadExisting()
+window.addEventListener('storage',()=>{loadExisting();updateRegistration()})
+rows.addEventListener('input',updateRegistration)
+results.addEventListener('input',()=>{draftError.textContent=''})
 chosen.onchange=selectSpecies
 handoff.onclick=()=>{
   const key=Number(chosen.value)
@@ -292,13 +324,17 @@ handoff.onclick=()=>{
   if (new Set(chosenSubs).size!==chosenSubs.length)
     return draftError.textContent='サブスキルが重複しています。未検出の枠は空欄にできます。'
   if (!special && !pattern) return draftError.textContent='食材構成を選択してください。'
-  const draft={key,level,skill,nature,subs,pattern:special?null:pattern,
+  if (!existing) return draftError.textContent='ボックスを読み込めません。ブラウザの保存設定やデータを確認してください。'
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+  const draft={token,key,level,skill,nature,subs,pattern:special?null:pattern,
+    ribbon:ribbon.selectedIndex,mint:mint.checked,
     items:special?SpecialFood.read(slots):null,nick:rows.querySelector('input[type=text]').value}
-  const target=new URL('../',location.href)
   try {
     sessionStorage.setItem('reader:'+target.pathname,JSON.stringify(draft))
-    target.hash='reader'
-    location.assign(target.href)
+    target.hash='reader-'+token
+    location.replace(target.href)
+    handoff.disabled=true
+    handoff.textContent='登録中…'
   } catch {
     draftError.textContent='一時保存できませんでした。ブラウザのストレージ設定をご確認ください。'
   }

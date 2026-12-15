@@ -1669,6 +1669,7 @@ function saveMon() {
     $('status').textContent =
       (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
     persist5()
+    return true
   }
 }
 
@@ -1720,10 +1721,6 @@ $('confirmZeros').onclick = () => {
   persist5()
 }
 const stock5 = ['g', 'z', 'shards', 'pieceS', 'pieceM', 'pieceL']
-function storageKeys(path) {
-  const base = 'pokesleep-public-v1:' + path.replace(/\/index\.html$/, '/')
-  return [base, base.endsWith('/') ? base + 'index.html' : null]
-}
 const [store5, legacyKey] = storageKeys(location.pathname)
 let legacyRecord = null
 function exportLegacy(json = false) {
@@ -1780,7 +1777,10 @@ function boot5() {
     stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
     if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
-  } else readBox('', 'マイボックス', 'txt', true)
+    return !$('storeMsg').textContent && all.length === saved.box.length
+  }
+  readBox('', 'マイボックス', 'txt', true)
+  return saved === null && !$('storeMsg').textContent
 }
 function import5() {
   let txt = $('paste').value
@@ -1861,20 +1861,26 @@ for (const id of stock5) {
   })
   $(id).addEventListener('change', persist5)
 }
-boot5()
+const boxRestored = boot5()
 
-// 同一タブで受け取った読み取り結果は一度だけ開く。保存は既存の登録操作に限定する。
-function receiveReaderDraft() {
-  if (location.hash !== '#reader') return
+// 登録ボタンからの同一タブの要求だけを一度消費する。再読み込みでは再登録しない。
+function receiveReaderEntry() {
+  const token = /^#reader-([a-f0-9]{32})$/.exec(location.hash)?.[1]
+  if (!token) return
   const storageKey='reader:'+location.pathname
   history.replaceState(null,'',location.pathname+location.search)
   try {
     const draft=JSON.parse(sessionStorage.getItem(storageKey))
+    if (!draft || draft.token!==token) return
     sessionStorage.removeItem(storageKey)
-    if (!draft) return
-    const {key,level,skill,nature,subs,pattern,items,nick}=draft
+    if (!boxRestored) {
+      $('status').textContent='保存済みのボックスを正常に復元できなかったため、追加を中止しました。'
+      return
+    }
+    const {key,level,skill,nature,subs,pattern,items,nick,mint,ribbon}=draft
     const special=SpecialFood.get(key)
     if (!dex5.includes(key) || !names.includes(nature) || typeof nick!=='string' ||
+        typeof mint!=='boolean' || !Number.isInteger(ribbon) || ribbon<0 || ribbon>4 ||
         !Number.isInteger(level) || level<1 || level>70 ||
         !Number.isInteger(skill) || skill<1 || skill>8 ||
         !Array.isArray(subs) || subs.length!==5 || subs.some(s=>s!=='' && !fullSubs.includes(s)) ||
@@ -1884,20 +1890,14 @@ function receiveReaderDraft() {
       SpecialFood.pack(key,items)
     } else if (!patterns5.includes(pattern) || (db[key][5]==='―' && pattern.includes('C'))) throw Error()
     monDraft={i:null,key,N:names.indexOf(nature),ss:subs.map(s=>s?fullSubs.indexOf(s):31)}
-    $('mTitle').textContent='スクショから追加・最終確認'
-    $('mSubmit').textContent='ボックスに追加'
     $('mNick').value=nick.slice(0,40)
     $('mLv').value=level
-    $('mMint').checked=false
-    $('mRb').selectedIndex=0
+    $('mMint').checked=mint
+    $('mRb').selectedIndex=ribbon
     renderSpecies(skill,pattern,items)
-    renderTraits()
-    const exists=all.some(p=>p.id+4096*p.f===key && p.L===level && p.nick===nick.trim())
-    $('mErr').textContent=(exists?'同じ種族・レベル・名前の個体がいます。重複に注意してください。':'')+
-      'おやすみリボンとミントは未読です。追加前に確認してください。'
-    $('manual').showModal()
+    if (!saveMon()) throw Error()
   } catch {
-    $('status').textContent='読み取り結果を開けませんでした。ボックスは変更していません。'
+    $('status').textContent='スクショから登録できませんでした。ボックスをご確認ください。'
   }
 }
-receiveReaderDraft()
+receiveReaderEntry()

@@ -59,3 +59,9 @@ summary { cursor:pointer; font-weight:bold }
 .pick.dragging { background:#104d48; outline:3px dashed #096f64; outline-offset:3px }
 .dropHint {display:none}
 @media (any-pointer:fine) { .dropHint {display:inline;font-weight:normal;font-size:14px} }
+#extras { margin-top:16px; padding:14px; background:#f3f7f6; border-radius:12px }
+#extras .line { margin:12px 0 }
+#ribbon { width:48% }
+#mint { width:19px; height:19px; vertical-align:middle; accent-color:#096f64 }
+#registration { font-weight:bold; text-align:center; overflow-wrap:anywhere; margin:20px 0 8px }
+#duplicate { background:#fff5e7; color:#873c12; padding:12px; border-radius:10px }
