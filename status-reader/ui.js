@@ -8,6 +8,8 @@ function reset() {
   file.value = ''
   results.hidden = true
   rows.replaceChildren()
+  document.getElementById('extra').open = false
+  document.getElementById('reference').textContent = ''
   message.textContent = ''
 }
 document.getElementById('clear').onclick = reset
@@ -28,9 +30,13 @@ function row(ctx,field,i) {
     crop.getContext('2d').drawImage(ctx.canvas,...field.rect,0,0,w,h)
   }
   const numeric = i===0 || field.max
-  const input = document.createElement(numeric ? 'input':'select')
+  const input = document.createElement(numeric || field.optional ? 'input':'select')
   input.setAttribute('aria-label',name)
-  if (numeric) {
+  if (field.optional) {
+    input.maxLength = 40
+    input.placeholder = '任意・空欄でもOK'
+    input.autocomplete = 'off'
+  } else if (numeric) {
     input.type = 'number'; input.inputMode = 'numeric'
     input.min = 1; input.max = field.max || 100; input.placeholder = name+'を入力'
   } else {
@@ -39,6 +45,11 @@ function row(ctx,field,i) {
   }
   input.value = field.text
   function mark(edited) {
+    if (field.optional && !input.value) {
+      label.classList.remove('attention')
+      state.textContent = '任意'
+      return
+    }
     const missing = !input.value || !input.validity.valid
     label.classList.toggle('attention',missing || (!edited && field.review))
     state.textContent = missing ? (edited ? '要入力' : '未検出') :
@@ -47,7 +58,8 @@ function row(ctx,field,i) {
   mark(false)
   input.oninput = () => mark(true)
   label.append(title,crop,input)
-  rows.append(label)
+  if (field.optional) rows.prepend(label)
+  else rows.append(label)
 }
 
 file.onchange = async () => {
@@ -76,6 +88,7 @@ file.onchange = async () => {
       (result.fraction < .82 ? '余白の広い配置（iPad相当）' : '全幅に近い配置（iPhone相当）') +
       ' · 見出し幅 '+Math.round(result.fraction*100)+'%'
     result.fields.forEach((field,i)=>row(ctx,field,i))
+    document.getElementById('reference').textContent = result.reference.join(' ／ ')
     message.textContent = ''
     results.hidden = false
   } catch {

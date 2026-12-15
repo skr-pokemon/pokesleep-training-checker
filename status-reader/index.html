@@ -13,7 +13,7 @@
 <p>日本語のステータス画面を1枚選んでください。画像と結果は端末内で処理し、保存やボックスへの登録は行いません。</p>
 <section>
 <b>撮影のポイント</b>
-<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の SP・個体の Lv. と「最大所持数」の数字が隠れないようにしてください。</p>
+<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv. と名前が隠れないようにしてください。</p>
 <label class="pick">スクショを選択<input type="file" accept="image/*" id="file"></label>
 </section>
 <p id="message" role="status"></p>
@@ -21,7 +21,9 @@
 <div class="line"><h2>読み取り結果</h2><button id="clear">クリア</button></div>
 <p id="layout"></p>
 <p>切り抜きと照合し、誤りは欄内で修正できます。サブスキルは左上から右へ、表示順に並びます。</p>
+<p>ニックネームは任意です。英数字・かな・一部の漢字を試験的に読み取ります。</p>
 <div id="rows"></div>
+<details id="extra"><summary>参考値（入力不要）</summary><p id="reference"></p></details>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
 </main>

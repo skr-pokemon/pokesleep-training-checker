@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 
-DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers])=>{
+DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conflict, numbers, nick])=>{
  const c=document.createElement('canvas')
  c.width=(tablet?1311:1124)*scale
  c.height=(tablet?1888:2048)*scale
@@ -39,6 +39,11 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    g.font='bold 26px sans-serif'
    g.textAlign='left'
    g.fillText(level,x+43,y)
+   if(level) {
+     g.font='bold 32px "Noto Sans CJK JP", sans-serif'
+     g.fillStyle='#464646'
+     g.fillText(nick ?? (tablet?'AAA':shortCard?'ABA勇敢':''),tablet?456:345,y)
+   }
    g.translate(0,offset)
    for(const [start,title] of [[tablet?484:shortCard?732:693,'メインスキル・サブスキル'],[tablet?1480:shortCard?1784:1776,'詳細ステータス']]){
      fill(green,left,start,width,tablet?59:62)
@@ -83,11 +88,15 @@ def test(page, args, expected, numeric=None):
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
     page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
     page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
-    actual = page.locator('#rows input,#rows select').evaluate_all('items=>items.map(x=>x.value)')
+    actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
                  else ['3','4236','29'] if args[0] else ['3','4907','30'])
-        expected = expected + [value.replace(',','') for value in extra]
+        expected = expected + extra[:1]
+        assert page.text_content('#reference') == f"SP {extra[1] or '未検出'} ／ 最大所持数 {extra[2] or '未検出'}", page.text_content('#reference')
+        nick = args[10] if len(args)>10 else 'AAA' if args[0] else 'ABA勇敢' if len(args)>7 and args[7] else ''
+        value = page.get_by_label('ニックネーム',exact=True).input_value()
+        assert value == nick, (nick,value,args[1])
     assert actual == expected, (args,actual)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if expected:
@@ -111,12 +120,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         ]:
             skills = words.split()
             for scale,shift in [(1,0),(.72,-65)]:
-                test(page,[tablet,scale,lv,nature,skills,shift,False],[lv,nature,*skills])
+                test(page,[tablet,scale,lv,nature,skills,max(shift,-10) if tablet else shift,False],[lv,nature,*skills])
         # 短いスキル説明と未解放4枠。見出しから各枠までの間隔が異なる。
         skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
         for scale,shift in [(1,0),(.72,-65)]:
             test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
-        page.locator('#rows input').first.fill('53')
+        page.locator('#rows input[type=number]').first.fill('53')
         assert '修正済み' in page.inner_text('#rows')
         page.click('#clear')
         assert page.is_hidden('#results') and page.locator('#rows canvas').count()==0
@@ -132,8 +141,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     test(page,[True,1,'60','やんちゃ',['睡眠EXPボーナス']*5,0,False,False,True],
          ['60','やんちゃ','睡眠EXPボーナス','','睡眠EXPボーナス','','睡眠EXPボーナス'])
     assert page.inner_text('#rows').count('水色') == 2
-    test(page,[True,1,'','',[],0,False],['']*10)
-    assert page.locator('.attention').count() == 10
+    test(page,[True,1,'','',[],0,False],['']*8)
+    assert page.locator('.attention').count() == 8
     # 固定カードと本文の数字を独立に変更し、欠落時の誤採用も確認。
     for values,expected in [
         (['8','12,345','7'],['8','12345','7']),
@@ -143,7 +152,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     ]:
         test(page,[True,1,'60','やんちゃ',[],0,False,False,False,values],
              ['60','やんちゃ']+['']*5,expected)
-    for label in ('メインスキルレベル','SP','最大所持数'):
+    for nick in ('アーボ','ひかり','ABC',''):
+        test(page,[False,1,'14','ゆうかん',[],0,False,True,False,None,nick],
+             ['14','ゆうかん']+['']*5)
+    assert page.locator('#extra').evaluate('el=>!el.open')
+    assert page.locator('#extra input').count()==0
+    for label in ('メインスキルレベル','ニックネーム'):
         field = page.get_by_label(label,exact=True)
         field.fill('4')
         assert '修正済み' in field.locator('..').inner_text()

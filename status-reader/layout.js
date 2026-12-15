@@ -105,6 +105,7 @@ const StatusLayout = (() => {
     const card = level && (level[1]+level[3]/2-top)/width
     return {
       mainLevel: box(.918,anchor+.204,.099,.055),
+      nickname: level && box(.431,card,.296,.051),
       sp: level && box(.402,card-.064,.254,.059),
       capacity: box(.507,anchor-.160,.166,.057),
       fraction: width / w, level,

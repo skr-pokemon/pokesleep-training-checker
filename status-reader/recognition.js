@@ -188,6 +188,60 @@ const StatusReader = (() => {
     if (!/^[1-9]\d*$/.test(text)) return null
     return {text,review}
   }
+  // 任意の文章用ではなく、短い名前・略称の候補を端末フォントで生成する。
+  const alphabet = Array.from(new Set(
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' +
+    '勇敢冷静慎重臆病真面目素直無邪気元気頑張陽食材速確率睡眠強大成功回復持数補正無上下金銀種飴夢欠片効率優先育成用朝昼夜週末' +
+    Array.from({length:86},(_,i)=>String.fromCharCode(0x3041+i,0x30a1+i)).join('')
+  ))
+  function nickname(ctx,rect) {
+    const m = mask(ctx,rect)
+    // 左端に残った緑のレベル表記を除外する。
+    const pixels = ctx.getImageData(...rect).data
+    for (let i=0;i<m.bits.length;i++) {
+      if (m.bits[i] && pixels[4*i+1]-pixels[4*i]>40) {
+        m.bits[i]=0
+        m.cols[i%m.w]--
+      }
+    }
+    const runs = StatusLayout.runs(m.cols,1)
+    if (!runs.length || runs.length>30) return ''
+    // 文字の分離した偏・旁は結合も試す。接触した英字は等幅分割も比較する。
+    const best = [{score:0,text:''}]
+    for (let i=0;i<runs.length;i++) {
+      if (!best[i]) continue
+      const x = runs[i][0]
+      for (let j=i;j<Math.min(runs.length,i+4);j++) {
+        const end = runs[j][0]+runs[j][1], w=end-x
+        if (j>i && w>m.h*.79) break
+        // 長音符は文字の高さが小さく、通常の字形比較に向かない。
+        if (i===j && w>m.h*.35 && w<m.h*.72) {
+          const band = []
+          for (let y=0;y<m.h;y++)
+            if (m.bits.subarray(y*m.w+x,y*m.w+end).includes(1)) band.push(y)
+          if (band[0]>m.h*.32 && band.at(-1)<m.h*.68 && band.length<m.h*.19)
+            best[i+1]={text:best[i].text+'ー',score:best[i].score+w*.9}
+        }
+        const n = Math.max(1,Math.round(w/(m.h*.46)))
+        for (const count of new Set([1,n])) {
+          if (count>12 || w/count>m.h*.79) continue
+          let text='', score=0
+          for (let k=0;k<count;k++) {
+            const f = descriptor(m,x+Math.round(w*k/count),x+Math.round(w*(k+1)/count),true)
+            const hit = f && f.height>=m.h*.24 && match(f,alphabet,true)
+            if (!hit || hit.score<.46) {text='';break}
+            score+=hit.score*w/count
+            text+=hit.text
+          }
+          if (!text) continue
+          score+=best[i].score
+          if (!best[j+1] || score>best[j+1].score)
+            best[j+1]={text:best[i].text+text,score}
+        }
+      }
+    }
+    return best[runs.length]?.text || ''
+  }
   function scan(ctx) {
     const layout = StatusLayout.locate(ctx)
     if (!layout) return null
@@ -204,6 +258,7 @@ const StatusReader = (() => {
     })
     for (const f of fields.slice(2))
       if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true
+    const reference = []
     for (const [key,label,max] of [
       ['mainLevel','メインスキルレベル',8],
       ['sp','SP',99999],
@@ -212,9 +267,12 @@ const StatusReader = (() => {
       const rect = layout[key]
       const hit = rect && readNumber(ctx,rect,key)
       const text = hit && Number(hit.text)<=max ? hit.text : ''
-      fields.push({rect,label,max,text,review:!text || hit.review})
+      if (key==='mainLevel') fields.push({rect,label,max,text,review:!text || hit.review})
+      else reference.push(label+' '+(text || '未検出'))
     }
-    return {fraction:layout.fraction,fields}
+    const rect = layout.nickname
+    fields.push({label:'ニックネーム',optional:true,rect,text:rect ? nickname(ctx,rect) : '',review:true})
+    return {fraction:layout.fraction,fields,reference}
   }
   return {scan}
 })()
