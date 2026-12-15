@@ -6,7 +6,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=food2">
+<link rel="stylesheet" href="./style.css?v=food2b">
 <div id="bubble" hidden role="tooltip"></div>
 <header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　食材評価・開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -36,15 +36,6 @@
 <p id="missingResources"></p>
 <button id="reviewResources">資源を確認する</button>
 </details>
-<div class="foodTrial"><label>食材の評価 <select id="foodMode"><option value="supply">主食材の供給力</option><option value="legacy">公開版 v0.6.0</option></select></label>
-<label id="lineRow">厳選終了ライン <select id="foodLine"><option value="85">標準（85%）</option><option value="95">こだわり（95%）</option><option value="75">妥協（75%）</option></select></label>
-<details><summary>試算の見方</summary>
-<p>試算の初期値は全個体で短期30%・長期70%。「旧」は短期44%・長期56%での公開版の総合点です。金種・銀種の評価は共通です。</p>
-<p>ABCはC、ほかは2枠以上ある食材を主担当にします。基準は無補正の性格に食材確率アップM・SとおてつだいスピードMを付けた食材得意のうち、その食材を最も多く集める例。Lv.70の同条件で比較します。</p>
-<p>ライン以上の首位を厳選終了候補とします。個体詳細で食材ごとに1匹を指定でき、解除で自動に戻ります。指定はこのブラウザに保存し、ボックスのファイル取込でリセットします。同じ主食材のほかの個体は短期・長期を同系統で40%、別系統で65%に抑えます。</p>
-<p>長期は供給力と代替不足を合成。最大日量の95%に届く最初のレベルを目標とし、到達後は長期0点。残りの伸びが35%未満なら減点しますが、Lv.60の食材解放が目標に必要な場合は免除します。</p>
-<p>短期は主食材の伸び40%と、鍋に入る各ジャンル上位3品のうち最も材料を補える1品の改善60%を育成費用で調整します。ほかの食材得意の現在の日量を食材ごとに考慮し、主食材の減少を差し引きます。1日3食、通常のおてつだい分のみの試算です。基準や配点は独自の仮設定です。</p>
-</details></div>
 <details id="leaders"><summary>育成・金種・銀種の優先候補</summary><div id="cards" class="line"></div></details>
 <div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">金種優先順</option><option value="silver">銀種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option></select><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
 <div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
@@ -63,14 +54,25 @@
 <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧" target="_blank" rel="noopener noreferrer">ポケモンの一覧</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/レベル" target="_blank" rel="noopener noreferrer">育成/レベル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/経験値タイプ" target="_blank" rel="noopener noreferrer">育成/経験値タイプ</a> ・ <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">メインスキル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね" target="_blank" rel="noopener noreferrer">どうぐ/サブスキルのたね</a></p></details>
 </div>
 <div id="paramsPanel" role="tabpanel" aria-labelledby="paramsTab" hidden>
-<section><h2>育成条件</h2><p class="muted">変更はすぐに評価に反映されます。資源の所持数は自動保存されます。その他の条件は再読み込みで初期値に戻ります。</p>
+<section id="playStyle"><h2>プレイスタイル</h2>
+<p class="muted">変更はすぐに評価に反映されます。この中で保存されるのは厳選終了ラインだけです。</p>
 <div class="line" id="baseSettings"><select id="field"><option value="-1">通常島を均等に評価</option></select><label><input type="checkbox" id="evo" checked> 対応種は進化後で比較</label></div>
 <div id="conditions">
 <div><b>EX比率</b> <button type="button" class="hint" data-help="15" aria-label="説明を表示" aria-expanded="false">?</button> <select id="ex"><option value="0">通常のみ</option><option value="1">ワカクサEX</option><option value="2">シアンEX</option></select> <input id="weight" type="number" min="0" max="100" value="50"> %　<select id="mainB"></select> <select id="sub1"></select> <select id="sub2"></select></div>
 <div><b>料理</b> <button type="button" class="hint" data-help="16" aria-label="説明を表示" aria-expanded="false">?</button>　<label>鍋 <input type="number" min="1" id="pot" value="30"></label> ＋ <label>拡張 <input type="number" min="0" id="plus" value="0"></label>　<label><input type="checkbox" id="camp"> いいキャンプ</label>　<select id="meal"><option value="-1">全ジャンル</option><option value="0">カレー</option><option value="1">サラダ</option><option value="2">デザート</option></select></div>
 </div>
-<div id="resources">
-<div class="line"><b>育成資源</b> <button type="button" class="hint" data-help="17" aria-label="説明を表示" aria-expanded="false">?</button>
+<div class="foodTrial"><label>食材の評価 <select id="foodMode"><option value="supply">主食材の供給力</option><option value="legacy">公開版 v0.6.0</option></select></label>
+<label id="lineRow">厳選終了ライン <select id="foodLine"><option value="85">標準（85%）</option><option value="95">こだわり（95%）</option><option value="75">妥協（75%）</option></select></label>
+<details><summary>試算の見方</summary>
+<p>試算の初期値は全個体で短期30%・長期70%。「旧」は短期44%・長期56%での公開版の総合点です。金種・銀種の評価は共通です。</p>
+<p>ABCはC、ほかは2枠以上ある食材を主担当にします。基準は無補正の性格に食材確率アップM・SとおてつだいスピードMを付けた食材得意のうち、その食材を最も多く集める例。Lv.70の同条件で比較します。</p>
+<p>ライン以上の首位を厳選終了候補とします。個体詳細で食材ごとに1匹を指定でき、解除で自動に戻ります。指定はこのブラウザに保存し、ボックスのファイル取込でリセットします。同じ主食材のほかの個体は短期・長期を同系統で40%、別系統で65%に抑えます。</p>
+<p>長期は供給力と代替不足を合成。最大日量の95%に届く最初のレベルを目標とし、到達後は長期0点。残りの伸びが35%未満なら減点しますが、Lv.60の食材解放が目標に必要な場合は免除します。</p>
+<p>短期は主食材の伸び40%と、鍋に入る各ジャンル上位3品のうち最も材料を補える1品の改善60%を育成費用で調整します。ほかの食材得意の現在の日量を食材ごとに考慮し、主食材の減少を差し引きます。1日3食、通常のおてつだい分のみの試算です。基準や配点は独自の仮設定です。</p>
+</details></div>
+</section>
+<section id="resources">
+<div class="line"><h2>育成資源</h2> <button type="button" class="hint" data-help="17" aria-label="説明を表示" aria-expanded="false">?</button>
 <button id="resourceStock" onclick="openStock()">アメ在庫</button></div>
 <div class="line"><label>金種 <input id="g" type="number" min="0" value="0"></label><label>銀種 <input id="z" type="number" min="0" value="0"></label></div>
 <div class="line"><select aria-label="使用するアメ" id="use"><option value="0">系統アメのみ</option><option value="1">＋タイプ</option><option value="2">＋タイプ・ばんのう</option></select> <select id="mode"><option value="1">通常育成</option><option value="4">ミニアメブ</option><option value="5">ホリデー</option></select> <label><input type="number" min="1" max="7" id="days" value="7"> 日</label></div>
@@ -78,8 +80,8 @@
 <small>0 は予算なし、空欄は無制限</small>
 <details><summary>ゆめのかたまり　<span id="pileText"></span></summary><div class="inputs"><label>S <input type="number" min="0" id="pieceS" value="0">個 × <input style="width:105px" type="number" min="0" id="rateS" value="4018"></label><label>M <input type="number" min="0" id="pieceM" value="0">個 × <input style="width:105px" type="number" min="0" id="rateM" value="24108"></label><label>L <input type="number" min="0" id="pieceL" value="0">個 × <input style="width:105px" type="number" min="0" id="rateL" value="100450"></label><label><input type="checkbox" id="usePile"> 全交換分を予算に含める</label></div><small>ランク70想定。Lは交換レート表の空欄のためSの25倍と仮定。ゲーム内のレートに変更可能です。すでに交換済みの分は除いてください。</small></details></div>
 <button id="confirmZeros">未入力の資源を 0 個として確認</button>
-</div><p id="meta" class="note"></p>
-<small>アメ不明は一覧では無制限、配分では除外。各個体に単独で使う場合の比較です。アメは個体を選んで入力できます。個体別の試算値と評価条件は再読み込みでリセットされます。</small></section>
+<p id="meta" class="note"></p>
+<small>資源の所持数は自動保存されます。アメ不明は一覧では無制限、配分では除外。各個体に単独で使う場合の比較です。アメは個体を選んで入力できます。個体別の試算値は再読み込みでリセットされます。</small></section>
 <details><summary>5匹の編成比較　<span class="muted">同じ枠で候補を入れ替える</span></summary>
 <p>役割で絞る <button type="button" class="hint" data-help="13" aria-label="説明を表示" aria-expanded="false">?</button>　または「全員から選ぶ」で個体を先に指定できます。</p><small>図鑑番号順 → 同種は高Lv順 → 登録順　／　手動指定を優先 <button type="button" class="hint" data-help="12" aria-label="説明を表示" aria-expanded="false">?</button></small><p id="specialNote"></p><div id="slotUI"></div><p id="baseline" class="note"></p>
 <label>比較する枠 <select id="compareSlot" onchange="refresh()"><option value="">自動（変化率が最大の枠）</option><option value="1">1枠目のみ</option><option value="2">2枠目のみ</option><option value="3">3枠目のみ</option><option value="4">4枠目のみ</option><option value="5">5枠目のみ</option></select></label> <label>候補の育成地点 <select id="horizon"><option value="goal">長期目標</option><option class="advancedOnly" value="short">短期の効率Lv</option></select></label>
