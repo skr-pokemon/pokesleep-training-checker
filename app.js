@@ -690,7 +690,7 @@ function draw() {
   $('head').innerHTML =
     '<tr>' +
     (compact ? col('個体',0,'i',k) + col('総合',3,'lv',k) +
-      (metric ? '<th>' + metric + '</th>' : '<th>現在</th>') : [
+      (metric ? '<th>' + metric + '</th>' : '') : [
       '個体 / 進化想定',
       '現在',
       '役割',
@@ -715,10 +715,10 @@ function draw() {
       let bar = (i) =>
         '<td><b>' + p[keys[i]] + '</b><i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
-        const value = k==='delta' ? compareText(p) : metric ? p[k] : 'Lv.' + p.L
-        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : '',metric ? 'Lv.'+p.L : '',p.d].filter(Boolean)
+        const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
+        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : '','Lv.' + p.L,p.d].filter(Boolean)
         return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + name(p) +
-          '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + '<td>' + value + '</td></tr>'
+          '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + extra + '</tr>'
       }
       return (
         '<tr data-i="' +

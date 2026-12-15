@@ -101,6 +101,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.inner_text("#coverageValue") == "100%（4/4）"
         # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
         before = p.evaluate("all.map(x=>x.lv)")
+        assert p.locator('#head th').count() == 2
+        assert p.locator('#head th').first.inner_text().startswith('個体')
+        assert p.locator('#head th').last.inner_text().startswith('総合')
         for width in (320,393,w):
             p.set_viewport_size(dict(width=width,height=900))
             assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth")
@@ -109,7 +112,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.locator('#head th').count()==12
         p.uncheck('#allColumns')
         assert p.evaluate("all.map(x=>x.lv)")==before
-        p.select_option("#sort", "long")
+        for key in ('short','gold','silver','delta','gap','q','i','lv','long'):
+            p.select_option("#sort", key)
+            columns = 2 if key in ('lv','i') else 3
+            assert p.locator('#head th').count() == columns
+            assert p.evaluate("""Array.from(document.querySelectorAll('#list tr')).every(row => {
+                const mon = all.find(x => x.i === Number(row.dataset.i))
+                return row.cells.length === document.querySelectorAll('#head th').length &&
+                    row.cells[0].innerText.includes('Lv.' + mon.L) &&
+                    row.cells[1].innerText === String(mon.lv)
+            })""")
         assert p.locator('#head th').last.inner_text()=='長期'
         add = p.locator("#addMon")
         pos = add.bounding_box()
