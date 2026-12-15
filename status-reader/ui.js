@@ -24,6 +24,8 @@ function reset() {
   panel.hidden=true
   clockInputs.forEach(input=>{input.value='';input.oninput=null})
   noTime.onclick=null
+  capacityInput.oninput=noCapacity.onclick=null
+  capacityInput.value=''
   timeCrop.width=0
   timeStatus.textContent=''
   rows.oninput=skillName.onchange=null
@@ -169,6 +171,8 @@ for (const skill of SpeciesCandidates.skills) skillName.add(new Option(skill,ski
 const clockInputs=Array.from(document.querySelectorAll('#duration input'))
 const timeCrop=document.getElementById('timeCrop')
 const noTime=document.getElementById('noTime')
+const capacityInput=document.getElementById('capacityInput')
+const noCapacity=document.getElementById('noCapacity')
 const timeStatus=document.getElementById('timeStatus')
 
 function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRect}) {
@@ -176,6 +180,14 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRe
   if (timeRect) {
     timeCrop.width=timeRect[2]; timeCrop.height=timeRect[3]
     timeCrop.getContext('2d').drawImage(ctx.canvas,...timeRect,0,0,timeCrop.width,timeCrop.height)
+  }
+  let checkCapacity=capacity?.review
+  capacityInput.value=capacity?.text || ''
+  capacityInput.oninput=()=>{checkCapacity=false;refresh()}
+  noCapacity.onclick=()=>{
+    capacityInput.value=''
+    checkCapacity=false
+    refresh()
   }
   let checkTime=duration?.review
   clockInputs.forEach((input,i)=>{
@@ -202,26 +214,32 @@ function showCandidates(ctx,{main,nameRect,capacity,capacityRect,duration,timeRe
   function refresh() {
     const [h,m,s]=clockInputs.map(el=>el.valueAsNumber)
     const time=clockInputs.every(el=>el.validity.valid && el.value!=='') ? h*3600+m*60+s : 0
-    const current=SpeciesCandidates.find(skillName.value,Number(capacity?.text),
+    const count=capacityInput.validity.valid ? capacityInput.valueAsNumber : NaN
+    const current=SpeciesCandidates.find(skillName.value,count,
       level.valueAsNumber,subs.map(s=>s.value),time,nature.value)
     timeStatus.textContent=current.skipped || (current.used ?
       (checkTime?'要確認・':'')+'時間で照合　'+current.before+'件 → '+current.keys.length+'件' :
       time ? '候補がないため時間は未使用です。' : '時間は未使用です。入力する場合は0時間も記入してください。')
     matches.replaceChildren()
     displayCandidates(current.keys || [])
-    condition.textContent='最大所持数 '+(capacity ? capacity.text+'個' : '未検出')
+    condition.textContent=capacityInput.validity.valid ? '' : '所持数は1〜999の整数で入力してください。'
+
     if (current.reason) {
       summaryText.textContent=current.reason
       return
     }
     const {keys,missing,bonus}=current
     const uncertain=current.skipped || (current.used && (checkTime || nature.closest('label').classList.contains('attention'))) ||
-      checkName || capacity?.review || missing ||
+      checkName || checkCapacity || missing ||
       [level,...subs.slice(0,levels.filter(l=>l<=level.valueAsNumber).length)]
         .some(el=>el.closest('label').classList.contains('attention'))
-    condition.textContent+=' ／ 解放済みの所持数補正 +'+bonus+
+    if (current.hasCapacity) condition.textContent+='最大所持数 '+count+'個 ／ 解放済みの所持数補正 +'+bonus+
       (missing ? '（未検出 '+missing+'枠を考慮）' : '')+' ／ リボン全段階を考慮'
     if (!keys.length) summaryText.textContent='一致なし。スキル名・所持数・個体レベルとサブスキルを確認してください。'
+    else if (!current.hasCapacity) {
+      summaryText.textContent='「'+skillName.value+'」'+(current.used ? 'とおてつだい時間' : 'のみ')+
+        'で照合（候補 '+keys.length+'件）。'+(current.skipped || '最大所持数は「推定の根拠」で入力できます。')
+    }
     else if (keys.length===1 && !uncertain && baseCapacity[keys[0]]!=null)
       summaryText.textContent='推定候補　'+formLabel(keys[0])
     else {
@@ -254,8 +272,21 @@ function markChoice() {
   handoff.disabled=!chosen.value
   updateRegistration()
 }
+const filterNames=document.getElementById('filterNames')
+const filterEmpty=document.getElementById('filterEmpty')
+filterNames.oninput=()=>{
+  const kana=text=>text.normalize('NFKC').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))
+  const word=kana(filterNames.value.trim())
+  for (const button of matches.children) button.hidden=!kana(button.textContent).includes(word)
+  filterEmpty.hidden=!!matches.querySelector('button:not([hidden])')
+  matches.scrollTop=0
+}
 function displayCandidates(keys) {
-  for (const k of keys) {
+  filterNames.hidden=keys.length<=8
+  filterNames.value=''
+  filterEmpty.hidden=true
+  matches.scrollTop=0
+  for (const k of [...keys].sort((a,b)=>formLabel(a).localeCompare(formLabel(b),'ja'))) {
     const button=document.createElement('button')
     button.textContent=formLabel(k)
     button.value=String(k)

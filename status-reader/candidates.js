@@ -17,8 +17,11 @@ const SpeciesCandidates = (() => {
   }
 
   function find(skill,capacity,level,subs,time,nature) {
-    if (!skill || !Number.isInteger(capacity) || capacity<1) return {reason:'メインスキル名と最大所持数の両方が必要です。'}
-    if (!Number.isInteger(level) || level<1 || level>100) return {reason:'個体のレベルを確認してください。'}
+    if (!skill) return {reason:'メインスキル名を選ぶか、全種族から選択してください。'}
+    const bySkill = dex5.filter(k=>db[k][6]===skill)
+    if (!Number.isInteger(level) || level<1 || level>100)
+      return {keys:bySkill, skipped:'レベルが未入力のため、スキル名のみで照合しています。'}
+    const hasCapacity = Number.isInteger(capacity) && capacity>0
     const active = levels.flatMap((l,i)=>level>=l ? [subs[i] || ''] : [])
     const known = active.filter(Boolean)
     if (new Set(known).size!==known.length) return {reason:'解放済みのサブスキルが重複しています。'}
@@ -30,16 +33,18 @@ const SpeciesCandidates = (() => {
       for (const n of ribbons) increments.add(total+n)
       if (slots) for (let i=index;i<available.length;i++) add(i+1,slots-1,total+available[i][1])
     }
-    add(0,missing,bonus)
-    const keys = dex5.filter(k=>db[k][6]===skill &&
-      (baseCapacity[k]==null || increments.has(capacity-baseCapacity[k])))
-    const result = {keys,missing,bonus,before:keys.length}
+    // 所持数が隠れている場合はスキル一致を起点に全リボン段階で時間を検証する。
+    if (hasCapacity) add(0,missing,bonus)
+    const keys = hasCapacity
+      ? bySkill.filter(k=>baseCapacity[k]==null || increments.has(capacity-baseCapacity[k]))
+      : bySkill
+    const result = {keys,missing,bonus,before:keys.length,hasCapacity}
     if (!time || !keys.length) return result
     if (!names.includes(nature) || missing)
       return {...result, skipped:'性格または解放済みの枠が未検出のため、時間は未使用です。'}
     // 同じ候補の所持数と速度でリボン段階が矛盾しないようにする。
-    const filtered = keys.filter(k=>baseCapacity[k]==null || ribbons.some((extra,i)=>
-      baseCapacity[k]+bonus+extra===capacity &&
+    const filtered = keys.filter(k=>ribbons.some((extra,i)=>
+      (!hasCapacity || baseCapacity[k]==null || baseCapacity[k]+bonus+extra===capacity) &&
       [nature,'すなお'].some(n=>Math.abs(seconds(k,level,n,active,i)-time)<=1)))
     if (!filtered.length)
       return {...result, skipped:'時間が一致しないため元の候補を表示します。'}

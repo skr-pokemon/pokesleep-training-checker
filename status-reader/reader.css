@@ -39,13 +39,14 @@ small,#layout { color:#526c78 }
 #matches span { background:#e9f4f3; padding:3px 8px; border-radius:6px; font-size:14px }
 #duration { margin-top:14px }
 #duration .line { white-space:nowrap }
-#duration button { font-size:13px; padding:6px 10px }
+#duration button,.capacityInput button { font-size:13px; padding:6px 10px }
 #timeCrop { display:block; width:100%; max-width:335px; height:auto; margin:6px 0 }
 #timeStatus { display:block; margin-top:6px }
 #matches button { color:#075b53; background:#e3f5ef; border-color:#7ebeb0; font-weight:700; min-height:44px }
 #matches button[aria-pressed=true],#handoff { color:white; background:#096f64 }
 #matches button[aria-pressed=true]::before { content:'✓ ' }
-#matches { margin-bottom:15px }
+#filterNames { margin-bottom:10px }
+#matches { margin-bottom:15px; max-height:min(38vh,280px); overflow-y:auto }
 #chosen { margin:5px 0; font-weight:bold }
 #choiceNote { display:block; color:#166555 }
 #basis { border-top:1px solid #d5e5e1; padding-top:10px; margin-top:12px }
@@ -65,3 +66,7 @@ summary { cursor:pointer; font-weight:bold }
 #mint { width:19px; height:19px; vertical-align:middle; accent-color:#096f64 }
 #registration { font-weight:bold; text-align:center; overflow-wrap:anywhere; margin:20px 0 8px }
 #duplicate { background:#fff5e7; color:#873c12; padding:12px; border-radius:10px }
+
+.capacityInput { margin-top:14px; flex-wrap:wrap }
+#capacityInput { width:5em; flex:1 }
+#summary { overflow-wrap:anywhere }

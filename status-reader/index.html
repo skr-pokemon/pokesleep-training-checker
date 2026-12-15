@@ -13,7 +13,7 @@
 <p>日本語のステータス画面を1枚選んでください。画像は端末内で処理します。読み取り結果を確認して「ボックスに追加」を押すと、登録してチェッカーに戻ります。</p>
 <section>
 <b>撮影のポイント</b>
-<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠、最大所持数の数字が隠れないようにしてください。</p>
+<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠もなるべく収めてください。最大所持数やおてつだい時間が隠れても、メインスキル名から候補を探せます。</p>
 <label class="pick">スクショを選択<span class="dropHint"> または、ここに1枚ドロップ</span><input type="file" accept="image/*" id="file"></label>
 </section>
 <p id="message" role="status"></p>
@@ -24,13 +24,21 @@
 <p>ニックネームは任意です。英数字・かな・一部の漢字を試験的に読み取ります。</p>
 <div id="speciesPanel" hidden>
 <h2>登録するポケモン</h2>
-<p id="summary" role="status"></p><div id="matches"></div>
+<p id="summary" role="status"></p>
+<input hidden id="filterNames" type="search" placeholder="候補を名前で絞り込み（ひらがな可）" aria-label="候補を名前で絞り込み" autocomplete="off">
+<small id="filterEmpty" hidden>該当する候補がありません。下の全種族からも選べます。</small>
+<div id="matches"></div>
 <label for="chosen">種族・フォルムを確定</label>
 <select id="chosen"><option value="">候補または全種族から選択</option></select>
 <small id="choiceNote"></small>
 <details id="basis"><summary>推定の根拠と読み取りの修正</summary>
 <div id="evidence"></div>
 <label for="skillName">メインスキル名</label><select id="skillName"></select>
+<div class="line capacityInput">
+<label for="capacityInput">最大所持数</label>
+<input type="number" id="capacityInput" inputmode="numeric" min="1" max="999" placeholder="任意">
+<button type="button" id="noCapacity">所持数を外す</button>
+</div>
 <div id="duration">
 <div class="line"><b>おてつだい時間</b><button id="noTime" type="button">時間を外す</button></div>
 <canvas id="timeCrop"></canvas>

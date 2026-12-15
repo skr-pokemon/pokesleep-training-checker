@@ -198,7 +198,22 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert '9件' in page.inner_text('#summary')
         page.get_by_label('秒',exact=True).fill('3')
         assert '9件 → 2件' in page.inner_text('#timeStatus')
+        assert page.input_value('#capacityInput')=='10'
+        page.click('#noCapacity')
+        assert 'とおてつだい時間' in page.inner_text('#summary')
+        assert 'アーボ' in page.inner_text('#matches')
         page.click('#noTime')
+        assert 'のみで照合' in page.inner_text('#summary')
+        assert page.is_disabled('#handoff')
+        assert page.locator('#matches button').count()>9
+        page.fill('#filterNames','あーぼ')
+        assert set(page.locator('#matches button:visible').all_text_contents())=={'アーボ','アーボック'}
+        assert page.is_disabled('#handoff')
+        page.fill('#filterNames','該当なし')
+        assert page.is_visible('#filterEmpty')
+        page.fill('#capacityInput','10')
+        assert page.is_hidden('#filterEmpty') and not page.input_value('#filterNames')
+        assert page.locator('#matches button').count()==9
         assert 'アーボ' in page.inner_text('#matches')
         assert '未確定' in page.inner_text('#summary')
         page.select_option('#skillName','げんきオールS')
@@ -278,14 +293,24 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             && !has(23,12,9,[]) && !has(23,10,10,bonus)
             && has(23,16,10,[]) && !has(23,46,10,[])
             && find('サイコブレイク',999,60,[]).keys.length===0
-            && !!find('',10,5,[]).reason && !!find('ゆびをふる',0,5,[]).reason
+            && !!find('',10,5,[]).reason && !!find('',null,5,[]).reason
+            && find('ゆびをふる',0,5,[]).keys.includes(175)
+            && find('サイコブレイク',null,NaN,[]).keys.join()==='150'
             && !!find('ゆびをふる',20,25,[bonus[0],bonus[0]]).reason
     }''')
     assert page.evaluate('''() => {
         const {find,seconds}=SpeciesCandidates
         const ekans=(t,ss=['ゆめのかけらボーナス'])=>find('げんきチャージS',10,14,ss,t,'ゆうかん')
         const speed=['おてつだいスピードS','おてつだいスピードM']
-        return seconds(23,14,'ゆうかん',[],0)===4383
+        const noCap=(time,nature='ゆうかん')=>find('げんきチャージS',NaN,14,['ゆめのかけらボーナス'],time,nature)
+        const bySkill=dex5.filter(k=>db[k][6]==='げんきチャージS')
+        return noCap(0).keys.join()===bySkill.join()
+            && noCap(4383).used && noCap(4383).keys.includes(23)
+            && noCap(4383).keys.length<bySkill.length
+            && noCap(4383,'').keys.join()===bySkill.join()
+            && noCap(99999).keys.join()===bySkill.join()
+            && noCap(4163).keys.includes(23)
+            && seconds(23,14,'ゆうかん',[],0)===4383
             && Math.floor(seconds(260,65,'さみしがり',['おてつだいボーナス'],0))===2197
             && seconds(23,1,'ずぶとい',[],0)===5375
             && seconds(23,1,'すなお',speed,0)===3950
