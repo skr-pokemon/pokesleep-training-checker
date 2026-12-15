@@ -30,3 +30,10 @@ small,#layout { color:#526c78 }
 #food canvas { display:block; margin:auto; max-width:88px; height:auto; max-height:none; background:white }
 #food small { display:block; margin-top:6px }
 #food .line small { margin:0; color:#974005 }
+#speciesPanel { padding:14px; border-radius:12px; border:1px solid #bdd2d6; margin-top:12px }
+#evidence { display:grid; grid-template-columns:3fr 1fr; gap:6px; align-items:center; margin:10px 0 }
+#evidence canvas { max-width:100%; max-height:46px; height:auto }
+#skillName { margin-top:4px }
+#summary { font-weight:bold; color:#096f64; margin-bottom:6px }
+#matches { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px }
+#matches span { background:#e9f4f3; padding:3px 8px; border-radius:6px; font-size:14px }

@@ -259,6 +259,8 @@ const StatusReader = (() => {
     for (const f of fields.slice(2))
       if (fields.slice(2).some(g=>g!==f && g.text===f.text)) f.review = true
     const reference = []
+    const main = layout.mainName && match(descriptor(mask(ctx,layout.mainName)),SpeciesCandidates.skills)
+    const evidence = {main, nameRect:layout.mainName, capacityRect:layout.capacity}
     for (const [key,label,max] of [
       ['mainLevel','メインスキルレベル',8],
       ['sp','SP',99999],
@@ -267,12 +269,13 @@ const StatusReader = (() => {
       const rect = layout[key]
       const hit = rect && readNumber(ctx,rect,key)
       const text = hit && Number(hit.text)<=max ? hit.text : ''
+      if (key==='capacity') evidence.capacity = text ? hit : null
       if (key==='mainLevel') fields.push({rect,label,max,text,review:!text || hit.review})
       else reference.push(label+' '+(text || '未検出'))
     }
     const rect = layout.nickname
     fields.push({label:'ニックネーム',optional:true,rect,text:rect ? nickname(ctx,rect) : '',review:true})
-    return {fraction:layout.fraction,fields,reference,food:layout.food}
+    return {fraction:layout.fraction,fields,reference,evidence,food:layout.food}
   }
   return {scan}
 })()

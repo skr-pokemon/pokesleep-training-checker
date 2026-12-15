@@ -13,7 +13,7 @@
 <p>日本語のステータス画面を1枚選んでください。画像と結果は端末内で処理し、保存やボックスへの登録は行いません。</p>
 <section>
 <b>撮影のポイント</b>
-<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前と食材3枠が隠れないようにしてください。</p>
+<p>緑の「メインスキル・サブスキル」「詳細ステータス」の両方と、下の「せいかく」が見える位置で撮影します。上部の個体の Lv.・名前、食材3枠、最大所持数の数字が隠れないようにしてください。</p>
 <label class="pick">スクショを選択<input type="file" accept="image/*" id="file"></label>
 </section>
 <p id="message" role="status"></p>
@@ -22,13 +22,23 @@
 <p id="layout"></p>
 <p>切り抜きと照合し、誤りは欄内で修正できます。サブスキルは左上から右へ、表示順に並びます。</p>
 <p>ニックネームは任意です。英数字・かな・一部の漢字を試験的に読み取ります。</p>
+<div id="speciesPanel" hidden>
+<h2>ポケモンの候補</h2>
+<div id="evidence"></div>
+<label for="skillName">メインスキル名</label><select id="skillName"></select>
+<p id="summary" role="status"></p><div id="matches"></div>
+<small id="condition"></small>
+</div>
 <div id="food"></div>
 <div id="rows"></div>
 <details id="extra"><summary>参考値（入力不要）</summary><p id="reference"></p></details>
 </section>
 <small>非公式の検証ページです。画像の送信・学習用の手本登録は不要です。</small>
+<br><small>所持数の出典　<a href="https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json">個体値計算機 for ポケモンスリープ（nitoyon 氏）</a></small>
 </main>
 <script src="../species.js"></script>
+<script src="capacity.js"></script>
+<script src="candidates.js"></script>
 <script src="layout.js"></script>
 <script src="recognition.js"></script>
 <script src="ingredients.js"></script>

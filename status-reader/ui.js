@@ -10,6 +10,11 @@ function reset() {
   results.hidden = true
   rows.replaceChildren()
   food.replaceChildren()
+  panel.hidden=true
+  rows.oninput=skillName.onchange=null
+  evidence.replaceChildren()
+  matches.replaceChildren()
+  summaryText.textContent=condition.textContent=skillName.value=""
   document.getElementById('extra').open = false
   document.getElementById('reference').textContent = ''
   message.textContent = ''
@@ -91,6 +96,7 @@ file.onchange = async () => {
       ' · 見出し幅 '+Math.round(result.fraction*100)+'%'
     showFood(Ingredients.scan(ctx,result.food))
     result.fields.forEach((field,i)=>row(ctx,field,i))
+    showCandidates(ctx,result.evidence)
     document.getElementById('reference').textContent = result.reference.join(' ／ ')
     message.textContent = ''
     results.hidden = false
@@ -132,4 +138,58 @@ function showFood(result) {
     note.textContent=select.value ? 'この画面でのみ変更されます。' : result.note
   }
   food.append(header,icons,select,note)
+}
+
+const panel=document.getElementById('speciesPanel')
+const skillName=document.getElementById('skillName')
+const evidence=document.getElementById('evidence')
+const summaryText=document.getElementById('summary')
+const matches=document.getElementById('matches')
+const condition=document.getElementById('condition')
+skillName.add(new Option('未検出・選択してください',''))
+for (const skill of SpeciesCandidates.skills) skillName.add(new Option(skill,skill))
+
+function showCandidates(ctx,{main,nameRect,capacity,capacityRect}) {
+  panel.hidden=false
+  for (const rect of [nameRect,capacityRect]) {
+    if (!rect) continue
+    const crop=document.createElement('canvas')
+    crop.width=rect[2]; crop.height=rect[3]
+    crop.getContext('2d').drawImage(ctx.canvas,...rect,0,0,crop.width,crop.height)
+    evidence.append(crop)
+  }
+  skillName.value=main?.text || ''
+  let checkName=main?.review
+  const level=rows.querySelector('input[type=number]')
+  const subs=Array.from(rows.querySelectorAll('select')).slice(1)
+  function refresh() {
+    const current=SpeciesCandidates.find(skillName.value,Number(capacity?.text),
+      level.valueAsNumber,subs.map(s=>s.value))
+    matches.replaceChildren()
+    condition.textContent='最大所持数 '+(capacity ? capacity.text+'個' : '未検出')
+    if (current.reason) {
+      summaryText.textContent=current.reason
+      return
+    }
+    const {keys,missing,bonus}=current
+    const uncertain=checkName || capacity?.review || missing ||
+      [level,...subs.slice(0,levels.filter(l=>l<=level.valueAsNumber).length)]
+        .some(el=>el.closest('label').classList.contains('attention'))
+    condition.textContent+=' ／ 解放済みの所持数補正 +'+bonus+
+      (missing ? '（未検出 '+missing+'枠を考慮）' : '')+' ／ リボン全段階を考慮'
+    if (!keys.length) summaryText.textContent='一致なし。スキル名・所持数・個体レベルとサブスキルを確認してください。'
+    else if (keys.length===1 && !uncertain && baseCapacity[keys[0]]!=null)
+      summaryText.textContent='推定候補　'+formLabel(keys[0])
+    else {
+      summaryText.textContent='未確定（候補 '+keys.length+'件）'+(uncertain ? '　読み取り内容を確認してください。' : '')
+      for (const key of keys) {
+        const item=document.createElement('span')
+        item.textContent=formLabel(key)
+        matches.append(item)
+      }
+    }
+  }
+  rows.oninput=refresh
+  skillName.onchange=()=>{checkName=false;refresh()}
+  refresh()
 }

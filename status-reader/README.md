@@ -30,3 +30,16 @@ iPhone 相当の追加検査では Lv.14・ゆうかん・未解放4枠を再現
 食材が3枠とも見える位置で撮影する。ingredients.js はスキル見出しを基準に Lv.1・30・60 の画像を切り抜く。鍵と個数欄を避け、共通して見える領域の色と形を比較する。未解放時の淡色化には背景との差を正規化し、縮小時の位置ずれには比較位置を少しずつ移動して対応する。しきい値は合成画像による試作用の設定。名前、個数、外部素材を判定に使わない。
 
 AAA・ABA・ABB・ABC は3組の比較が一致すれば候補として表示する。1・2枠目が同じで3枠目だけ違うときは AAB と AAC を区別できない。未検出や曖昧な場合も選択欄から手動で補える。切り抜きが欠けた場合や見た目が似た食材では誤判定があり得る。個別の食材名・特殊食材は対象外。
+
+## 種族候補（開発用）
+
+「メインスキル・サブスキル」の見出しからスキル名と最大所持数を切り抜き、チェッカーの種族・フォームと照合する。スキル名、個体レベル、サブスキルを修正すると再計算する。ニックネーム、食材、SP、ポケモン画像は使わない。候補が複数、読み取りに不安がある、またはデータが不足する場合は確定しない。1件でも自動登録しない。
+
+基本値は進化段階の加算込み。仲間にした時点の進化段階は問わない。解放済みの最大所持数アップ S/M/L はそれぞれ +6/+12/+18。未知の有効枠は未使用の各サイズを重複なく仮定し、リボンの +0/+1/+3/+6/+8 を組み合わせ、可能な所持数に一致する種族を残す。期間限定の補正、未収録の種族、特殊なスキル表記や変更可能な技の網羅は対象外。既存の育成評価には影響しない。
+
+### 出典と更新
+
+- [公式 Ver.2.9.0](https://www.pokemonsleep.net/news/323735303337333934353639323635313533/) 進化後に仲間にした場合の所持数調整。
+- [個体値計算機 for ポケモンスリープ](https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html)（nitoyon 氏）。[種族データ](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/data/pokemon.json)、[進化・リボン補正](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/PokemonIv.ts#L858-L885)、[所持数アップ](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/SubSkill.ts)、[MIT License](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/LICENSE.md)。capacity.js に著作権・許諾表示を収録。
+
+固定版の上記2ファイル（pokemon.json、LICENSE.md）を使い、リポジトリのルートで `python status-reader/build_capacity.py /path/to/pokemon.json /path/to/LICENSE.md` を実行する。所持数0の未収録4件を除き、ドオーの別キーは代表キーに統合。版を更新する際はフォーム番号・種族・補正・出典・ファイルハッシュを検証する。

@@ -79,6 +79,8 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      const capY=tablet?333:shortCard?571:531
      const mainY=tablet?679:shortCard?938:900
      number(capacity+'個',tablet?585:486,capY,40)
+     g.font='bold 32px "Noto Sans CJK JP", sans-serif'
+     g.fillText(tablet?'エナジーチャージS':shortCard?'げんきチャージS':'料理チャンスS',tablet?397:288,mainY)
      number('Lv.',tablet?1011:945,mainY,32)
      number(main,tablet?1063:1000,mainY,32)
    }
@@ -124,6 +126,8 @@ def test(page, args, expected, numeric=None):
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
                  else ['3','4236','29'] if args[0] else ['3','4907','30'])
         expected = expected + extra[:1]
+        main = 'エナジーチャージS' if args[0] else 'げんきチャージS' if len(args)>7 and args[7] else '料理チャンスS'
+        assert page.input_value('#skillName') == main, page.input_value('#skillName')
         assert page.text_content('#reference') == f"SP {extra[1] or '未検出'} ／ 最大所持数 {extra[2] or '未検出'}", page.text_content('#reference')
         nick = args[10] if len(args)>10 else 'AAA' if args[0] else 'ABA勇敢' if len(args)>7 and args[7] else ''
         value = page.get_by_label('ニックネーム',exact=True).input_value()
@@ -155,6 +159,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             for scale,shift in [(1,0),(.72,-65)]:
                 test(page,[tablet,scale,lv,nature,skills,max(shift,-10) if tablet else shift,False],[lv,nature,*skills])
                 if tablet:
+                    assert 'ゴローニャ' in page.inner_text('#matches')
+                    assert '未確定' in page.inner_text('#summary')
                     for unlock in (25,70):
                         crop = page.get_by_label(f'サブスキル Lv.{unlock}', exact=True).locator('../canvas')
                         # 全高にわたる枠線や文字切れが左右端にないこと。
@@ -167,6 +173,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         skills = 'ゆめのかけらボーナス おてつだいスピードS きのみの数S 睡眠EXPボーナス スキル確率アップS'.split()
         for scale,shift in [(1,0),(.72,-65)]:
             test(page,[False,scale,'14','ゆうかん',skills,shift,False,True],['14','ゆうかん',*skills])
+        assert 'アーボ' in page.inner_text('#matches')
+        assert '未確定' in page.inner_text('#summary')
+        page.select_option('#skillName','げんきオールS')
+        assert 'アーボ' not in page.inner_text('#matches')
         page.locator('#rows input[type=number]').first.fill('53')
         assert '修正済み' in page.inner_text('#rows')
         page.click('#clear')
@@ -222,6 +232,30 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert '修正済み' in field.locator('..').inner_text()
     page.click('#clear')
     assert not page.locator('#food canvas').count()
+    assert page.locator('#evidence canvas').count()==0
+    assert page.evaluate('dex5.length===257 && dex5.every(k=>baseCapacity[k]>0)')
+    assert page.evaluate('''() => {
+        const find = SpeciesCandidates.find
+        const bonus = ['最大所持数アップS','最大所持数アップM','最大所持数アップL']
+        const has = (key,cap,lv,ss) => find(db[key][6],cap,lv,ss).keys.includes(key)
+        for (const key of dex5) {
+            for (const ribbon of [0,1,3,6,8]) {
+                const cap = baseCapacity[key]+ribbon
+                for (const [lv,add] of [[9,0],[10,6],[24,6],[25,18],[49,18],[50,36]]) {
+                    if (!has(key,cap+add,lv,bonus)) return false
+                }
+            }
+        }
+        return find('サイコブレイク',24,5,[]).keys.join() === '150'
+            && find('げんきチャージS',10,14,['ゆめのかけらボーナス']).keys.length===9
+            && find('エナジーチャージS',29,60,['睡眠EXPボーナス','おてつだいスピードM','食材確率アップS']).keys.length===8
+            && !has(23,12,9,[]) && !has(23,10,10,bonus)
+            && has(23,16,10,[]) && !has(23,46,10,[])
+            && find('サイコブレイク',999,60,[]).keys.length===0
+            && !!find('',10,5,[]).reason && !!find('ゆびをふる',0,5,[]).reason
+            && !!find('ゆびをふる',20,25,[bonus[0],bonus[0]]).reason
+    }''')
+    print('PASS 257 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
     assert not errors, errors

@@ -107,6 +107,7 @@ const StatusLayout = (() => {
     const card = level && (level[1]+level[3]/2-top)/width
     return {
       food: {left, width, y:heading.top-.479*width},
+      mainName: box(.542,anchor+.204,.638,.055),
       mainLevel: box(.918,anchor+.204,.099,.055),
       nickname: level && box(.431,card,.296,.051),
       sp: level && box(.402,card-.064,.254,.059),
