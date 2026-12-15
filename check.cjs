@@ -218,7 +218,8 @@ assert(!selectionResult(late14,policies.berry.presets[1]).qualified)
 const early14 = {...late14,ss:[0,13,3,6,31]}
 assert(selectionResult(early14,policies.berry.presets[3]).qualified)
 assert(!selectionResult({...early14,T:0,mint:true},policies.berry.presets[3]).qualified)
-assert(!selectionResult({...early14,T:5},policies.berry.presets[1]).qualified)
+assert(selectionResult({...early14,T:5},policies.berry.presets[1]).qualified)
+assert(!selectionResult({...early14,T:5},policies.berry.presets[2]).qualified)
 const speed14 = [25,50,1,2,25]
 assert.equal(selectionResult(early14,speed14).upgrade.length,1)
 assert.equal(selectionResult({...early14,ss:[0,13,3,6,7]},speed14).upgrade.length,0)
@@ -295,6 +296,21 @@ assert(selectionResult({...down17,T:0,mint:true,ss:[0,6,31,3,31]},allowM17).qual
 assert(!selectionResult({...down17,ss:[0,7,13,31,31]},[50,50,3,0,50,1,3,50]).qualified)
 assert(!selectionResult(down17,[50,70,3,2,50]).qualified)
 assert(!selectionResult({...down17,ss:[0,13,6,3,7]},allowM17).upgrade.length)
+const std18=policies.berry.presets[1]
+assert(selectionResult({...down17,ss:[0,31,31,7,31]},std18).qualified)
+assert(!selectionResult({...down17,ss:[0,31,31,31,13]},std18).qualified)
+assert(!selectionResult({...down17,ss:[0,31,31,31,31]},std18).qualified)
+assert(selectionResult({...down17,T:0,ss:[0,31,31,31,31]},std18).qualified)
+for (const old of [[50,0,1,0,70],[50,0,1,0,70,0,3,50]]) {
+ restoreBerryPolicy({policies:{berry:old}})
+ assert.deepEqual(readPolicies().berry,std18)
+}
+restoreBerryPolicy({policies:{berry:[25,0,1,0,70]}})
+assert.deepEqual(readPolicies().berry.slice(0,5),[25,0,1,0,70])
+setPolicy('berry',[50,0,1,0,70])
+persist5();boot5()
+assert.equal($('berryNature').value,'1')
+setPolicy('berry',std18)
 const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
 assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
 assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)

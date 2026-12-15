@@ -3,7 +3,7 @@ const policyNames = ['ゆるめ','標準','こだわり','理想個体']
 const policies = {
   berry: {
     fields: ['berryCount','berryBonus','berryNature','berrySpeed','berryDeadline','allowFast','fastSkills','fastBy'],
-    presets: [[70,0,0,0,70],[50,0,1,0,70],[50,50,1,0,70],[25,50,2,0,70]].map(rule=>[...rule,0,3,50]),
+    presets: [[70,0,0,0,70],[50,0,3,0,70],[50,50,1,0,70],[25,50,2,0,70]].map(rule=>[...rule,0,3,50]),
   },
   food: {
     fields: ['foodLine','foodBonus','foodNature','foodSpeed','foodDeadline'],
@@ -65,6 +65,14 @@ function syncPolicy(type) {
     (labels[3]==='不問' ? '' : ' ・ おてスピ '+labels[3]+' '+labels[4]) +
     (type==='berry' && $('allowFast').checked ? ' ／ おてボの代わりに速度上昇性格＋'+labels[6]+'（'+labels[7]+'）も可' : '')
 }
+function restoreBerryPolicy(saved) {
+  const values = saved.policies?.berry
+  // 旧標準と完全一致するときだけ移行。更新後に選び直した「下降補正を除外」は保持する。
+  const old = [50,0,1,0,70,0,3,50]
+  const useDefault = !saved.berryPolicyVersion && Array.isArray(values) &&
+    [5,8].includes(values.length) && values.every((n,i)=>n===old[i])
+  setPolicy('berry',useDefault ? policies.berry.presets[1] : values)
+}
 function setPolicy(type,values) {
   const {fields,presets} = policies[type]
   if (type==='berry' && Array.isArray(values) && values.length===5) values = [...values,0,3,50]
@@ -83,7 +91,11 @@ function initPolicies() {
     select.innerHTML = options(policyNames.map((name,i)=>[i,name])) + '<option value="-1" disabled>カスタム</option>'
     select.onchange = () => { setPolicy(type,presets[Number(select.value)]); refresh(); persist5() }
     for (const id of fields) {
-      if (id!=='allowFast') $(id).innerHTML = options(policyOptions(id))
+      if (id!=='allowFast') {
+        const list = policyOptions(id)
+        if (id==='berryNature') list.find(([n])=>n===presets[1][2])[1] += '（標準）'
+        $(id).innerHTML = options(list)
+      }
       $(id).onchange = () => { syncPolicy(type); refresh(); persist5() }
     }
     $(type+'Reset').onclick = () => { setPolicy(type,presets[1]); refresh(); persist5() }

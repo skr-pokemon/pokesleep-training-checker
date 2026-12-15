@@ -2035,6 +2035,7 @@ function persist5() {
         box: records5(),
         foodPicks: picks5(),
         policies: readPolicies(),
+        berryPolicyVersion: 2,
         items: inventory,
         confirmedCounts: [...confirmedCounts],
         counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
@@ -2073,7 +2074,7 @@ function boot5() {
     for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
     for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
     stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
-    setPolicy('berry',saved.policies?.berry)
+    restoreBerryPolicy(saved)
     setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
     if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks))

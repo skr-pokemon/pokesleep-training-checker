@@ -90,6 +90,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#paramsTab")
         assert p.locator("#paramsPanel #playStyle #foodMode").is_visible()
         assert p.input_value("#berryPreset") == "1"
+        assert p.input_value("#berryNature") == "3"
+        assert p.input_value("#berryDeadline") == "70"
         p.select_option("#berryPreset","2")
         p.click("#berryCustom summary")
         assert p.input_value("#berryBonus") == "50"
@@ -122,6 +124,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#berryReset")
         assert not p.is_checked("#allowFast") and p.is_disabled("#allowFast")
         assert p.input_value("#berryPreset") == "1"
+        assert p.input_value("#berryNature") == "3"
+        assert p.input_value("#berryDeadline") == "70"
         p.click("#foodCustom summary")
         assert p.evaluate("all[0].pick") == "とくせんエッグ"
         p.select_option("#foodMode", "legacy")
