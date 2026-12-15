@@ -57,6 +57,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.reload()
             assert p.input_value("#shards") == budget
             assert p.evaluate("cfg.shards") == (int(budget) if budget else float("inf"))
+        # 食材評価を切り替えても個体・資源は維持される。
+        p.get_by_text("ボックス管理・読込", exact=True).click()
+        p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nキテルグマ,25,1,てれや,ワカクサコーン,マメミート,とくせんエッグ")
+        p.click("#importer button.primary")
+        trial = p.evaluate("[all[0].lv,all[0].previous.lv,raw]")
+        p.locator('#list button').first.click()
+        assert "とくせんエッグ" in p.inner_text(".supplyPanel")
+        p.get_by_text("詳しい計算を見る", exact=True).click()
+        assert "大幅減点" not in p.inner_text("#info")
+        p.get_by_text("鍋の条件別にとくせんエッグの使い道を見る").click()
+        assert "併用" in p.inner_text("#info")
+        p.keyboard.press("Escape")
+        p.select_option("#foodMode", "legacy")
+        assert p.evaluate("[all[0].lv,raw]") == trial[1:]
+        assert not p.locator(".oldScore").count()
+        p.select_option("#foodMode", "supply")
+        assert p.evaluate("[all[0].lv,all[0].previous.lv,raw]") == trial
+        p.evaluate("readBox('', 'TEST', 'txt', true)")
         p.get_by_text("ボックス管理・読込", exact=True).click()
         p.fill(
             "#paste",

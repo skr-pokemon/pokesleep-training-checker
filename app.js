@@ -171,6 +171,7 @@ function populate(reset) {
       .map((t) => t.p.orig)
       .join(' ＋ ') || '未使用') +
     '　／　特別なポケモンは1匹まで。ラティアスとラティオスのみ同時に編成できます。'
+  if ($('foodMode').value === 'supply') summary.supply = evaluateSupply(all,pinned,summary.menu)
   bench = teamEval(team)
   let illegal = team.some((t, i) => t && clash(t.p.id, team.slice(0, i))),
     missing = illegal || team.some((t) => !t)
@@ -368,9 +369,84 @@ function silverDelta(p) {
   )
 }
 // 採点済みの条件だけで理由を説明する。表示用に絞った一覧からは再判定しない。
+function supplyReason(p) {
+  const s = p.supply
+  const peer = p.peers[0]
+  const rival = peer ? 'ほかの食材得意では' + peer.orig + 'が1日' + dec(s.rival) + '個を集めます。'
+    : 'ほかに現在この食材を集める食材得意はいません。'
+  const meal = p.best?.meal
+  const short = meal?.dish ? '短期は「' + meal.dish + '」の' + meal.items.join('・') + 'を補えます。' : ''
+  const loss = p.best && p.best.supply < s.base
+    ? 'ただしLv.' + p.best.l + 'では' + p.target + 'が1日約' + dec(s.base - p.best.supply) + '個減ります。' : ''
+  return '主食材は' + p.target + '。' + rival +
+    (s.fixed ? '指定したきのみ担当の分も1日' + dec(s.fixed) + '個見込んでいます。' : '') +
+    (s.future < s.base ? 'Lv.70では今のレベルより主食材が減ります。' :
+      p.goal === p.L ? '今のレベルで主食材の供給がピークの95%以上です。' :
+      'Lv.' + p.goal + 'で主食材の供給がピークの95%に届きます。') + short + loss
+}
+
+function supplyPanel(p) {
+  const s = p.supply
+  const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
+  return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
+    '<div>' + stat('現在',s.now) + stat('Lv.60',s.mid) + stat('Lv.70',s.future) + '</div>' +
+    (p.steps ? '<small>現在は' + p.orig + '、比較は' + p.name + 'を想定。</small>' : '') +
+    '<small>総合順（全体）　公開版 ' + p.previous.rank + '位・' + p.previous.lv +
+    '点 → 試算 ' + p.supplyRank + '位・' + p.lv + '点</small></section>'
+}
+
+function potComparison(key) {
+  const base = num('pot'), boost = num('plus')
+  const conditions = [
+    ['通常',base], ['拡張',base+boost],
+    ['キャンプ',Math.ceil(base*1.5)], ['併用',Math.ceil((base+boost)*1.5)]
+  ]
+  return '<details><summary>鍋の条件別に' + key + 'の使い道を見る</summary>' +
+    '<p>各ジャンル上位3品から、主食材を最も多く使う1品を表示。各条件は別々の試算です。' +
+    (boost ? '' : '「パラメーター」で拡張数を指定できます。') +
+    '</p>' + conditions.map(([label,size]) => {
+      const dish = [0,1,2].flatMap(i => cfg.meal < 0 || cfg.meal === i
+        ? recipes.filter(r => r[0] === i && r[2] <= size).slice(0,3) : [])
+        .filter(r => r[4][key]).sort((a,b) => b[4][key]-a[4][key])[0]
+      return '<p><b>' + label + '（' + size + '）</b><br>' +
+        (dish ? dish[1] + '・1食' + dish[4][key] + '個' : '上位に該当料理なし') + '</p>'
+    }).join('') + '</details>'
+}
+
+function supplyBreakdown(p) {
+  const s = p.supply
+  return rankGraph(p) + '<p class="note">総合 ＝ 短期 × ' + dec(opt.quick,2) +
+    ' ＋ 長期 × ' + dec(1-opt.quick,2) + '<br>供給力の基準は1日' + s.ref +
+    '個（収録料理での最多使用量 × 3）。他の食材得意1匹と指定きのみ担当の合計は' +
+    dec(s.others) + '個／日。<br>長期 ＝（供給力 × ' + dec(opt.quality,2) +
+    ' ＋ 代替不足 × ' + dec(1-opt.quality,2) + '）× 残りの伸び ' + dec(s.growth,2) +
+    '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.70で' + dec(s.future) +
+    '個。<br>短期は主食材の伸びと、今の鍋で作れる上位料理の材料を補う効果を育成費用で調整。' +
+    '金種・銀種は公開版の計算を維持。</p>' +
+    potComparison(p.target) +
+    p.opts.map((x,i) => scoreBar(x,p.detail.weights[i],'#798ca9')).join('') + silverDelta(p)
+}
+
+function supplyReport() {
+  const select = all.filter(p => present(p).s.includes('食材セレクト')).map(nicks)
+  const {sources,fixed} = summary.supply
+  $('foodTitle').textContent = '食材ごとの供給力と上位料理'
+  $('foods').innerHTML = '<p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
+    '<div class="scroll"><table><tr><th>食材</th><th>食材得意の首位</th><th>指定きのみ</th></tr>' +
+    foodList.map(k => {
+      const first = sources[k][0]
+      return '<tr><td>' + k + '</td><td>' + (first ? name(first) + ' ' + dec(first.today.food[k]) : '―') +
+        '</td><td>' + dec(fixed[k]) + '</td></tr>'
+    }).join('') + '</table></div><p>鍋 ' + cfg.pot + ' の上位料理　' +
+    (summary.menu.map(r=>r[1]).join(' ／ ') || '該当なし') + '</p>' +
+    (select.length ? '<p>食材セレクトの候補　' + select.join(' ／ ') +
+      '<br>スキルで獲得する分は日量に含めていません。</p>' : '')
+}
+
 function rankReason(p) {
   if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
   if (p.food) {
+    if (p.supply) return supplyReason(p)
     if (!p.good) return 'この評価では、同じ食材を集めやすいAAA・ABBの構成を優先するため、この個体は減点されています。'
     const other = summary.ready[p.target]?.some(x => x !== p)
     const supply = other ? p.target + 'を集める仲間がすでに育っているため、優先度は低めです。'
@@ -398,16 +474,18 @@ function scoreBar(label, value, color, help) {
     color + '"></div></div><b>' + dec(value,0) + '</b></div>'
 }
 function rankGraph(p) {
-  const budget = p.L < 70 && !p.best && opt.quick > 0
+  const budget = p.L < 70 && !p.afford.length && opt.quick > 0
     ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
   return '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
-    scoreBar('個体適性',p.q,'#197964',11) +
+    (p.supply ? supplyPanel(p) : '') +
+    scoreBar(p.supply ? '供給力' : '個体適性',p.q,'#197964',p.supply ? 18 : 11) +
     scoreBar('代替不足',p.gap,'#197964',10) +
     scoreBar('短期',p.short,'#457bb8',5) +
     scoreBar('長期',p.long,'#457bb8',6) +
     scoreBar('総合',p.lv,'#197964',3)
 }
 function breakdown(p) {
+  if (p.supply) return supplyBreakdown(p)
   let d = p.detail
   return (
     rankGraph(p) + '<p>' +
@@ -713,7 +791,8 @@ function draw() {
   $('list').innerHTML = view
     .map((p) => {
       let bar = (i) =>
-        '<td><b>' + p[keys[i]] + '</b><i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
+        '<td><b>' + p[keys[i]] + '</b>' +
+        (i === 0 && p.supply ? '<small class="oldScore">旧 ' + p.previous.lv + '</small>' : '') + '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
         const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
         const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : '','Lv.' + p.L,p.d].filter(Boolean)
@@ -813,7 +892,7 @@ function show(i, full = false) {
           '</span>',
       )
       .join('　') +
-    '</p><p class="note">適性 ' +
+    '</p><p class="note">' + (p.supply ? '供給力 ' : '適性 ') +
     p.now +
     ' → ' +
     p.q +
@@ -832,7 +911,7 @@ function show(i, full = false) {
       .slice(0, 4)
       .map((x) => name(x) + ' Lv.' + x.L)
       .join('、') || 'なし') +
-    (p.food && !p.good ? '<br>AAA・ABB以外のためレベル点を大幅減点' : '') +
+    (p.food && !p.supply && !p.good ? '<br>AAA・ABB以外のためレベル点を大幅減点' : '') +
     '</p>' +
     '<p><b>金種 ' +
     p.gold +
@@ -886,7 +965,7 @@ function show(i, full = false) {
         (p.total == null ? '不明' : Math.max(0, (p.end?.c || 0) - p.total) + '個') +
         '</p>'
       : '') +
-    (p.free
+    (p.choices.length
       ? '<label>この個体に使えるアメ <input type="number" min="0" id="candy" placeholder="無制限" value="' +
         (budgets[i] ?? p.total ?? '') +
         '" oninput="calc(' +
@@ -895,7 +974,7 @@ function show(i, full = false) {
         [600, 900, 1080, 1320][p.type] +
         ' ／ 現在Lv内のEXPは0。進化費用を除く。</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
       : '')
-  if (p.free) calc(i)
+  if (p.choices.length) calc(i)
   if (!$('detail').open) $('detail').showModal()
 }
 function calc(i) {
@@ -903,7 +982,7 @@ function calc(i) {
     c = $('candy').value === '' ? Infinity : num('candy')
   budgets[i] = isFinite(c) ? c : ''
   let ok = p.choices.filter((x) => x.c <= c && x.h <= cfg.shards),
-    best = ok.reduce((a, b) => (!a || a.value < b.value ? b : a), null)
+    best = ok.filter(x => !p.supply || x.value > 0).reduce((a, b) => (!a || a.value < b.value ? b : a), null)
   $('budget').innerHTML = best
     ? '到達上限 Lv.' +
       ok.at(-1).l +
@@ -912,7 +991,7 @@ function calc(i) {
       ' ／ ' +
       fmt(best.c) +
       '個</strong>'
-    : '次のLvまでアメ不足 ' +
+    : ok.length ? '予算内で短期の推奨先なし' : '次のLvまでアメ不足 ' +
       Math.max(0, p.choices[0].c - c) +
       '個 ／ ゆめのかけら不足 ' +
       Math.max(0, p.choices[0].h - cfg.shards)
@@ -954,6 +1033,7 @@ function report() {
       '　／　ばんのう換算 ' +
       fmt(inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100) +
       ' 個'
+  if (summary.supply) return supplyReport()
   $('foodTitle').textContent =
     '食材担当 ' + n + ' / ' + foodList.length + ' 種　・　鍋に入る上位料理と不足食材'
   $('foods').innerHTML =
@@ -1129,7 +1209,7 @@ function save(tsv = false) {
         '銀種点',
         '抽選候補',
         '代替不足',
-        '適性70',
+        summary.supply ? '適性70（食材得意は供給力）' : '適性70',
         '根拠',
         '通常食材/日',
         '発動/日',
@@ -1261,6 +1341,7 @@ function refresh() {
 }
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
 for (let k of [
+  'foodMode',
   'g',
   'z',
   'field',
@@ -1293,13 +1374,14 @@ const tips = [
   'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
   'サブスキルのたねの優先度です。今強化できる候補と当たりやすさを評価します。',
   '高いほど、同じ役割を任せられる育成済みの仲間が少ないと評価しています。',
-  'Lv70時点の性格・サブスキル・速度から見た役割への適性です。育成費用は含みません。',
+  '食材の試算ではLv.70の主食材の供給力、それ以外は性格・サブスキル・速度から見た適性です。育成費用は含みません。',
   '手動指定を先に確保し、自動枠は上から順に埋めます。他の指定枠と同じ個体や同時に編成できない特別なポケモンは候補から外れます。自動枠は再選出されます。',
   'きのみ系はきのみ得意、オール、きのみ技、またはLv70までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
   '回収なしの時間帯は途中でタップせず終了時にまとめて回収します。両方ともなしなら24時間の最後に1回です。所持上限0は無制限のため、主にスキルのストックに影響します。',
   '3つの好物を指定すると、通常とEXの比率に応じておてつだい時間と競合を補正します。未指定ならタイプ分散だけを評価します。',
   '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
   '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
+  'Lv.70で1日に集める主食材を、収録料理で最も多く使う1食分の3倍と比べます。100点が上限です。',
 ]
 function hint(i, label='') {
   return (

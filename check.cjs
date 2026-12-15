@@ -60,6 +60,9 @@ assert(readBox(testBox.join('\n'),'TEST','txt',true))
 assert.equal(all.length,dex5.length)
 assert(all.every(p=>Number.isFinite(p.lv)))
 // 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
+assert.equal($('foodMode').value,'supply')
+$('foodMode').value='legacy'
+refresh()
 const expectedHashes=[
  '2da9a7f29ae86c1893cfb2303d82ffcd0c25c77774448ad8375c6911821e54dd',
  '69c9926496c9e6de860b66eb70701584daf042558694b597b6427161470ce9ff',
@@ -79,7 +82,66 @@ for(const mode of [0,1,2]){
  $('shards').value='';$('g').value=3;$('z').value=2;refresh()
  const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
  assert.equal(digest(JSON.stringify(results)),expectedHashes[mode],'評価・費用の変更 mode='+mode)
+ const legacy=all.map(p=>[p.lv,p.gold,p.silver,p.short,p.long,p.goal,p.q])
+ $('foodMode').value='supply'
+ refresh()
+ let changed=0
+ for(const [i,p] of all.entries()){
+  const old=legacy[i]
+  assert.equal(p.previous.lv,old[0])
+  assert.equal(p.gold,old[1])
+  assert.equal(p.silver,old[2])
+  assert(!/NaN|undefined/.test(rankGraph(p)))
+  if(!p.food) assert.deepEqual([p.lv,p.gold,p.silver,p.short,p.long,p.goal,p.q],old)
+  else{
+   assert(p.supply && Number.isFinite(p.lv) && p.goal>=p.L && p.goal<=70)
+   changed+=Number(p.lv!==old[0])
+  }
+ }
+ assert(changed>0)
+ $('foodMode').value='legacy'
 }
+$('foodMode').value='supply'
+$('ex').value=0
+const header11='ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3'
+const bear11=(pat,l)=>'キテルグマ,'+l+',1,てれや,'+Array.from(pat,k=>({A:'ワカクサコーン',B:'マメミート',C:'とくせんエッグ'})[k]).join(',')
+function try11(...entries){
+ assert(readBox([header11,...entries].join('\n'),'TEST','csv',true))
+ return all[0]
+}
+const abc11=try11(bear11('ABC',25))
+assert.equal(abc11.target,'とくせんエッグ')
+assert.equal(abc11.supply.now,0)
+assert(abc11.supply.mid>0 && abc11.supply.future>abc11.supply.mid)
+assert.equal(abc11.gap,100)
+const competition=try11(bear11('ABC',25),bear11('AAC',60))
+assert.equal(competition.q,abc11.q)
+assert(competition.gap<abc11.gap && competition.long<abc11.long)
+assert.equal(competition.supply.rival,all[1].today.food['とくせんエッグ'])
+assert.equal(try11(bear11('ABB',29)).target,'マメミート')
+const aab11=try11(bear11('AAB',59))
+assert(aab11.supply.mid<aab11.supply.now && aab11.goal===59)
+assert.equal(aab11.long,0)
+assert.equal(try11(bear11('AAA',70)).lv,0)
+$('shards').value=0
+const blocked=try11(bear11('AAA',10))
+assert.equal(blocked.short,0)
+assert(blocked.long>0 && !blocked.best)
+$('shards').value=''
+refresh()
+assert(all[0].short>0 && all[0].long===blocked.long)
+assert.equal(try11(bear11('AAA',30)).supply.fixed,0)
+try11(bear11('ABB',10),'チゴラス,20,1,てれや,マメミート,マメミート,マメミート')
+assert.equal(all[0].supply.fixed,0)
+$('who0').value=String(all[1].i);refresh()
+assert.equal(all[0].supply.fixed,all[1].today.food['マメミート'])
+assert(all[0].supply.fixed>0)
+$('who0').value=''
+assert(potComparison('マメミート').includes('併用'))
+const testMenu=[[1,'TEST',10,1,{a:5,b:5}]]
+assert.equal(mealGain(testMenu,{a:15},{},{a:8,b:3}).gain,0.2)
+assert.equal(mealGain(testMenu,{}, {a:5},{b:3}).gain,0)
+assert.deepEqual(mealGain(testMenu,{}, {},{a:8,b:3}).items,['a','b'])
 assert(!clash(380,[{p:{id:381}}]))
 assert(clash(380,[{p:{id:243}}]))
 assert(clash(380,[{p:{id:380}}]))
