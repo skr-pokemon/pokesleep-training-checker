@@ -18,8 +18,7 @@ function tune() {
     noDay: $('noDay').checked,
     noNight: $('noNight').checked,
     quality: read('qualityW', 57) / 100,
-    quick: $('foodMode').value === 'supply' ? 0.44 : read('quickW',44) / 100,
-    trialQuick: read('quickW',30) / 100,
+    quick: read('quickW',30) / 100,
     stack: read('stackW', 35) / 100,
     types: read('varieties', 3, 1, 5) | 0,
     weak: read('weakW', 63) / 100,
@@ -172,7 +171,7 @@ function populate(reset) {
       .map((t) => t.p.orig)
       .join(' ＋ ') || '未使用') +
     '　／　特別なポケモンは1匹まで。ラティアスとラティオスのみ同時に編成できます。'
-  if ($('foodMode').value === 'supply') summary.supply = evaluateSupply(all,pinned,summary.menu)
+  summary.supply = evaluateSupply(all,pinned,summary.menu)
   bench = teamEval(team)
   let illegal = team.some((t, i) => t && clash(t.p.id, team.slice(0, i))),
     missing = illegal || team.some((t) => !t)
@@ -401,8 +400,7 @@ function supplyPanel(p) {
     selectionPanel(p) +
     (owner.manual && owner.p !== p ? '<small>チェックすると今の手動指定を変更します。</small>' : '') +
     (p.steps ? '<small>現在は' + p.orig + '、比較は' + p.name + 'を想定。</small>' : '') +
-    '<small>総合順（全体）　公開版 ' + p.previous.rank + '位・' + p.previous.lv +
-    '点 → 試算 ' + p.supplyRank + '位・' + p.lv + '点</small></section>'
+    '</section>'
 }
 
 function potComparison(key) {
@@ -434,7 +432,7 @@ function supplyBreakdown(p) {
     ' × 担当による調整 ' + dec(s.factor,2) +
     '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.70で' + dec(s.future) +
     '個。<br>短期は主食材の伸びと、今の鍋で作れる上位料理の材料を補う効果を育成費用で調整。' +
-    '金種・銀種は公開版の計算を維持。</p>' +
+    '金種・銀種の優先度は別に計算します。</p>' +
     potComparison(p.target) +
     p.opts.map((x,i) => scoreBar(x,p.detail.weights[i],'#798ca9')).join('') + silverDelta(p)
 }
@@ -503,9 +501,8 @@ function renderRoles(berry) {
     ? 'パラメーターで設定したきのみ得意の厳選条件を使います。Lv.60から育成済み、Lv.70で育成完了が目安です。'
     : '食材得意を主食材で分類します。Lv.60から育成済み、供給量がピークの95%に達したら育成完了が目安です。厳選条件を満たす個体は、担当がいれば追加候補として表示します。'
   const target = $('roleList')
-  if (!all.length || (!berry && !summary.supply)) {
-    target.innerHTML = !all.length ? '<p>ボックスにポケモンを登録すると担当を確認できます。</p>' :
-      '<p>パラメーターで食材の評価を「主食材の供給力」にすると担当を比較できます。</p>'
+  if (!all.length) {
+    target.innerHTML = '<p>ボックスにポケモンを登録すると担当を確認できます。</p>'
     return
   }
   const groups = roleGroups(all,berry)
@@ -543,18 +540,8 @@ function supplyReport() {
 
 function rankReason(p) {
   if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
-  if (p.food) {
-    if (p.supply) return supplyReason(p)
-    if (!p.good) return 'この評価では、同じ食材を集めやすいAAA・ABBの構成を優先するため、この個体は減点されています。'
-    const other = summary.ready[p.target]?.some(x => x !== p)
-    const supply = other ? p.target + 'を集める仲間がすでに育っているため、優先度は低めです。'
-      : p.L >= 60 ? 'すでにLv.60以上で' + p.target + 'を集められるため、追加育成の優先度は低めです。'
-      : p.target + 'を集める仲間がまだ十分に育っていません。この個体で補えます。'
-    const recipe = summary.menu.find(x => x[4][p.target])
-    return supply + (recipe
-      ? '今の鍋（容量' + cfg.pot + '）で作れる上位料理「' + recipe[1] + '」に、1食あたり' + recipe[4][p.target] + '個使います。'
-      : '')
-  }
+  if (p.supply) return supplyReason(p)
+  if (p.food) return '主食材の供給量を算出できません。食材構成を確認してください。'
   if (p.power) {
     return p.missingBerry
       ? p.kind + 'タイプで、きのみが得意なLv.60以上の仲間がほかにいないため、育成の優先度が上がっています。'
@@ -896,7 +883,7 @@ function draw() {
     .map((p) => {
       let bar = (i) =>
         '<td><b>' + p[keys[i]] + '</b>' +
-        (i === 0 && p.supply ? '<small class="oldScore">旧 ' + p.previous.lv + '</small>' : '') + '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
+        '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
         const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
         const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d].filter(Boolean)
@@ -1016,7 +1003,7 @@ function show(i, full = false) {
       .slice(0, 4)
       .map((x) => name(x) + ' Lv.' + x.L)
       .join('、') || 'なし') +
-    (p.food && !p.supply && !p.good ? '<br>AAA・ABB以外のためレベル点を大幅減点' : '') +
+
     '</p>' +
     '<p><b>金種 ' +
     p.gold +
@@ -1122,7 +1109,6 @@ function calc(i) {
 }
 
 function report() {
-  let n = Object.keys(summary.ready).length
   $('meta').textContent =
     cfg.warn ||
     '鍋 ' +
@@ -1139,33 +1125,7 @@ function report() {
       fmt(inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100) +
       ' 個'
   if (!$('rolesPanel').hidden) renderRoles(roleBerryMode)
-  if (summary.supply) return supplyReport()
-  $('foodTitle').textContent =
-    '食材担当 ' + n + ' / ' + foodList.length + ' 種　・　鍋に入る上位料理と不足食材'
-  $('foods').innerHTML =
-    '<p>' +
-    summary.menu.map((x) => x[1] + '（' + x[2] + '）').join(' ／ ') +
-    '</p><table><tr><th>食材</th><th>上位料理 各1食の合計</th><th>Lv60以上の担当候補</th></tr>' +
-    foodList
-      .slice()
-      .sort((a, b) => (summary.usage[b] || 0) - (summary.usage[a] || 0))
-      .map(
-        (k) =>
-          '<tr><td>' +
-          k +
-          '</td><td>' +
-          (summary.usage[k] || 0) +
-          '</td><td>' +
-          (summary.ready[k]?.map((x) => name(x) + '・' + x.b).join(' / ') ||
-            '専任なし ' +
-              all
-                .filter((p) => p.L >= 60 && p.ings.split(' / ').includes(k))
-                .map((p) => '・' + name(p) + ' ' + p.pat)
-                .join('')) +
-          '</td></tr>',
-      )
-      .join('') +
-    '</table>'
+  supplyReport()
 }
 function evolutions(p) {
   if (p.f || ![133, 280, 281, 79].includes(p.id)) return ''
@@ -1315,7 +1275,7 @@ function save(tsv = false) {
         '銀種点',
         '抽選候補',
         '代替不足',
-        summary.supply ? '適性70（食材得意は供給力）' : '適性70',
+        '適性70（食材得意は供給力）',
         '根拠',
         '通常食材/日',
         '発動/日',
@@ -1446,12 +1406,6 @@ function refresh() {
   readBox(raw, label, currentExt, true, picks5(), keepForms5())
 }
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
-$('foodMode').oninput = () => {
-  const legacy = $('foodMode').value === 'legacy'
-  $('foodPolicy').hidden = legacy
-  $('quickW').value = legacy ? 44 : 30
-  refresh()
-}
 initPolicies()
 for (let k of [
   'g',
@@ -1478,7 +1432,7 @@ const tips = [
   '上段はニックネームまたは種名です。進化を想定する場合は下段に進化先を表示します。名前を押すと詳細が開きます。',
   '登録時のポケモンのレベルとメインスキルレベルです。',
   '育成で期待する主な働きです。食材型や担当きのみも確認できます。',
-  '短期と長期の育成優先度を合成した100点満点の目安です。初期値は試算で短期30%・長期70%、公開版で短期44%・長期56%です。',
+  '短期と長期の育成優先度を合成した100点満点の目安です。初期値は短期30%・長期70%です。',
   '他の4匹を固定して育成後の候補を入れたときの変化率。役割ごとに指標が違います。基準値が0なら実数差です。',
   '今の予算で効率よく育てられるほど高い点です。レベルを上げられないときは0点です。未入力の資源は無制限として計算します。',
   '資源の制限を外した場合の育成目標と優先度です。今すぐ上げる必要はありません。',
@@ -1486,7 +1440,7 @@ const tips = [
   'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
   'サブスキルのたねの優先度です。今強化できる候補と当たりやすさを評価します。',
   '高いほど、同じ役割を任せられる育成済みの仲間が少ないと評価しています。',
-  '食材の試算ではLv.70の主食材の供給力、それ以外は性格・サブスキル・速度から見た適性です。育成費用は含みません。',
+  '食材得意はLv.70の主食材の供給力、それ以外は性格・サブスキル・速度から見た適性です。育成費用は含みません。',
   '手動指定を先に確保し、自動枠は上から順に埋めます。他の指定枠と同じ個体や同時に編成できない特別なポケモンは候補から外れます。自動枠は再選出されます。',
   'きのみ系はきのみ得意、オール、きのみ技、またはLv70までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
   '回収なしの時間帯は途中でタップせず終了時にまとめて回収します。両方ともなしなら24時間の最後に1回です。所持上限0は無制限のため、主にスキルのストックに影響します。',
@@ -1653,10 +1607,9 @@ function resetSlots() {
   $('compareSlot').value = ''
   refresh()
 }
-const adv = { qualityW: 57, quickW: 44, stackW: 35, varieties: 3, limitFood: 49, weakW: 63 }
+const adv = { qualityW: 57, quickW: 30, stackW: 35, varieties: 3, limitFood: 49, weakW: 63 }
 function resetWeights() {
   for (let [k, v] of Object.entries(adv)) $(k).value = v
-  if ($('foodMode').value === 'supply') $('quickW').value = 30
   refresh()
 }
 for (let id of [

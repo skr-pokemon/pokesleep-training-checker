@@ -6,6 +6,7 @@ const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)(?:\?v=[\w.]+)?
   require('node:fs').readFileSync(__dirname + '/' + m[1], 'utf8'),
 )
 const source = scripts.join('\n;\n')
+assert(!html.includes('foodMode') && !source.includes('p.previous'))
 assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.test(html + source))
 const map = {},
   data = new Map()
@@ -68,13 +69,17 @@ for(const path of evolutionPaths) for(const [i,key] of path.entries()){
 }
 assert.equal(all.find(x=>x.id===393).kind,'はがね')
 assert.equal(all.find(x=>x.id===133&&!x.f).steps,0)
+// 7ac5c00 の供給力評価を固定。進化想定を含め、比較表示の撤去で点数を変えない。
+assert.equal(opt.quick,0.30)
+const supplyHashes=[
+ '04bbbe15176ccd086c52b9fc762f02ed1c39fbd9bc7aab62e7cd3646612424ae',
+ '78d3a5ecca193ab784d6a9e6ff5e37ea2af72e36a1cfd3cc69cc68acda5a6ecf',
+ '4bd05533992691d1c0873959f469699278c002dc09ba5409e15ae6ff5035ca33'
+]
 // 旧版と同じ進化条件で既存の回帰テストを実行する。
 const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
-assert(readBox(testBox.join('\n'),'TEST','txt',true,[],keepOld))
+
 // 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
-assert.equal($('foodMode').value,'supply')
-$('foodMode').value='legacy';$('quickW').value=44
-refresh()
 const expectedHashes=[
  '2da9a7f29ae86c1893cfb2303d82ffcd0c25c77774448ad8375c6911821e54dd',
  '69c9926496c9e6de860b66eb70701584daf042558694b597b6427161470ce9ff',
@@ -87,33 +92,22 @@ assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
 assert(rankReason({...tyrunt,missingBerry:false}).includes('オボンのみ'))
 assert(rankReason({...tyrunt,L:70}).includes('上限'))
 assert(rankReason({...all.find(p=>p.id===52),peers:[]}).includes('ゆめのかけら'))
-const dish = summary.menu[0]
-if (dish) assert(rankReason({food:true,good:true,L:14,target:Object.keys(dish[4])[0]}).includes(dish[1]))
 for(const mode of [0,1,2]){
  $('ex').value=mode;$('mainB').value=berries[0];$('sub1').value=berries[1];$('sub2').value=berries[2]
  $('shards').value='';$('g').value=3;$('z').value=2;refresh()
- const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
- assert.equal(digest(JSON.stringify(results)),expectedHashes[mode],'評価・費用の変更 mode='+mode)
- const legacy=all.map(p=>[p.lv,p.gold,p.silver,p.short,p.long,p.goal,p.q])
- $('foodMode').value='supply';$('quickW').value=30
- refresh()
- let changed=0
- for(const [i,p] of all.entries()){
-  const old=legacy[i]
-  assert.equal(p.previous.lv,old[0])
-  assert.equal(p.gold,old[1])
-  assert.equal(p.silver,old[2])
+ const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.goal,p.q,p.choices.map(x=>[x.c,x.h])])
+ assert.equal(digest(JSON.stringify(results)),supplyHashes[mode])
+ for(const p of all){
   assert(!/NaN|undefined/.test(rankGraph(p)))
-  if(!p.food) assert.deepEqual([p.lv,p.short,p.long,p.goal,p.q],[score(.3*old[3]+.7*old[4]),...old.slice(3)])
-  else{
-   assert(p.supply && Number.isFinite(p.lv) && p.goal>=p.L && p.goal<=70)
-   changed+=Number(p.lv!==old[0])
-  }
+  assert.equal(p.lv,score(.3*p.short+.7*p.long))
+  if(p.food) assert(p.supply && p.goal>=p.L && p.goal<=70 && rankReason(p).includes(p.target))
  }
- assert(changed>0)
- $('foodMode').value='legacy';$('quickW').value=44
+ // 旧条件で共通計算部分だけを独立して検査。アプリには切替機能を持たせない。
+ opt.quick=.44
+ const base=rank(unpack(testBox.join('\n'),true,'txt',{},keepOld).rows,3,2,+$('field').value)
+ const shared=base.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
+ assert.equal(digest(JSON.stringify(shared)),expectedHashes[mode])
 }
-$('foodMode').value='supply';$('quickW').value=30
 $('ex').value=0
 const header11='ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3'
 const bear11=(pat,l)=>'キテルグマ,'+l+',1,てれや,'+Array.from(pat,k=>({A:'ワカクサコーン',B:'マメミート',C:'とくせんエッグ'})[k]).join(',')

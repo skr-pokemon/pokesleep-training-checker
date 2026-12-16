@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=evo1">
+<link rel="stylesheet" href="./style.css?v=070">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　食材評価・開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.7.0</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
 <div id="pageTabs" role="tablist" aria-label="表示内容">
 <button role="tab" id="boxTab" aria-controls="boxPanel" aria-selected="true">ボックス</button>
@@ -46,8 +46,8 @@
 </section>
 <details><summary>点数の見方・前提・参照資料</summary>
 <p>0〜100点は育成の判断用に設定した仮の重みです。成功率や実測エナジーではありません。絞り込み後も手持ち全体を比較母集団とします。上の3枠は表示対象の各部門の首位です。</p>
-<p>公開版の計算では総合は短期44%・長期56%。両方にLv70適性57%と代替不足43%の合成点を使い、島と役割で補正。短期は合成点の73%に、成長加点÷（1＋アメ/850＋ゆめのかけら/110万）から算出した最大30点を足して補正。短期Lvは予算内でこの効率が最大の地点。長期Lvはきのみ系70・食材60・スキル系の最後の主要サブ解放が基本です。現状維持も含みます。</p>
-<p>公開版では食材はLv60以上・適性49以上のAAA/ABBを担当と判定。供給指数はLv60での対象食材の日量推計。既存担当より高い指数、おてボ、別の実、鍋に入る各ジャンル上位3品の需要を加味。非定型は倍率0.23。食材担当が揃うほど食材補助の評価を最大63%、ビルドアップは最大34%下げます。料理は基礎エナジー順、レシピLv・追加投入は未反映。</p>
+<p>総合点の初期設定は短期30%・長期70%です。短期は今の資源でどれだけ伸びるか、長期は将来の働きとほかの手持ちで補えるかを評価します。金種と銀種の優先度は別に計算します。</p>
+<p>食材得意は主食材の供給力と上位料理の材料を補う効果を評価します。「厳選・育成」で食材別の担当を、「パラメーター」で評価の詳細と厳選条件を確認できます。料理は基礎エナジー順で、レシピLv・追加投入は含みません。</p>
 <p>きのみは高Lvの同じ実と通常島の競合を考慮。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。好物未指定なら時間補正なしでタイプの分散を優先します。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみ。進化費用・現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。ゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
 <p>金種は予定進化とLv70までのスキレベを差し引き、在庫比と役割を評価。銀種は未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。金銀は独立計算。</p>
@@ -75,14 +75,12 @@
 <div><b>EX比率</b> <button type="button" class="hint" data-help="15" aria-label="説明を表示" aria-expanded="false">?</button> <select id="ex"><option value="0">通常のみ</option><option value="1">ワカクサEX</option><option value="2">シアンEX</option></select> <input id="weight" type="number" min="0" max="100" value="50"> %　<select id="mainB"></select> <select id="sub1"></select> <select id="sub2"></select></div>
 <div><b>料理</b> <button type="button" class="hint" data-help="16" aria-label="説明を表示" aria-expanded="false">?</button>　<label>鍋 <input type="number" min="1" id="pot" value="30"></label> ＋ <label>拡張 <input type="number" min="0" id="plus" value="0"></label>　<label><input type="checkbox" id="camp"> いいキャンプ</label>　<select id="meal"><option value="-1">全ジャンル</option><option value="0">カレー</option><option value="1">サラダ</option><option value="2">デザート</option></select></div>
 </div>
-<div class="foodTrial"><label>食材の評価 <select id="foodMode"><option value="supply">主食材の供給力</option><option value="legacy">公開版 v0.6.0</option></select></label>
-<details><summary>試算の見方</summary>
-<p>試算の初期値は全個体で短期30%・長期70%。「旧」は短期44%・長期56%での公開版の総合点です。金種・銀種の評価は共通です。</p>
+<details><summary>食材得意の評価方法</summary>
 <p>ABCはC、ほかは2枠以上ある食材を主担当にします。基準は無補正の性格に食材確率アップM・SとおてつだいスピードMを付けた食材得意のうち、その食材を最も多く集める例。Lv.70の同条件で比較します。</p>
 <p>厳選条件を満たす個体のうち供給力が最も高い1匹を厳選終了候補とします。個体詳細で食材ごとに1匹を指定でき、解除で自動に戻ります。指定はこのブラウザに保存し、ボックスのファイル取込でリセットします。同じ主食材のほかの個体は短期・長期を同系統で40%、別系統で65%に抑えます。</p>
 <p>長期は供給力と代替不足を合成。最大日量の95%に届く最初のレベルを目標とし、到達後は長期0点。残りの伸びが35%未満なら減点しますが、Lv.60の食材解放が目標に必要な場合は免除します。</p>
 <p>短期は主食材の伸び40%と、鍋に入る各ジャンル上位3品のうち最も材料を補える1品の改善60%を育成費用で調整します。ほかの食材得意の現在の日量を食材ごとに考慮し、主食材の減少を差し引きます。1日3食、通常のおてつだい分のみの試算です。基準や配点は独自の仮設定です。</p>
-</details></div>
+</details>
 <div id="selectionPolicy">
 <h3>厳選方針</h3>
 <div class="policyGrid">
@@ -148,10 +146,26 @@
 <label>発動天井 <select id="pity"><option value="144000">Wiki推定</option><option value="142000">142000基準</option><option value="0">補正なし</option></select></label></div>
 <details class="explainMore"><summary>期待値の計算範囲と注意点</summary><p>各種族の基礎確率に性格・サブを適用。おてスピ・おてボは最大35%。回収間隔ごとの発動ストック上限と、天井の長期平均を近似。所持上限は全員共通の仮定で、超過分はきのみのみ扱います。げんき推移・個別の所持上限・イベント効果・EXの一時SLv上昇・フィールドボーナスは未反映です。</p><p>エナジーは通常の実と対応するチャージ・きのみ技・おてブ増分。大成功・料理エナジー・回復による再加速や他の特殊効果は含みません。全体回復と鍋は標準スキル換算。ミュウ・ダークライは対象レベルまでの入力済み食材枠を均等に集計。ランダム食材は食材ゲットSとビルドアップのみ。鍋と大成功は上限や消費を適用する前の加算量です。</p></details>
 </details>
-<details><summary>上級者向け　評価の重み</summary><div class="weights"><fieldset><legend>総合評価</legend><label>個体適性の比重 <input id="qualityW" type="number" value="57" min="0" max="100">%</label><label>短期の比重 <input id="quickW" type="number" value="30" min="0" max="100">%</label><small>個体適性の残りは代替不足、短期の残りは長期に配分します。</small></fieldset><fieldset><legend>おてつだいブースト</legend><label>おてブ貯めの比重 <input id="stackW" type="number" value="35" min="0" max="100">%</label><label>オンフィールドの同タイプ種数（本人含む） <input id="varieties" type="number" value="3" min="1" max="5">種</label><small>貯めでは全タイプを比較。残りは同タイプだけを比較するオンフィールドに配分します。</small></fieldset><fieldset><legend>食材と食材補助</legend><label>Lv60食材担当の最低点 <input id="limitFood" type="number" value="49" min="0" max="100">点</label><label>食材補助の最大減点 <input id="weakW" type="number" value="63" min="0" max="100">%</label><small>試算中は食材補助やたねの従来評価に使用。Lv60以上のAAA・ABBが対象。ビルドアップの減点幅は食材補助の約54%です。</small></fieldset></div><button onclick="resetWeights()">標準に戻す</button></details>
+<details><summary>上級者向け　評価の重み</summary><div class="weights"><fieldset><legend>総合評価</legend><label>個体適性の比重 <input id="qualityW" type="number" value="57" min="0" max="100">%</label><label>短期の比重 <input id="quickW" type="number" value="30" min="0" max="100">%</label><small>個体適性の残りは代替不足、短期の残りは長期に配分します。</small></fieldset><fieldset><legend>おてつだいブースト</legend><label>おてブ貯めの比重 <input id="stackW" type="number" value="35" min="0" max="100">%</label><label>オンフィールドの同タイプ種数（本人含む） <input id="varieties" type="number" value="3" min="1" max="5">種</label><small>貯めでは全タイプを比較。残りは同タイプだけを比較するオンフィールドに配分します。</small></fieldset><fieldset><legend>食材と食材補助</legend><label>Lv60食材担当の最低点 <input id="limitFood" type="number" value="49" min="0" max="100">点</label><label>食材補助の最大減点 <input id="weakW" type="number" value="63" min="0" max="100">%</label><small>食材補助とたねの評価に使用します。Lv60以上のAAA・ABBが対象。ビルドアップの減点幅は食材補助の約54%です。</small></fieldset></div><button onclick="resetWeights()">標準に戻す</button></details>
 <button class="primary" id="backToBox">ボックスで結果を見る</button>
 </div>
 <footer>
+<details id="changes"><summary>更新履歴</summary>
+<h3>v0.7.0　食材の供給力と厳選方針</h3>
+<ul>
+<li>食材得意は、主食材を将来どれだけ集められるか、今の料理に足りない材料をどれだけ補えるかで評価します。</li>
+<li>すべての個体で総合点の初期設定を短期30%・長期70%に変更しました。手持ちが同じでも順位が変わることがあります。</li>
+<li>「厳選・育成」で食材・きのみごとの担当を比較できます。「パラメーター」で厳選条件を調整し、個体ごとに厳選終了を指定できます。</li>
+<li>進化先が一つの系統は最終進化の姿で評価します。今の姿で育てる場合は個体編集で「進化させない」を選んでください。</li>
+</ul>
+<h3>これまでの主な変更</h3>
+<p><b>v0.6.0</b>　ボックスを個体と総合点の2列に整理し、順位の理由と指標の説明を追加しました。</p>
+<p><b>v0.5.0</b>　スクショからの個体登録、画像のドラッグ＆ドロップ、ミュウとダークライの食材指定に対応しました。</p>
+<p><b>v0.4.0</b>　ボックスとパラメーターをタブに分け、右下の追加ボタンと育成資源の入力率を表示しました。</p>
+<p><b>v0.3.0</b>　アメ在庫の画像読み取りと自動保存、設定からのデータの選択削除に対応しました。</p>
+<p><b>v0.2.0〜0.2.4</b>　ボックスの保存・削除と同名フォームの読み込みを改善しました。ホーム画面への追加に対応し、アイコンやお問い合わせ先を整えました。</p>
+<p><b>v0.1.0</b>　手持ちの育成優先度を比較するチェッカーを作成しました。</p>
+</details>
 <small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki</a></small><br>
 <small>非公式ツール ｜ 公式・各参考サイトとは無関係です。評価は推定で、結果を保証しません。入力内容はブラウザ内で処理し、外部送信しません。共有端末では保存データにご注意ください。</small>
 <p><strong>お問い合わせ・ご要望</strong><br>本チェッカーへのご質問、不具合の報告、機能のご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> にお寄せください。<br><small>公開の投稿には個人情報やボックスデータを載せないでください。</small></p>
@@ -253,8 +267,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./scoring.js?v=evo1"></script>
 <script src="./import.js?v=evo1"></script>
 <script src="./selection.js?v=timing2"></script>
-<script src="./food-priority.js?v=policy1"></script>
-<script src="./app.js?v=evo1"></script>
+<script src="./food-priority.js?v=070"></script>
+<script src="./app.js?v=070"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./image-input.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>

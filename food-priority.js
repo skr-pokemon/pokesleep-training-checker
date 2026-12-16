@@ -1,8 +1,6 @@
-// ID 11 試算。日量は daily() の通常おてつだい分。以下の基準と配点は独自の仮定。
+// 食材得意の評価。日量は daily() の通常おてつだい分。以下の基準と配点は独自の仮定。
 const foodBenchmarks = Object.fromEntries(foodList.map(k =>
   [k, 3 * Math.max(...recipes.map(r => r[4][k] || 0))]))
-const totalOrder = (a,b) => b.lv - a.lv || b.q - a.q || a.i - b.i
-
 function mainIngredient(p) {
   const [a,b,c] = p.ings.split(' / ')
   if (p.pat === 'ABC') return c
@@ -74,11 +72,6 @@ function evaluateSupply(rows, pins, menu) {
   for (const [k,list] of Object.entries(sources))
     list.sort((a,b) => b.today.food[k] - a.today.food[k])
 
-  rows.slice().sort(totalOrder).forEach((p,i) => {
-    p.previous = {rank:i+1,lv:p.lv,short:p.short,long:p.long}
-  })
-  opt.quick = opt.trialQuick
-  for (const p of rows) p.lv = score(opt.quick*p.short + (1-opt.quick)*p.long)
   const rule = readPolicies().food
   const line = rule[0]
   const owners = foodOwners(candidates,rule)
@@ -145,6 +138,5 @@ function evaluateSupply(rows, pins, menu) {
       fixed:fixed[key] || 0,peak, goalAmount:p.end?.supply ?? base}
     p.why = key + 'の推定日量 ' + now.toFixed(1) + ' → Lv.70で' + future.toFixed(1) + '個'
   }
-  rows.slice().sort(totalOrder).forEach((p,i) => { p.supplyRank = i+1 })
   return {sources,fixed,owners,line}
 }
