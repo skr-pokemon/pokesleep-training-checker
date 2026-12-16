@@ -6,10 +6,18 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=070">
+<link rel="stylesheet" href="./style.css?v=070news">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.7.0</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button onclick="openSettings()">設定</button></main></header>
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.7.0</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
+</button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
+<aside id="newsBanner" aria-label="重要なお知らせ" hidden>
+<button id="newsDismiss" aria-label="このお知らせを閉じる">×</button>
+<strong id="newsTitle"></strong>
+<div id="newsSummary"></div>
+<button id="newsMore" aria-haspopup="dialog" aria-controls="newsDialog">詳しく見る</button>
+</aside>
 <div id="pageTabs" role="tablist" aria-label="表示内容">
 <button role="tab" id="boxTab" aria-controls="boxPanel" aria-selected="true">ボックス</button>
 <button role="tab" id="rolesTab" aria-controls="rolesPanel" aria-selected="false" tabindex="-1">厳選・育成</button>
@@ -150,22 +158,6 @@
 <button class="primary" id="backToBox">ボックスで結果を見る</button>
 </div>
 <footer>
-<details id="changes"><summary>更新履歴</summary>
-<h3>v0.7.0　食材の供給力と厳選方針</h3>
-<ul>
-<li>食材得意は、主食材を将来どれだけ集められるか、今の料理に足りない材料をどれだけ補えるかで評価します。</li>
-<li>すべての個体で総合点の初期設定を短期30%・長期70%に変更しました。手持ちが同じでも順位が変わることがあります。</li>
-<li>「厳選・育成」で食材・きのみごとの担当を比較できます。「パラメーター」で厳選条件を調整し、個体ごとに厳選終了を指定できます。</li>
-<li>進化先が一つの系統は最終進化の姿で評価します。今の姿で育てる場合は個体編集で「進化させない」を選んでください。</li>
-</ul>
-<h3>これまでの主な変更</h3>
-<p><b>v0.6.0</b>　ボックスを個体と総合点の2列に整理し、順位の理由と指標の説明を追加しました。</p>
-<p><b>v0.5.0</b>　スクショからの個体登録、画像のドラッグ＆ドロップ、ミュウとダークライの食材指定に対応しました。</p>
-<p><b>v0.4.0</b>　ボックスとパラメーターをタブに分け、右下の追加ボタンと育成資源の入力率を表示しました。</p>
-<p><b>v0.3.0</b>　アメ在庫の画像読み取りと自動保存、設定からのデータの選択削除に対応しました。</p>
-<p><b>v0.2.0〜0.2.4</b>　ボックスの保存・削除と同名フォームの読み込みを改善しました。ホーム画面への追加に対応し、アイコンやお問い合わせ先を整えました。</p>
-<p><b>v0.1.0</b>　手持ちの育成優先度を比較するチェッカーを作成しました。</p>
-</details>
 <small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki</a></small><br>
 <small>非公式ツール ｜ 公式・各参考サイトとは無関係です。評価は推定で、結果を保証しません。入力内容はブラウザ内で処理し、外部送信しません。共有端末では保存データにご注意ください。</small>
 <p><strong>お問い合わせ・ご要望</strong><br>本チェッカーへのご質問、不具合の報告、機能のご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> にお寄せください。<br><small>公開の投稿には個人情報やボックスデータを載せないでください。</small></p>
@@ -181,6 +173,10 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details></footer></main>
+<dialog id="newsDialog" aria-labelledby="newsHeading">
+<div class="line"><h2 id="newsHeading">お知らせ</h2><form method="dialog"><button autofocus>閉じる</button></form></div>
+<div id="newsList"></div>
+</dialog>
 <dialog id="manual"><button style="float:right" onclick="$('manual').close()">閉じる</button><h2 id="mTitle"></h2>
 <form onsubmit="event.preventDefault();saveMon()">
 <button type="button" class="wide" id="mSpecies" onclick="pick(-2)"></button>
@@ -269,6 +265,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./selection.js?v=timing2"></script>
 <script src="./food-priority.js?v=070"></script>
 <script src="./app.js?v=070"></script>
+<script src="./announcements.js?v=070news"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./image-input.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>

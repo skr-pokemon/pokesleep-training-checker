@@ -797,3 +797,33 @@ footer { margin-top: 20px }
 .speedOption input { flex-shrink:0 }
 .speedOption #fastHint[hidden] { display:none }
 .roleTables td .routeLabel { color:#186852; font-weight:600 }
+
+#newsBell {
+  position:relative; display:grid; place-items:center; flex:0 0 42px;
+  min-height:42px; padding:0;
+}
+#newsBell.unread::after {
+  content:""; position:absolute; top:4px; right:5px;
+  width:10px; height:10px; background:#d63b48; border:2px solid white; border-radius:50%;
+}
+#newsBanner {
+  margin:12px 0; padding:12px 14px 8px; background:#eef8ff;
+  border:1px solid #b6d9f4; border-radius:12px; color:#163e5d;
+}
+#newsBanner strong { display:block; font-size:15px }
+#newsBanner button { background:transparent; border:none; color:#0c609e }
+#newsDismiss { float:right; margin:-8px -10px 0 4px; width:42px; height:42px; padding:0; font-size:24px }
+#newsMore { padding:6px 0; font-weight:bold; text-decoration:underline; text-underline-offset:3px }
+#newsDialog { width:min(94vw,570px); padding:16px 20px }
+#newsDialog[open] { display:flex; flex-direction:column; max-height:86vh; max-height:86dvh }
+#newsDialog .line { padding-bottom:12px; flex-shrink:0 }
+#newsList { overflow:auto; overscroll-behavior:contain }
+#newsList article { padding:16px 2px; border:none; border-radius:0; border-top:1px solid #d9e5e3 }
+#newsList span { background:#b42c3b; color:white; border-radius:5px; padding:2px 6px; font-size:12px; margin-right:8px }
+#newsList small { color:#166555; font-weight:bold }
+#newsList h3 { margin:8px 0 0; font-size:17px }
+#newsList p { margin:6px 0 0 }
+@media(max-width:360px) {
+  header main { gap:5px }
+  header main > button { font-size:12px }
+}

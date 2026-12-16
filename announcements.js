@@ -1,0 +1,82 @@
+// 新しい順。date と expires は日本時間の YYYY-MM-DD。過去分は一覧のみ。
+const announcements = [
+  {
+    id: 'v0.7.0', category: 'アップデート', important: true,
+    title: '食材得意の評価方法を改善しました',
+    summary: '育成順位が変わる場合があります。',
+    details: [
+      '食材得意は、主食材を将来どれだけ集められるか、今の料理に足りない材料をどれだけ補えるかで評価します。',
+      '総合点はすべての個体で長期の評価を重視し、初期設定を短期30%・長期70%に変更しました。',
+      '「厳選・育成」で食材・きのみごとの担当を比較できます。「パラメーター」で厳選条件を調整し、個体ごとに厳選終了を指定できます。',
+      '進化先が一つの系統は最終進化の姿で評価します。今の姿で育てる場合は個体編集で「進化させない」を選んでください。',
+      '今後のお知らせや過去の更新履歴は、画面上部のベルから確認できます。',
+    ],
+  },
+  { id: 'v0.6.0', archive: true, title: 'ボックスを個体と総合点の2列に整理し、順位の理由と指標の説明を追加しました。' },
+  { id: 'v0.5.0', archive: true, title: 'スクショからの個体登録、画像のドラッグ＆ドロップ、ミュウとダークライの食材指定に対応しました。' },
+  { id: 'v0.4.0', archive: true, title: 'ボックスとパラメーターをタブに分け、右下の追加ボタンと育成資源の入力率を表示しました。' },
+  { id: 'v0.3.0', archive: true, title: 'アメ在庫の画像読み取りと自動保存、設定からのデータの選択削除に対応しました。' },
+  { id: 'v0.2.0〜0.2.4', archive: true, title: 'ボックスの保存・削除と同名フォームの読み込みを改善しました。ホーム画面への追加に対応し、アイコンやお問い合わせ先を整えました。' },
+  { id: 'v0.1.0', archive: true, title: '手持ちの育成優先度を比較するチェッカーを作成しました。' },
+]
+
+function initAnnouncements() {
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10)
+  const items = announcements.filter(a => (!a.date || a.date <= today) && (!a.expires || today <= a.expires))
+  const key = store5 + ':news'
+  const bell = $('newsBell'), banner = $('newsBanner'), dialog = $('newsDialog')
+  // 保存データがある旧版ユーザーには、導入時のお知らせも届ける。
+  let seen = new Set(items.map(a => a.id))
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))
+    if (Array.isArray(saved)) seen = new Set(saved)
+    else if (localStorage.getItem(store5) || (legacyKey && localStorage.getItem(legacyKey))) seen.clear()
+  } catch { /* 保存不可のときも一覧は閲覧できる。 */ }
+
+  function syncNews() {
+    const unread = items.filter(a => !a.archive && !seen.has(a.id))
+    bell.setAttribute('aria-label', unread.length ? 'お知らせ（未読あり）' : 'お知らせ')
+    bell.classList.toggle('unread', unread.length > 0)
+    const lead = unread.find(a => a.important)
+    banner.hidden = !lead
+    if (lead) {
+      $('newsTitle').textContent = lead.title
+      $('newsSummary').textContent = lead.summary || ''
+      $('newsDismiss').onclick = () => {
+        seen.add(lead.id)
+        syncNews()
+        bell.focus({preventScroll:true})
+      }
+    }
+    try { localStorage.setItem(key, JSON.stringify([...seen])) } catch { /* このページ内だけで保持 */ }
+  }
+
+  function openNews(first) {
+    const list = $('newsList')
+    list.replaceChildren()
+    const ordered = first ? [first,...items.filter(a => a !== first)] : items
+    for (const a of ordered) {
+      const article = document.createElement('article')
+      const add = (tag,text) => {
+        const el = document.createElement(tag)
+        el.textContent = text
+        article.append(el)
+      }
+      if (!a.archive && !seen.has(a.id)) add('span','新着')
+      add('small',[a.category || '更新履歴',a.id,a.date].filter(Boolean).join('　'))
+      add(a.archive ? 'p' : 'h3',a.title)
+      if (a.summary) add('p',a.summary)
+      for (const detail of a.details || []) add('p',detail)
+      list.append(article)
+      seen.add(a.id)
+    }
+    dialog.showModal()
+    list.scrollTop = 0
+    syncNews()
+  }
+  bell.onclick = () => openNews()
+  $('newsMore').onclick = () => openNews(items.find(a => a.important && !seen.has(a.id)))
+  dialog.onclose = () => bell.focus({preventScroll:true})
+  syncNews()
+}
+initAnnouncements()

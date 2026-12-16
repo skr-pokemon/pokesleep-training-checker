@@ -78,10 +78,27 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.reload()
             assert p.input_value("#shards") == budget
             assert p.evaluate("cfg.shards") == (int(budget) if budget else float("inf"))
-        # 更新履歴はボックス未登録でも読める。
-        p.click("#changes summary")
-        assert "v0.7.0" in p.inner_text("#changes") and "v0.1.0" in p.inner_text("#changes")
-        p.click("#changes summary")
+        # 初回は既読。ボックスが空でも、旧版で資源を保存した利用者には通知する。
+        assert not p.is_visible("#newsBanner") and not p.locator("#newsBell.unread").count()
+        p.click("#newsBell")
+        assert "v0.7.0" in p.inner_text("#newsList") and "v0.1.0" in p.inner_text("#newsList")
+        assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
+        p.click("#newsDialog button")
+        saved = p.evaluate("localStorage.getItem(store5)")
+        for action in ("newsDismiss", "newsMore", "newsBell"):
+            p.evaluate("localStorage.removeItem(store5+':news')")
+            p.reload()
+            assert p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
+            assert not p.is_visible("#newsDialog")
+            assert p.evaluate("document.documentElement.scrollWidth") <= w
+            p.click("#"+action)
+            if action != "newsDismiss":
+                assert "新着" in p.inner_text("#newsList")
+                p.keyboard.press("Escape")
+            assert not p.is_visible("#newsBanner") and not p.is_visible("#newsDialog")
+            p.reload()
+            assert not p.is_visible("#newsBanner") and not p.locator("#newsBell.unread").count()
+            assert p.evaluate("localStorage.getItem(store5)") == saved
         p.get_by_text("ボックス管理・読込", exact=True).click()
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nキテルグマ,25,1,てれや,ワカクサコーン,マメミート,とくせんエッグ")
         p.click("#importer button.primary")
