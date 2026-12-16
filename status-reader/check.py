@@ -183,9 +183,28 @@ def test(page, args, expected, numeric=None):
         assert '見出し' in page.inner_text('#message')
 
 handler = partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parents[1]))
+
+def ci_browser_env():
+    # CIでは汎用フォント名の解決先を合成画像と同じ書体にそろえる。
+    if not os.getenv('CI'):
+        return None
+    import tempfile
+    aliases = ''.join(
+        f'<match target="pattern"><test qual="any" name="family"><string>{name}</string></test>'
+        '<edit name="family" mode="assign" binding="strong"><string>Noto Sans CJK JP</string></edit></match>'
+        for name in ('sans-serif', 'Arial', 'Verdana', 'system-ui')
+    )
+    config = ('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
+              '<include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
+              f'{aliases}</fontconfig>')
+    with tempfile.NamedTemporaryFile('w', suffix='.conf', delete=False) as f:
+        f.write(config)
+        path = f.name
+    return {**os.environ, 'FONTCONFIG_FILE': path}
+
 with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever,daemon=True).start()
-    browser = pw.chromium.launch(executable_path=None if os.getenv('CI') else which('chromium'))
+    browser = pw.chromium.launch(executable_path=None if os.getenv('CI') else which('chromium'), env=ci_browser_env())
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
