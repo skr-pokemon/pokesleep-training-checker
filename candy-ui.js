@@ -5,8 +5,8 @@ function stockTab(tab) {
   $('csvPanel').hidden = !csv
   $('scanMsg').textContent = ''
   $('scanHint').textContent = other
-    ? 'バッグの「どうぐ」で、アメの名前と左の所持数が見える画像を選んでください。複数枚選べます。'
-    : '「ポケモンのアメ」の4列が見える画像を選んでください。複数枚選べます。'
+    ? 'バッグの「どうぐ」で、アメの名前と左の所持数が見えるスクショを、上部のタブを含めて選んでください。複数枚選べます。'
+    : '「ポケモンのアメ」の4列が見えるスクショを、上部のタブを含めて選んでください。複数枚選べます。'
   for (const id of ['pokemon', 'other', 'csv']) $(id + 'Tab').setAttribute('aria-pressed', id === tab)
   itemKeys.forEach((key, i) => {
     const row = $('inv' + i).parentElement

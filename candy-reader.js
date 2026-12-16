@@ -1,4 +1,4 @@
-// 日本語版バッグ専用。画面幅を1000に揃え、各列の「のアメ」を基準に行を探す。
+// 日本語版バッグ専用。左右の余白を除いた幅を1000に揃え、各列の「のアメ」を基準に行を探す。
 // 辞書は端末のフォントから作る。ゲーム画像・ユーザーの学習用画像は不要。
 const CandyReader = (() => {
   const aliases = { ルカリオ: 'リオル', バリヤード: 'マネネ' }
@@ -113,8 +113,8 @@ const CandyReader = (() => {
     }
     return { text, score, gap: score - second }
   }
-  function quantity(m, x, base) {
-    if (base < 24) return ''
+  function quantity(m, x, base, bounds) {
+    if (base < 24 || base - 19 < bounds.start || base + 19 >= bounds.end) return ''
     const parts = bands(m, x, base - 19, 108, 38, true, 2)
     // 先頭の x と桁区切りも検査。隠れた数字を少ない桁数として扱わない。
     if (parts.length < 2 || parts.length > 7) return ''
@@ -136,7 +136,7 @@ const CandyReader = (() => {
   }
   // 「どうぐ」の見出しを名称・共通部分・サイズに分けて照合。
   // 右側の説明文には交換個数もあるので、所持数は左のバッジに限定する。
-  function scanItems(c, gray, brown) {
+  function scanItems(c, gray, brown, bounds) {
     const rows = []
     const dict = (texts, digit = false) =>
       texts.map((text) => ({
@@ -179,7 +179,7 @@ const CandyReader = (() => {
       const candidate = name.text + size.text
       const key = name.score > 0.22 && itemKeys.includes(candidate) ? candidate : ''
       const base = top + Math.round(h / 2) + (universal ? 119 : 139)
-      const count = base + 19 < gray.h ? quantity(brown, 148, base) : ''
+      const count = quantity(brown, 148, base, bounds)
       const clip = canvas(440, 180)
       clip.fillStyle = 'white'
       clip.fillRect(0, 0, 440, 180)
@@ -195,18 +195,84 @@ const CandyReader = (() => {
     }
     return rows
   }
+  // 幅1000の縮小画像からバッグの表示範囲を推定する。端末名や解像度には依存しない。
+  // 選択タブの下線は基準幅の約31%、一覧の区切り線は約90〜91%。
+  function bagLayout(ctx, other) {
+    const h = ctx.canvas.height
+    const pixels = ctx.getImageData(0,0,1000,h).data
+    const rules = []
+    let tab = null, bottom = h
+    for (let y=0; y<h; y++) {
+      let orange = 0, gray = 0
+      for (let x=0; x<=1000; x++) {
+        const i = (y*1000+x)*4
+        const r = pixels[i], g = pixels[i+1], b = pixels[i+2]
+        if (x<1000 && r>220 && g>135 && g<216 && b<120 && r-g>26) orange++
+        else {
+          const center = x-orange/2
+          if (y>h*0.65 && orange>480 && Math.abs(center-500)<40) {
+            bottom = y
+            break
+          }
+          if (y<h*0.38 && orange>=155 && orange<=320) {
+            const width = orange/0.31
+            const expected = 500 + (other ? 0 : width*0.306)
+            if (Math.abs(center-expected)<16 && (!tab || width>tab.width))
+              tab = {width, y}
+          }
+          orange = 0
+        }
+        if (x<1000 && g>=220 && g<=248 && Math.abs(r-g)<6 && Math.abs(b-g)<6) gray++
+        else {
+          if (gray>=450 && gray<=930 && Math.abs(x-gray/2-500)<20) {
+            const last = rules.at(-1)
+            if (!last || y-last.y>8) rules.push({length:gray,y})
+            else last.length = Math.max(last.length,gray)
+          }
+          gray = 0
+        }
+      }
+      if (bottom<h) break
+    }
+    // 複数行で一致する区切り線を優先。下線が欠けても読み取り可能。
+    const lengths = rules.filter(r=>r.y>(tab?.y ?? 0)+10).map(r=>r.length).sort((a,b)=>a-b)
+    const median = lengths[Math.floor(lengths.length/2)]
+    const repeated = lengths.filter(n=>Math.abs(n-median)<=6).length>=2
+    const measured = repeated ? median/(other?0.912:0.902) : tab?.width
+    // 余白が小さいスマホは従来の座標を維持する。
+    const width = measured && measured<970 && measured>=500 ? measured : 1000
+    return {width, top:tab ? tab.y+6 : 0, bottom}
+  }
+
   function scan(image, other) {
     prepare()
-    const h = Math.round((1000 * image.naturalHeight) / image.naturalWidth)
-    if (h < 100 || h > 5000) throw Error('画像の縦横比を確認してください')
-    const c = canvas(1000, h)
+    const ratio = image.naturalHeight / image.naturalWidth
+    const height = Math.round(1000*ratio)
+    if (height < 100 || height > 5000) throw Error('画像の縦横比を確認してください')
+    const preview = canvas(1000,height)
+    preview.fillStyle = 'white'
+    preview.fillRect(0,0,1000,height)
+    preview.drawImage(image,0,0,1000,height)
+    const {width,top,bottom} = bagLayout(preview,other)
+    const h = Math.round(height*1000/width)
+    if (h>5000) throw Error('画像の縦横比を確認してください')
+    let c = preview
+    if (width<1000) {
+      // 縮小済みの文字を引き伸ばさず、元の解像度から直接描き直す。
+      const w = image.naturalWidth*width/1000
+      c = canvas(1000,h)
+      c.fillStyle = 'white'
+      c.fillRect(0,0,1000,h)
+      c.drawImage(image,(image.naturalWidth-w)/2,0,w,image.naturalHeight,0,0,1000,h)
+    }
     c.fillStyle = 'white'
-    c.fillRect(0, 0, 1000, h)
-    c.drawImage(image, 0, 0, 1000, h)
+    const bounds = {start: Math.ceil(top*h/height), end: Math.floor(bottom*h/height)}
+    c.fillRect(0,0,1000,bounds.start)
+    c.fillRect(0,bounds.end,1000,h)
     const gray = mask(c),
       brown = mask(c, true),
       rows = []
-    if (other) return scanItems(c, gray, brown)
+    if (other) return scanItems(c, gray, brown, bounds)
     for (const center of [148, 379, 610, 842]) {
       const lines = bands(gray, center - 79, 0, 158, h, false, 4)
       for (const [top, len] of lines) {
@@ -218,13 +284,13 @@ const CandyReader = (() => {
         if (!name || name.h < 10 || name.w < 25) continue
         const r = match(name, words.slice(0, -1))
         const key = r.score > 0.23 ? aliases[r.text] || r.text : ''
-        const count = quantity(brown, center, top - 79)
+        const count = quantity(brown, center, top - 79, bounds)
         const clip = canvas(196, 133)
         clip.drawImage(c.canvas, center - 80, top - 103, 196, 133, 0, 0, 196, 133)
-        rows.push({ key, count, top, clip: clip.canvas, uncertain: r.score < 0.36 || r.gap < 0.045 })
+        rows.push({ key, count, top, center, clip: clip.canvas, uncertain: r.score < 0.36 || r.gap < 0.045 })
       }
     }
-    return rows.sort((a, b) => a.top - b.top)
+    return rows.sort((a, b) => Math.abs(a.top - b.top) < 8 ? a.center - b.center : a.top - b.top)
   }
   async function read(file, other = false) {
     const url = URL.createObjectURL(file)

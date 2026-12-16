@@ -33,11 +33,12 @@
 |announcements.js|お知らせ、更新履歴、ブラウザ別の既読管理|
 |parameters.js|パラメーターの自動保存・初期化、設定の移行、出力日時|
 |app.js|入力設定、表示、編成操作、保存・移行|
-|check.cjs / check_ui.py / check_parameters.py|Node.js 回帰テストと任意の Chromium 操作試験|
+|check.cjs / check_ui.py / check_parameters.py / check_candy.py|Node.js 回帰テストと任意の Chromium 操作試験|
 
 ローカルでも開けるよう、通常の script タグでデータ、計算、変換、画面の順に読み込む。ファイル追加時は .gitignore の許可リストも更新する。実行時に外部サービスやビルドは不要。
 
 ブラウザ操作試験は Python 3、Playwright、Chromium を用意した開発環境で `python3 check_ui.py` を実行する。一時的なローカル配信と空のブラウザプロファイルを使い、390px と 1440px の両方で操作する。実機試験は別途行う。
+ブラウザでのアメ画像認識は `python3 check_candy.py` で確認する。余白幅、タブ下線・区切り線の有無、PNG・JPEG、個数の見切れを合成画像で検査する。
 
 ## v0.8.0　設定の保存と移行
 
