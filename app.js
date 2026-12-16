@@ -273,7 +273,7 @@ function teamDetails(p) {
         let n = [bench, x.before, x.after].map((b) => getMetric(b.total, c))
         return (
           '<tr><td>' +
-          (metrics[c] || c) +
+          (metrics[c] || itemLabel(c)) +
           '</td>' +
           n.map((y) => '<td>' + dec(y) + '</td>').join('') +
           '<td>' +
@@ -410,7 +410,7 @@ function supplyPanel(p) {
   const s = p.supply
   const owner = summary.supply.owners[p.target]
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
-  return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
+  return '<section class="supplyPanel"><b>' + itemLabel(p.target) + 'の推定個数／日</b>' +
     '<div>' + stat('現在',s.now) + (s.mid == null ? '' : stat('Lv.60',s.mid)) + stat('Lv.'+p.ceiling,s.future) + '</div>' +
     (owner.p === p ? '' : '<small>評価上の担当　' + nicks(owner.p) + '</small>') +
     '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
@@ -427,7 +427,7 @@ function potComparison(key) {
     ['通常',base], ['拡張',base+boost],
     ['キャンプ',Math.ceil(base*1.5)], ['併用',Math.ceil((base+boost)*1.5)]
   ]
-  return '<details><summary>鍋の条件別に' + key + 'の使い道を見る</summary>' +
+  return '<details><summary>鍋の条件別に' + itemLabel(key) + 'の使い道を見る</summary>' +
     '<p>各ジャンル上位3品から、主食材を最も多く使う1品を表示。各条件は別々の試算です。' +
     (boost ? '' : '「パラメーター」で拡張数を指定できます。') +
     '</p>' + conditions.map(([label,size]) => {
@@ -502,7 +502,7 @@ function roleRow(x,berry) {
   const {p,now,future,status,ready,manual} = x
   const species = p.steps ? p.orig + '（進化後 ' + p.name + '）' : p.orig
   const bfs = levels[p.ss.indexOf(0)]
-  const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
+  const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + itemLabel(p.b)
   return '<tr><td><span class="roleBadge' + (ready ? ' ready' : '') + '">' + x.training +
     '</span> ' + limitBadge(p) + ' <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
     '</span>' + (p.selection.route ? '<small class="routeLabel">'+p.selection.route+'</small>' : '') +
@@ -556,7 +556,8 @@ function renderRoles(berry) {
     if (!list.length) { missing.push(key); continue }
     const shown = list.filter(x=>x.primary || $('roleAll').checked)
     const title = key + (berry ? '（' + types[berries.indexOf(key)] + '）' : '')
-    tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + title + energyLabel(key) +
+    tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + itemLabel(key) +
+      (berry ? '<span class="berryType">（' + types[berries.indexOf(key)] + '）</span>' : '') + energyLabel(key) +
       '</th><th scope="col">現在</th><th scope="col">育成後</th></tr></thead><tbody>' +
       shown.map(x=>roleRow(x,berry)).join('') + '</tbody></table>')
   }
@@ -564,7 +565,7 @@ function renderRoles(berry) {
     (visible.length ? '' : '<p>該当する担当はありません。</p>') +
     '<div class="roleTables">' + tables.join('') + '</div>' +
     (missing.length ? '<div class="roleMissing"><b>担当なし（' + missing.length + '種）</b><ul>' +
-      missing.map(key=>'<li>'+key+energyLabel(key)+'</li>').join('') + '</ul></div>' : '')
+      missing.map(key=>'<li>'+itemLabel(key)+energyLabel(key)+'</li>').join('') + '</ul></div>' : '')
 }
 
 function supplyReport() {
@@ -575,7 +576,7 @@ function supplyReport() {
     '<div class="scroll"><table><tr><th>食材</th><th>食材得意の首位</th><th>指定きのみ</th></tr>' +
     foodList.map(k => {
       const first = sources[k][0]
-      return '<tr><td>' + k + '</td><td>' + (first ? name(first) + ' ' + dec(first.today.food[k]) : '―') +
+      return '<tr><td>' + itemLabel(k) + '</td><td>' + (first ? name(first) + ' ' + dec(first.today.food[k]) : '―') +
         '</td><td>' + dec(fixed[k]) + '</td></tr>'
     }).join('') + '</table></div><p>鍋 ' + cfg.pot + ' の上位料理　' +
     (summary.menu.map(r=>r[1]).join(' ／ ') || '該当なし') + '</p>' +
@@ -727,6 +728,7 @@ function settings() {
     weight = ex ? Math.min(100, num('weight')) / 100 : 0,
     fav = ['mainB', 'sub1', 'sub2'].map((k) => $(k).value),
     multi = num('mode')
+  for (const id of ['mainB','sub1','sub2']) $(id+'Mark').innerHTML = itemDot($(id).value)
   let valid = fav.every(Boolean) && new Set(fav).size === 3 && (ex !== 2 || berries.indexOf(fav[0]) < 3)
   cfg = {
     ex,
@@ -954,7 +956,7 @@ function draw() {
         '<small>SLv.' +
         p.S +
         '</small></td><td>' +
-        job(p) +
+        itemLabel(job(p)) +
         '<small>' +
         p.d +
         ' ・ ' +
@@ -1010,7 +1012,7 @@ function show(i, full = false) {
     names[p.N] +
     (p.mint ? '（ミント）' : '') +
     ' ・ ' +
-    p.b +
+    itemLabel(p.b) +
     ' ／ ' +
     groups[p.field] +
     ' ・ ' +
@@ -1020,7 +1022,7 @@ function show(i, full = false) {
     '秒</p><p>' +
     p.pat +
     '　' +
-    p.ings +
+    p.ings.split(' / ').map(itemLabel).join(' / ') +
     '</p><p>' +
     p.ss
       .map(
@@ -1660,7 +1662,7 @@ function showOverview(p) {
     '</h2><p>' +
     dest(p) +
     ' ・ ' +
-    job(p) +
+    itemLabel(job(p)) +
     '</p><div class="note"><b>総合 ' +
     p.lv +
     '点</b><br>' +
@@ -1760,9 +1762,17 @@ function renderSpecies(sl = 1, pat = 'AAA', values) {
   $('normalFood').hidden = !!special
   $('specialFood').hidden = !special
   $('specialSlots').replaceChildren()
-  if (special) SpecialFood.controls($('specialSlots'),monDraft.key,values)
-  $('mSpecies').textContent = d
-    ? formLabel(monDraft.key) + '　｜　' + d[1] + '得意 ・ ' + d[2]
+  if (special) {
+    SpecialFood.controls($('specialSlots'),monDraft.key,values)
+    for (const select of $('specialSlots').querySelectorAll('select')) {
+      const mark = document.createElement('span')
+      select.before(mark)
+      select.onchange = () => { mark.innerHTML = itemDot(special.items[Number(select.value)-1]?.[0]) }
+      select.onchange()
+    }
+  }
+  $('mSpecies').innerHTML = d
+    ? esc(formLabel(monDraft.key)) + '　｜　' + d[1] + '得意 ・ ' + itemLabel(d[2])
     : 'ポケモンを選択'
   $('mSkill').textContent = d ? d[6] : 'メインスキル'
   $('mSl').innerHTML = Array.from(
@@ -1800,12 +1810,13 @@ function renderDraftPick() {
   $('mKeep').checked = !!monDraft.keepForm
   if (target) {
     const d = db[monDraft.keepForm || !$('evo').checked ? monDraft.key : target.final]
-    $('mKeepNote').textContent = '評価対象　' + d[0] + ' ・ ' + d[2] +
+    $('mKeepNote').innerHTML = '評価対象　' + esc(d[0]) + ' ・ ' + itemLabel(d[2]) +
       (!$('evo').checked ? '（全体設定で進化をオフにしています）' : '')
   }
   // レベル入力の途中でも、評価と同じ進化先・主食材で判定する。
   const p = monDraft.key && !SpecialFood.get(monDraft.key)
     ? parse(encode5(validDraftLevel()), 0, $('evo').checked && !monDraft.keepForm, monDraft.levelLimit) : null
+  $('mFoodMarks').innerHTML = p ? p.ings.split(' / ').map(itemDot).join('') : ''
   const key = p && pickKey(p)
   if (p?.berry && berries.includes(monDraft.pick)) monDraft.pick = key
   $('mPickRow').hidden = !key

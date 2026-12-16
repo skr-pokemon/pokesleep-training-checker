@@ -121,9 +121,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.is_visible("#rolesPanel") and not p.is_visible("#addMon")
         assert "とくせんエッグ" in p.inner_text("#roleList")
         assert "→" not in p.inner_text("#roleList")
+        assert p.locator("#roleList th .itemDot").count() == 1
+        assert p.locator("#roleList .roleMissing .itemDot").count() == 19
         assert p.evaluate("document.documentElement.scrollWidth") <= w
         p.click("#roleBerry")
         assert "担当なし" in p.inner_text("#roleList")
+        assert p.locator("#roleList .roleMissing .itemDot").count() == 18
         p.click("#roleFood")
         p.locator("#roleList button").first.click()
         assert p.is_visible("#foodPick")
@@ -482,6 +485,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
           editMon(0)
         }""")
         assert p.get_attribute('#limitNone','aria-pressed') == 'true'
+        assert p.locator('#mFoodMarks .itemDot').count() == 3
         p.click('#limit29')
         assert 'ワカクサコーン' in p.inner_text('#mPickNote')
         p.click('#limit59')

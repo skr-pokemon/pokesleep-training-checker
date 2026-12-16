@@ -401,6 +401,13 @@ for(const p of capped) {
 }
 assert(capped[4].gold>0 && capped[4].silver>0)
 assert(!capped[4].selection.qualified && !foodDone(capped[5]))
+// 全食材・きのみの配色と未知の名前へのフォールバックを確認。
+for (const key of [...foodList,...berries]) {
+  assert.equal(itemColors.get(key).length,2)
+  assert(itemColors.get(key).every(color=>/^#[0-9a-f]{6}$/i.test(color)))
+  assert(itemLabel(key).includes('aria-hidden="true"') && itemLabel(key).includes(key))
+}
+assert.equal(itemLabel('未解放・不明'),'未解放・不明')
 const roleSet = roleGroups(capped,false)
 assert.equal(visibleRoles(roleSet,false,'dex',['untrained']).length,3)
 assert.equal(visibleRoles(roleSet,false,'kana',['empty']).length,foodList.length-3)

@@ -703,7 +703,7 @@ footer { margin-top: 20px }
 #coverage { padding: 9px 12px; margin: 10px 0; font-size: 14px }
 #coverageValue { color: #106ac5 }
 #normalFood[hidden],#specialFood[hidden] { display:none }
-#specialSlots label { display:grid; grid-template-columns:4em minmax(0,1fr); align-items:center }
+#specialSlots label { display:grid; grid-template-columns:4em auto minmax(0,1fr); align-items:center }
 
 #addMethod {
   position: fixed;
@@ -860,7 +860,7 @@ footer { margin-top: 20px }
 .roleControls select { padding-inline:6px; font-size:14px; display:block; width:100%; margin-top:4px; min-height:42px }
 .roleTables td:nth-child(3) small { display:block; white-space:nowrap }
 .roleMissing { margin:14px 0; font-size:14px; color:#405d6e }
-.roleMissing ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr)); list-style:none; gap:4px 8px; padding:0; margin:6px 0 }
+.roleMissing ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); list-style:none; gap:4px 8px; padding:0; margin:6px 0 }
 .roleMissing li { background:#f1f5f6; border-radius:6px; padding:4px 6px; font-size:13px }
 
 #roleFilter { position:relative; min-width:0 }
@@ -873,3 +873,17 @@ footer { margin-top: 20px }
 #filterMenu > div { display:flex; justify-content:space-between; margin-top:10px }
 #rolesPanel .unitEnergy { display:block; font-size:12px; color:#176657; white-space:nowrap }
 #rolesPanel #sortNote:not([hidden]) { display:block; margin-top:6px }
+
+.itemLabel, .berryType { display:inline-block; white-space:nowrap }
+.itemDot {
+  display:inline-block; width:14px; height:14px; margin-right:4px;
+  vertical-align:-2px; border-radius:50%;
+  background:linear-gradient(135deg,var(--main-color) 62%,var(--accent-color) 62%);
+  box-shadow:inset 0 0 0 1px #16334140;
+}
+.favChoice { display:inline-flex; align-items:center; max-width:100% }
+.favChoice select { min-width:0 }
+#normalFood #mFoodMarks { display:inline-block; white-space:nowrap }
+@media (max-width:360px) {
+  .roleTables th:first-child .itemLabel { font-size:12px }
+}
