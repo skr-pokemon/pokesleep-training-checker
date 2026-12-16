@@ -6,7 +6,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=090">
+<link rel="stylesheet" href="./style.css?v=091dev3">
 <div id="bubble" hidden role="tooltip"></div>
 <header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.9.1</span> 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
@@ -290,20 +290,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <dialog id="stock" aria-labelledby="stockTitle">
 <button style="float:right" onclick="$('stock').close()">閉じる</button>
 <h2 id="stockTitle">アメ在庫</h2>
-<div class="stockTabs">
-<button id="pokemonTab" aria-pressed="true" onclick="stockTab('pokemon')">ポケモンのアメ</button>
-<button id="otherTab" aria-pressed="false" onclick="stockTab('other')">ばんのう・タイプ</button>
-<button id="csvTab" aria-pressed="false" onclick="stockTab('csv')">CSV・TSV</button>
-</div>
 <div id="scanPanel">
 <b>バッグの画像から取り込む　<span class="tag">試験版</span></b>
-<p id="scanHint"></p>
+<p id="scanHint">「ポケモンのアメ」と「どうぐ」を自動判定。タブが見える画像をまとめて選べます。</p>
 <button class="primary" onclick="$('candyImages').click()">画像を選ぶ</button>
 <span class="dropHint">または、この枠に画像をドロップ（複数可）</span>
 <input hidden type="file" id="candyImages" multiple accept="image/*">
 <small>画像は端末内で処理し、保存・送信しません。</small>
 </div>
 <p id="scanMsg" role="status"></p>
+<div class="stockTabs">
+<button id="pokemonTab" aria-pressed="true" onclick="stockTab('pokemon')">ポケモンのアメ</button>
+<button id="otherTab" aria-pressed="false" onclick="stockTab('other')">ばんのう・タイプ</button>
+<button id="csvTab" aria-pressed="false" onclick="stockTab('csv')">CSV・TSV</button>
+</div>
 <div id="csvPanel" hidden>
 <b>在庫ファイルを読み込む</b>
 <p>すべての種類のアメが対象です。確認後、ファイルにある項目だけを上書きします。空欄は「不明」に戻ります。</p>
@@ -313,11 +313,29 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <p>すべてのアメの現在の在庫を保存します。</p>
 <button onclick="saveStock()">在庫CSVを保存</button>
 </div>
-<p id="manualHint">手入力は自動保存されます。空欄は不明、0は在庫なしです。</p>
+<div id="stockTools">
+<label id="sortCandyLabel">並び順
+<select id="sortCandy">
+<option value="dex">図鑑番号順</option>
+<option value="kana">名前順</option>
+<option value="desc">所持数が多い順</option>
+<option value="asc">所持数が少ない順</option>
+</select></label>
+<button id="fillZero">不明を0個にする</button>
+</div>
+<p id="manualHint"><span id="manualStatus" role="status">手入力は自動保存。</span>空欄は不明、0は在庫なしです。</p>
 <div id="stockRows"></div></dialog>
+<dialog id="zeroDialog" aria-labelledby="zeroTitle">
+<h2 id="zeroTitle">不明のアメを0個にする</h2>
+<p>選んだ種類の空欄だけを「在庫なし」として保存します。入力済みの個数は変わりません。</p>
+<label><input type="checkbox" id="zeroPokemon">ポケモンのアメ <span></span></label>
+<label><input type="checkbox" id="zeroOther">ばんのう・タイプ <span></span></label>
+<div class="stockBar"><button onclick="$('zeroDialog').close()">キャンセル</button>
+<button class="primary" id="zeroApply"></button></div>
+</dialog>
 <dialog id="candyReview" aria-labelledby="reviewTitle">
 <h2 id="reviewTitle">読み取り結果の確認</h2>
-<p>画像と照らし合わせて名前と個数を修正できます。チェックした行だけを上書きします。赤い行は要確認です。</p>
+<p>画像と照らし合わせて名前と個数を修正できます。チェックした行だけを上書きします。要確認の行は先頭に赤く表示します。</p>
 <div class="stockBar"><button onclick="$('candyReview').close()">キャンセル</button>
 <button id="scanApply" class="primary">在庫に反映</button></div>
 <p id="scanNotice"></p><p id="scanStats" role="status"></p>
@@ -336,8 +354,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=080"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=090"></script>
-<script src="./app.js?v=090"></script>
-<script src="./announcements.js?v=091dev1"></script>
-<script src="./candy-reader.js?v=091dev1"></script>
-<script src="./candy-ui.js?v=091dev1"></script>
+<script src="./app.js?v=091dev2"></script>
+<script src="./announcements.js?v=091dev2"></script>
+<script src="./candy-reader.js?v=091dev2"></script>
+<script src="./candy-ui.js?v=091dev2"></script>
 </html>

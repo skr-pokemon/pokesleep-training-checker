@@ -356,28 +356,51 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.locator("#stockRows label:visible input").first.fill("8")
         p.click("#pokemonTab")
         assert p.locator("#stockRows label:visible").count() == 109
-        upload = """async () => {
+        upload = """async mode => {
           const files = new DataTransfer()
-          for(const [i,labels] of [
-            ['コイル','ワニノコ','ルカリオ','バリヤード'],
-            ['コイル','ピカチュウ']
-          ].entries()){
-            const c=document.createElement('canvas')
-            c.width=1000;c.height=2000
-            const t=c.getContext('2d')
-            t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
-            t.textAlign='center'
-            labels.forEach((name,j)=>{
-              const x=148+231*j,y=i?340:570
-              t.fillStyle='#444';t.font='bold 24px sans-serif'
-              t.fillText(name,x,y);t.fillText('のアメ',x,y+30)
-              if(i || j!==1){
-                t.font='bold 27px Arial';t.fillStyle='#672f10'
-                t.fillText(['x123','x1,234','x56','x7'][j],x+53,y-60,80)
-              }
-            })
-            const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.87))
-            files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
+          if (mode !== 'tools') {
+            for(const [i,labels] of [
+              ['コイル','ワニノコ','ルカリオ','バリヤード'],
+              ['コイル','ピカチュウ']
+            ].entries()){
+              const c=document.createElement('canvas')
+              c.width=1000;c.height=2000
+              const t=c.getContext('2d')
+              t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
+              t.textAlign='center'
+              labels.forEach((name,j)=>{
+                const x=148+231*j,y=i?340:570
+                t.fillStyle='#444';t.font='bold 24px sans-serif'
+                t.fillText(name,x,y);t.fillText('のアメ',x,y+30)
+                if(i || j!==1){
+                  t.font='bold 27px Arial';t.fillStyle='#672f10'
+                  t.fillText(['x123','x1,234','x56','x7'][j],x+53,y-60,80)
+                }
+              })
+              const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.87))
+              files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
+            }
+          }
+          if (mode !== 'pokemon') {
+            const keys=itemKeys.filter(k=>!families.includes(k))
+            for(let i=0;i<(mode === "mixed" ? 5 : keys.length);i+=5){
+              const c=document.createElement('canvas')
+              c.width=1015;c.height=2048
+              const t=c.getContext('2d')
+              t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
+              keys.slice(i,i+5).forEach((key,j)=>{
+                const u=key.startsWith('ばんのう'), y=360+j*295
+                const text=key.slice(0,-1)+(u?'アメ':'タイプのアメ')+key.at(-1)
+                t.font='bold 38px sans-serif';t.fillStyle='#454545'
+                t.fillText(text,318,y+15)
+                t.font='bold 27px sans-serif';t.fillStyle='#797979'
+                t.fillText('ポケモンのアメ x25',318,y+76)
+                t.fillStyle='#6a3011';t.font='bold 28px Arial'
+                if(i+j!==2)t.fillText('x'+(i+j+1),181,y+(u?120:141)+10)
+              })
+              const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))
+              files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
+            }
           }
           if (innerWidth > 1000) {
             const zone=$('scanPanel')
@@ -392,19 +415,20 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             $('candyImages').dispatchEvent(new Event('change'))
           }
         }"""
-        p.evaluate(upload)
+        p.evaluate(upload, 'pokemon')
         p.wait_for_selector("#candyReview[open]")
         assert p.locator(".scanRow").count() == 6
         assert p.locator(".needsCheck").count() == 3
+        assert p.locator(".scanRow:nth-child(-n+3).needsCheck").count() == 3
         assert p.evaluate("inventory.リオル===null")
-        p.get_by_text("キャンセル",exact=True).click()
+        p.get_by_role("button",name="キャンセル",exact=True).click()
         assert p.evaluate("inventory.リオル===null")
-        p.evaluate(upload)
+        p.evaluate(upload, 'pokemon')
         p.wait_for_selector("#candyReview[open]")
         assert p.evaluate("$('candyReview').scrollWidth <= $('candyReview').clientWidth")
         p.locator('.scanRow input[type=text]').nth(1).fill("42")
         p.locator('.scanRow input[type=checkbox]').first.check()
-        assert p.locator('.scanRow input[type=checkbox]').nth(4).is_disabled()
+        assert p.locator('.scanRow input[type=checkbox]').nth(2).is_disabled()
         p.click("#scanApply")
         assert p.evaluate("inventory.ばんのうS===8")
         p.reload()
@@ -412,54 +436,52 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         # 「どうぐ」画面。説明文の交換数と左側の在庫を区別する。
         p.evaluate("openStock()")
         p.click("#otherTab")
-        tools_upload = """async () => {
-          const files=new DataTransfer()
-          const keys=itemKeys.filter(k=>!families.includes(k))
-          for(let i=0;i<keys.length;i+=5){
-            const c=document.createElement('canvas')
-            c.width=1015;c.height=2048
-            const t=c.getContext('2d')
-            t.fillStyle='white';t.fillRect(0,0,c.width,c.height)
-            keys.slice(i,i+5).forEach((key,j)=>{
-              const u=key.startsWith('ばんのう'), y=360+j*295
-              const text=key.slice(0,-1)+(u?'アメ':'タイプのアメ')+key.at(-1)
-              t.font='bold 38px sans-serif';t.fillStyle='#454545'
-              t.fillText(text,318,y+15)
-              t.font='bold 27px sans-serif';t.fillStyle='#797979'
-              t.fillText('ポケモンのアメ x25',318,y+76)
-              t.fillStyle='#6a3011';t.font='bold 28px Arial'
-              if(i+j!==2)t.fillText('x'+(i+j+1),181,y+(u?120:141)+10)
-            })
-            const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))
-            files.items.add(new File([blob],i+'.jpg',{type:'image/jpeg'}))
-          }
-          if (innerWidth > 1000) {
-            const zone=$('scanPanel')
-            for (const type of ['dragover','drop']) {
-              const event=new DragEvent(type,{dataTransfer:files,bubbles:true,cancelable:true})
-              zone.dispatchEvent(event)
-              if (!event.defaultPrevented || zone.classList.contains('dragging') !== (type==='dragover'))
-                throw Error('drop feedback')
-            }
-          } else {
-            $('candyImages').files=files.files
-            $('candyImages').dispatchEvent(new Event('change'))
-          }
-        }"""
-        p.evaluate(tools_upload)
+        # 2種類の画像から一度の確定で両方の在庫を更新する。
+        p.evaluate(upload, 'mixed')
+        p.wait_for_selector("#candyReview[open]")
+        assert p.locator(".scanRow").count() == 11
+        assert p.locator(".scanRow:nth-child(-n+4).needsCheck").count() == 4
+        p.locator(".scanRow select").evaluate_all("""selects=>{
+            const row=selects.find(s=>s.value==='ピカチュウ').parentNode
+            const count=row.querySelector('input[type=text]')
+            count.value='1200'
+            count.dispatchEvent(new Event('input'))
+        }""")
+        p.click('#scanApply')
+        assert p.evaluate("inventory.ばんのうS===1 && inventory.ピカチュウ===1200 && inventory.コイル===123")
+        p.click("#pokemonTab")
+        p.evaluate(upload, 'tools')
         p.wait_for_selector("#candyReview[open]")
         tools = p.evaluate("""()=>Array.from(document.querySelectorAll('.scanRow'),r=>[
           r.querySelector('select').value,r.querySelector('input[type=text]').value,
           r.querySelector('input[type=checkbox]').checked])""")
         keys = p.evaluate("itemKeys.filter(k=>!families.includes(k))")
-        assert tools == [[k, str(i+1) if i!=2 else '', i!=2] for i,k in enumerate(keys)], tools
-        assert p.evaluate("inventory.ばんのうS===8")
+        expected = [[k, str(i+1) if i!=2 else '', i!=2] for i,k in enumerate(keys)]
+        assert tools == sorted(expected, key=lambda row: row[2]), tools
+        assert p.evaluate("inventory.ばんのうS===1")
         p.click("#scanApply")
         p.reload()
         assert p.evaluate("inventory.ばんのうS===1 && inventory.ばんのうL===null && inventory.コイル===123")
         p.evaluate("openStock()")
+        order = """Array.from(document.querySelectorAll('#stockRows label:not([hidden])'),r=>r.firstChild.textContent)"""
+        assert p.evaluate(order)[:3] == ['フシギダネ','ヒトカゲ','ゼニガメ']
+        p.select_option('#sortCandy','kana')
+        assert p.evaluate(order)[0] == 'アーボ'
+        p.select_option('#sortCandy','desc')
+        assert p.evaluate(order)[0] == 'ピカチュウ'
+        p.select_option('#sortCandy','asc')
+        assert p.evaluate(order)[0].startswith('バリヤード')
+        p.click('#otherTab')
+        assert p.evaluate(order)[:7] == ['ばんのうS','ばんのうM','ばんのうL','ノーマルS','ノーマルM','ほのおS','ほのおM']
+        p.click('#fillZero')
+        assert p.is_checked('#zeroOther') and not p.is_checked('#zeroPokemon')
+        p.keyboard.press('Escape')
+        assert p.evaluate('inventory.ばんのうL===null')
+        p.click('#fillZero')
+        p.click('#zeroApply')
+        assert p.evaluate('inventory.ばんのうL===0 && inventory.ばんのうS===1 && inventory.フシギダネ===null')
         p.click("#csvTab")
-        assert not p.is_visible("#stockRows") and not p.is_visible("#scanPanel")
+        assert not p.is_visible("#stockRows") and p.is_visible("#scanPanel")
         for ext, sep in [('csv',','),('tsv','\t')]:
             p.once('dialog', lambda d: d.accept())
             p.set_input_files('#stockFile', dict(name='stock.'+ext, mimeType='text/plain',

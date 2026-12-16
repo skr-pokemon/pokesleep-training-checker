@@ -50,7 +50,8 @@ fixture = """async ([width,height,ratio,other,marker,format]) => {
   const footer=top+1130
   t.fillStyle='#f7b64c'; t.fillRect(0,footer,1000,height/scale-footer)
   const file=await new Promise(r=>c.toBlob(r,format,.9))
-  const rows=await CandyReader.read(file,other)
+  const rows=await CandyReader.read(file)
+  if (rows.some(r=>r.other!==other)) throw Error("wrong tab")
   return rows.map(r=>[r.key,r.count])
 }"""
 with sync_playwright() as pw:

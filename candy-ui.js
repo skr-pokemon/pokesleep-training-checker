@@ -1,12 +1,43 @@
+// 表示順だけを変更し、保存・CSV・入力IDに使うitemKeysは固定する。
+const candyDex = new Map()
+for (const [id, [name]] of Object.entries(db)) {
+  const number = Number(id) % 4096
+  if (!candyDex.has(name)) candyDex.set(name, number)
+  const key = family(number)
+  if (key && !candyDex.has(key)) candyDex.set(key, number)
+}
+const specialCandies = ['ばんのうS', 'ばんのうM', 'ばんのうL',
+  ...berryDex.flatMap(berry => {
+    const type = types[berries.indexOf(berry)]
+    return [type + 'S', type + 'M']
+  })]
+function updateCandyTools(manual = false) {
+  $('fillZero').disabled = !itemKeys.some(k => inventory[k] == null)
+  // 手入力中に次の入力欄が動かないよう、タブ・並び順変更と一括更新で並べ直す。
+  if (manual || !$('csvPanel').hidden) return
+  const other = $('otherTab').getAttribute('aria-pressed') === 'true'
+  const sort = $('sortCandy').value
+  const keys = other ? specialCandies : [...families].sort((a, b) => {
+    const x = CandyReader.label(a), y = CandyReader.label(b)
+    if (sort === 'kana') return x.localeCompare(y, 'ja')
+    if (sort === 'asc' || sort === 'desc') {
+      const diff = Number(inventory[a] == null) - Number(inventory[b] == null)
+      if (diff) return diff
+      if (inventory[a] !== inventory[b])
+        return (inventory[a] - inventory[b]) * (sort === 'asc' ? 1 : -1)
+    }
+    return candyDex.get(x) - candyDex.get(y) || x.localeCompare(y, 'ja')
+  })
+  $('stockRows').append(...keys.map(k => $('inv' + itemKeys.indexOf(k)).parentElement))
+}
+$('sortCandy').onchange = () => updateCandyTools()
+
 function stockTab(tab) {
   const other = tab === 'other',
     csv = tab === 'csv'
-  $('scanPanel').hidden = $('manualHint').hidden = $('stockRows').hidden = csv
+  $('stockTools').hidden = $('manualHint').hidden = $('stockRows').hidden = csv
   $('csvPanel').hidden = !csv
-  $('scanMsg').textContent = ''
-  $('scanHint').textContent = other
-    ? 'バッグの「どうぐ」で、アメの名前と左の所持数が見えるスクショを、上部のタブを含めて選んでください。複数枚選べます。'
-    : '「ポケモンのアメ」の4列が見えるスクショを、上部のタブを含めて選んでください。複数枚選べます。'
+  $('sortCandyLabel').hidden = other || csv
   for (const id of ['pokemon', 'other', 'csv']) $(id + 'Tab').setAttribute('aria-pressed', id === tab)
   itemKeys.forEach((key, i) => {
     const row = $('inv' + i).parentElement
@@ -16,7 +47,40 @@ function stockTab(tab) {
       row.firstChild.textContent = name === key ? key : name + '（' + key + '）'
     }
   })
+  updateCandyTools()
 }
+
+;(() => {
+  const dialog = $('zeroDialog')
+  const groups = [[$('zeroPokemon'), families], [$('zeroOther'), specialCandies]]
+  const missing = keys => keys.filter(k => inventory[k] == null)
+  const selected = () => groups.flatMap(([box, keys]) => box.checked ? missing(keys) : [])
+  function summary() {
+    const count = selected().length
+    $('zeroApply').disabled = !count
+    $('zeroApply').textContent = count + '件を0個にする'
+  }
+  $('fillZero').onclick = () => {
+    const active = $('pokemonTab').getAttribute('aria-pressed') === 'true' ? families : specialCandies
+    for (const [box, keys] of groups) {
+      const count = missing(keys).length
+      box.nextElementSibling.textContent = count + '件'
+      box.disabled = !count
+      box.checked = !!count && keys === active
+    }
+    summary()
+    dialog.showModal()
+  }
+  dialog.onchange = summary
+  $('zeroApply').onclick = () => {
+    const keys = selected()
+    if (!keys.length) return
+    updateStock(keys.map(k => [k, 0]))
+    dialog.close()
+    $('scanMsg').textContent = keys.length + '件を0個にしました。' + $('storeMsg').textContent
+    $('stock').scrollTop = 0
+  }
+})()
 
 ;(() => {
   const review = $('candyReview'),
@@ -69,7 +133,7 @@ function stockTab(tab) {
     const [check, crop, key, count, info] = row.children
     crop.append(result.clip)
     key.add(new Option('名前を選択', ''))
-    for (const k of other ? itemKeys.filter((k) => !families.includes(k)) : names) {
+    for (const k of other ? specialCandies : names) {
       const n = CandyReader.label(k)
       key.add(new Option(n === k ? n : n + '（' + k + '）', k))
     }
@@ -99,27 +163,28 @@ function stockTab(tab) {
     const chosen = entries.filter((e) => e.check.checked)
     if (!chosen.length) return
     updateStock(chosen.map(({ key, count }) => [key.value, Number(count.value)]))
+    const pokemon = chosen.filter(e => families.includes(e.key.value)).length
+    if (!pokemon || pokemon === chosen.length || !$('csvPanel').hidden)
+      stockTab(pokemon ? 'pokemon' : 'other')
     review.close()
     msg.textContent = chosen.length + '件を反映しました。' + $('storeMsg').textContent
     $('stock').scrollTop = 0
   }
   for (const id of ['pokemonTab', 'otherTab', 'csvTab'])
     $(id).addEventListener('click', () => {
-      job++
       stockSession++
     })
   $('stock').addEventListener('close', () => {
     job++
   })
   imageInput($('candyImages'), $('scanPanel'), msg, async files => {
-    const other = $('otherTab').getAttribute('aria-pressed') === 'true'
     const id = ++job
     const results = []
     let failed = 0
     for (const [i, file] of files.entries()) {
       msg.textContent = '読み取り中… ' + (i + 1) + ' / ' + files.length + ' 枚'
       try {
-        const rows = await CandyReader.read(file, other)
+        const rows = await CandyReader.read(file)
         if (!rows.length) failed++
         results.push(...rows)
       } catch {
@@ -128,13 +193,10 @@ function stockTab(tab) {
       if (id !== job || !$('stock').open) return
     }
     msg.textContent = failed
-      ? failed +
-        '枚を読み取れませんでした。バッグの' +
-        (other ? '「どうぐ」' : '「ポケモンのアメ」') +
-        '画面を切り抜かずにお試しください。'
+      ? failed + '枚を読み取れませんでした。「ポケモンのアメ」か「どうぐ」の画面を切り抜かずにお試しください。'
       : ''
     if (!results.length) return
-    for (const r of results) add(r, other)
+    for (const r of results) add(r, r.other)
     const seen = new Set()
     for (const e of entries) {
       if (!e.key.value) continue
@@ -147,6 +209,9 @@ function stockTab(tab) {
     }
     $('scanNotice').textContent = msg.textContent
     update()
+    // 初回だけ要確認を上に集め、修正中は位置を固定する。
+    list.replaceChildren(...[...list.children].sort((a,b) =>
+      Number(b.classList.contains('needsCheck')) - Number(a.classList.contains('needsCheck'))))
     review.showModal()
     review.scrollTop = 0
   })

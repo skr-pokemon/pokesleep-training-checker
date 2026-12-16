@@ -1407,17 +1407,19 @@ function openStock() {
     )
     .join('')
   $('stockMsg').textContent = $('scanMsg').textContent = $('stockFile').value = ''
+  $('manualStatus').textContent = '手入力は自動保存。'
   stockTab('pokemon')
   $('stock').showModal()
   $('stock').scrollTop = 0
 }
-function updateStock(changes) {
+function updateStock(changes, manual = false) {
   for (const [key, value] of changes) {
     inventory[key] = value
     const input = $('inv' + itemKeys.indexOf(key))
     input.value = value ?? ''
     input.parentElement.classList.toggle('warn', value === null)
   }
+  updateCandyTools(manual)
   refresh()
   persist5()
 }
@@ -1426,11 +1428,11 @@ $('stockRows').onchange = (event) => {
   const key = itemKeys[Number(input.id.slice(3))]
   if (!input.validity.valid || !Number.isSafeInteger(Number(input.value))) {
     input.value = inventory[key] ?? ''
-    $('scanMsg').textContent = '0以上の整数を入力してください。変更を取り消しました。'
+    $('manualStatus').textContent = '0以上の整数を入力してください。変更を取り消しました。'
     return
   }
-  updateStock([[key, input.value === '' ? null : Number(input.value)]])
-  $('scanMsg').textContent = $('storeMsg').textContent || '保存しました。'
+  updateStock([[key, input.value === '' ? null : Number(input.value)]], true)
+  $('manualStatus').textContent = $('storeMsg').textContent || '保存しました。'
 }
 function saveStock() {
   download([['系統', '所持数'], ...Object.entries(inventory)], 'アメ在庫')

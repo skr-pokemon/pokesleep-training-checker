@@ -136,8 +136,8 @@ const CandyReader = (() => {
   }
   // 「どうぐ」の見出しを名称・共通部分・サイズに分けて照合。
   // 右側の説明文には交換個数もあるので、所持数は左のバッジに限定する。
-  function scanItems(c, gray, brown, bounds) {
-    const rows = []
+  let itemWords
+  function prepareItems() {
     const dict = (texts, digit = false) =>
       texts.map((text) => ({
         text,
@@ -148,6 +148,12 @@ const CandyReader = (() => {
     const names = dict(['ばんのう', ...types]),
       sizes = dict(['S', 'M', 'L'], true)
     const endings = dict(['アメ', 'タイプのアメ'])
+    return { names, sizes, endings }
+  }
+  function scanItems(c, gray, brown, bounds) {
+    const rows = []
+    itemWords ??= prepareItems()
+    const { names, sizes, endings } = itemWords
     for (const [top, h] of bands(gray, 295, 0, 550, gray.h, false, 6)) {
       if (h < 27 || h > 43) continue
       const cols = bands(gray, 295, top, 550, h, true, 1)
@@ -197,7 +203,7 @@ const CandyReader = (() => {
   }
   // 幅1000の縮小画像からバッグの表示範囲を推定する。端末名や解像度には依存しない。
   // 選択タブの下線は基準幅の約31%、一覧の区切り線は約90〜91%。
-  function bagLayout(ctx, other) {
+  function bagLayout(ctx) {
     const h = ctx.canvas.height
     const pixels = ctx.getImageData(0,0,1000,h).data
     const rules = []
@@ -216,9 +222,10 @@ const CandyReader = (() => {
           }
           if (y<h*0.38 && orange>=155 && orange<=320) {
             const width = orange/0.31
-            const expected = 500 + (other ? 0 : width*0.306)
-            if (Math.abs(center-expected)<16 && (!tab || width>tab.width))
-              tab = {width, y}
+            // 選択中の下線は左から「食材」「どうぐ」「ポケモンのアメ」。
+            const slot = Math.round((center - 500) / (width * 0.306))
+            if (Math.abs(slot) <= 1 && Math.abs(center - 500 - slot*width*0.306)<16 &&
+                (!tab || width>tab.width)) tab = {width, y, slot}
           }
           orange = 0
         }
@@ -238,13 +245,13 @@ const CandyReader = (() => {
     const lengths = rules.filter(r=>r.y>(tab?.y ?? 0)+10).map(r=>r.length).sort((a,b)=>a-b)
     const median = lengths[Math.floor(lengths.length/2)]
     const repeated = lengths.filter(n=>Math.abs(n-median)<=6).length>=2
-    const measured = repeated ? median/(other?0.912:0.902) : tab?.width
+    const measured = repeated ? median/(tab ? (tab.slot === 0 ? 0.912 : 0.902) : 0.907) : tab?.width
     // 余白が小さいスマホは従来の座標を維持する。
     const width = measured && measured<970 && measured>=500 ? measured : 1000
-    return {width, top:tab ? tab.y+6 : 0, bottom}
+    return {width, slot:tab?.slot, top:tab ? tab.y+6 : 0, bottom}
   }
 
-  function scan(image, other) {
+  function scan(image) {
     prepare()
     const ratio = image.naturalHeight / image.naturalWidth
     const height = Math.round(1000*ratio)
@@ -253,7 +260,8 @@ const CandyReader = (() => {
     preview.fillStyle = 'white'
     preview.fillRect(0,0,1000,height)
     preview.drawImage(image,0,0,1000,height)
-    const {width,top,bottom} = bagLayout(preview,other)
+    const {width,top,bottom,slot} = bagLayout(preview)
+    if (slot === -1) return []
     const h = Math.round(height*1000/width)
     if (h>5000) throw Error('画像の縦横比を確認してください')
     let c = preview
@@ -270,9 +278,17 @@ const CandyReader = (() => {
     c.fillRect(0,0,1000,bounds.start)
     c.fillRect(0,bounds.end,1000,h)
     const gray = mask(c),
-      brown = mask(c, true),
-      rows = []
-    if (other) return scanItems(c, gray, brown, bounds)
+      brown = mask(c, true)
+    // タブが見切れたときだけ両方の文字配置を検査。両方に一致した画像は保留。
+    const items = slot === 1 ? [] : scanItems(c, gray, brown, bounds)
+    if (slot === 0 || items.length) {
+      if (slot == null && scanPokemon(c, gray, brown, bounds).length) return []
+      return items.map(row => ({ ...row, other: true }))
+    }
+    return scanPokemon(c, gray, brown, bounds)
+  }
+  function scanPokemon(c, gray, brown, bounds) {
+    const h = gray.h, rows = []
     for (const center of [148, 379, 610, 842]) {
       const lines = bands(gray, center - 79, 0, 158, h, false, 4)
       for (const [top, len] of lines) {
@@ -287,18 +303,18 @@ const CandyReader = (() => {
         const count = quantity(brown, center, top - 79, bounds)
         const clip = canvas(196, 133)
         clip.drawImage(c.canvas, center - 80, top - 103, 196, 133, 0, 0, 196, 133)
-        rows.push({ key, count, top, center, clip: clip.canvas, uncertain: r.score < 0.36 || r.gap < 0.045 })
+        rows.push({ other: false, key, count, top, center, clip: clip.canvas, uncertain: r.score < 0.36 || r.gap < 0.045 })
       }
     }
     return rows.sort((a, b) => Math.abs(a.top - b.top) < 8 ? a.center - b.center : a.top - b.top)
   }
-  async function read(file, other = false) {
+  async function read(file) {
     const url = URL.createObjectURL(file)
     try {
       const image = new Image()
       image.src = url
       await image.decode()
-      return scan(image, other)
+      return scan(image)
     } finally {
       URL.revokeObjectURL(url)
     }

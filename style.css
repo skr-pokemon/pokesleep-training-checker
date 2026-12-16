@@ -563,7 +563,7 @@ button.danger:hover {
 
 /* アメ在庫と画像取込 */
 #stockRows label[hidden] { display:none }
-#stockRows label { border-radius:8px; font-size:13px }
+#stockRows label { border-radius:8px; font-size:13px; white-space:normal; min-width:0 }
 .stockTabs,.stockBar {display:flex;gap:6px;align-items:center;justify-content:space-between}
 .stockTabs {padding:4px;background:#eef4f3;border-radius:12px;margin:16px 0}
 .stockTabs button {flex:1;padding:9px 2px;background:transparent;border:0}
@@ -899,3 +899,12 @@ footer { margin-top: 20px }
   #foods .itemLabel { white-space:normal; padding-left:18px; text-indent:-18px }
   #foods :is(th,td):last-child { width:4.5em; white-space:normal }
 }
+
+#stockTools:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#sortCandyLabel:not([hidden]), #zeroDialog label {display:flex;align-items:center;gap:6px}
+#sortCandy {width:auto;font-size:16px}
+#stockTools, #manualHint, #scanHint {font-size:14px}
+#zeroDialog label {padding:12px 0;border-bottom:1px solid #dbe6e4}
+#zeroDialog input {width:20px;height:20px;accent-color:#177566}
+#zeroDialog span {margin-left:auto}
+#zeroApply:disabled,#fillZero:disabled {opacity:.5}
