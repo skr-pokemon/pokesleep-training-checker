@@ -43,3 +43,11 @@
 !/announcements.js
 !/parameters.js
 !/check_parameters.py
+
+!/AGENTS.md
+!/DESIGN.md
+!/CI-HANDOFF.md
+!/.github/
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/change.md
+!/.github/pull_request_template.md
