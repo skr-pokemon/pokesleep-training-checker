@@ -157,7 +157,8 @@ def test(page, args, expected, numeric=None):
     else:
         page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
     page.wait_for_function(
-        "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)"
+        "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)",
+        timeout=30000,
     )
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
