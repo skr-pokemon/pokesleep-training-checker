@@ -19,7 +19,7 @@
 - [nitoyon 氏の公開形式](https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts)
 - [ポケモンの一覧](https://wikiwiki.jp/poke_sleep/ポケモンの一覧)
 - [育成/進化/進化区分](https://wikiwiki.jp/poke_sleep/育成/進化/進化区分)（進化に必要なアメ数の区分。2026年12月16日確認）
-- [Game8 進化の方法と条件](https://game8.jp/pokemonsleep/542477)（進化先ごとの必要アメ数の一覧。2026年12月16日確認）
+- [Game8 進化の方法と条件](https://game8.jp/pokemonsleep/542477)（進化先ごとの必要アメ数と進化可能レベルの一覧。2026年12月16日に全119エッジ照合）
 - [育成/レベル](https://wikiwiki.jp/poke_sleep/育成/レベル)
 - [育成/経験値タイプ](https://wikiwiki.jp/poke_sleep/育成/経験値タイプ)
 - [メインスキル](https://wikiwiki.jp/poke_sleep/メインスキル)

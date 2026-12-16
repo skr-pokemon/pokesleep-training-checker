@@ -63,6 +63,7 @@ function parse(line, i, evo, limit = null) {
   const evolution = evo ? evolutionTargets.get(id + 4096 * f) : null
   const steps = evolution?.steps || 0
   const evoCandy = evolution?.candy || 0
+  const evoSteps = evolution?.evo || []
   let [name, d, b, A, B, C, s, t] = evolution ? db[evolution.final] : orig
   let food = d === '食材',
     berry = d === 'きのみ',
@@ -171,6 +172,7 @@ function parse(line, i, evo, limit = null) {
     max,
     steps,
     evoCandy,
+    evoSteps,
     future,
     need: Math.max(0, max - S - steps - future),
     mint,
@@ -185,7 +187,8 @@ const demandFor = (r) =>
     : /かけら|サポート|単体回復|カバー/.test(r)
       ? 0.69
       : 0.82
-// アメ累計 c には残り進化分（p.evoCandy）を含む。進化消費にはブーストも
+// アメ累計 c には、その到達Lvで進化可能になる残り進化分（evo）を含む。
+// レベル条件のない進化（レベル0）は全行に含む。進化消費にはブーストも
 // ゆめのかけらも効かないため、boosted と h はレベル上げ分だけで計算する。
 function pricing(p, limit = cfg.limit) {
   let c = 0,
@@ -200,7 +203,8 @@ function pricing(p, limit = cfg.limit) {
     rest = (n + 2 * b) * unit - req
     c += n + b
     h += (n + b * cfg.multi) * sh[l]
-    a.push({ l, c: c + (p.evoCandy || 0), h, boosted: Math.min(c, limit) })
+    const evo = (p.evoSteps || []).reduce((sum, [level, candy]) => sum + (level <= l ? candy : 0), 0)
+    a.push({ l, c: c + evo, evo, h, boosted: Math.min(c, limit) })
   }
   return a
 }

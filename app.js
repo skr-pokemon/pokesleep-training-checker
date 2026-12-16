@@ -1168,7 +1168,7 @@ function show(i, full = false) {
     p.goal +
     '　' +
     (p.end
-      ? fmt(p.end.c) + '個' + (p.evoCandy ? '（うち進化 ' + p.evoCandy + '個）' : '') + ' / ゆめのかけら ' + fmt(p.end.h)
+      ? fmt(p.end.c) + '個' + (p.end.evo ? '（うち進化 ' + p.end.evo + '個）' : '') + ' / ゆめのかけら ' + fmt(p.end.h)
       : '維持') +
     '</h3><p>' +
     candyDot(p.fam) + p.fam +
@@ -1197,7 +1197,7 @@ function show(i, full = false) {
         [600, 900, 1080, 1320][p.type] +
         ' ／ 現在Lv内のEXPは0。' +
         (p.evoCandy
-          ? 'アメ累計には進化分' + p.evoCandy + '個を含みます。進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です。'
+          ? 'アメ累計の進化分（最大' + p.evoCandy + '個）は進化可能レベル到達行から加算します（レベル条件のない進化は全行に含みます）。進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です。'
           : '進化分のアメはありません。') +
         '</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
       : '')
@@ -1338,7 +1338,7 @@ function allocate() {
         x.l +
         '</td><td>' +
         fmt(x.c) +
-        (p.evoCandy ? '<br><small>うち進化 ' + p.evoCandy + '</small>' : '') +
+        (x.evo ? '<br><small>うち進化 ' + x.evo + '</small>' : '') +
         '</td><td>' +
         x.boosted +
         '</td><td>' +

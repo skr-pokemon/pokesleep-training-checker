@@ -67,12 +67,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.reload()
             assert p.evaluate("[all[0].keepForm,all[0].b,all[0].pick]") == [keep,berry,berry]
             assert p.evaluate("roleGroups(all,true).get(all[0].b).length") == 1
-        # #28 進化分アメの内訳表示（ポッチャマは40+80=120個）。
+        # #28 進化分アメの内訳表示。ポッチャマLv.15は1回目（Lv.12）到達済みで、
+        # 2回目（Lv.27）から合計120個になる。
         assert p.evaluate("all[0].evoCandy") == 120
+        assert p.evaluate("[all[0].choices.find(x=>x.l===26).evo,all[0].choices.find(x=>x.l===27).evo]") == [40, 120]
         p.locator('#list button').first.click()
         p.get_by_text("詳しい計算を見る", exact=True).click()
         info = p.inner_text("#info")
-        assert "うち進化 120個" in info and "アメ累計には進化分120個を含みます" in info
+        assert "うち進化 120個" in info and "進化分（最大120個）は進化可能レベル到達行から加算します" in info
         assert "進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です" in info
         p.click("#x")
         p.evaluate("inventory[all[0].fam]=1000; document.getElementById('shards').value=''; refresh(); allocate()")

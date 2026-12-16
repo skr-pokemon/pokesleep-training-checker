@@ -70,12 +70,27 @@ for(const path of evolutionPaths) for(const [i,key] of path.entries()){
 }
 assert.equal(all.find(x=>x.id===393).kind,'はがね')
 assert.equal(all.find(x=>x.id===133&&!x.f).steps,0)
-// #28 進化アメ数：全119エッジに値があり、最終形には無い。
+// #28 進化アメ数と進化可能レベル：全119エッジに値があり、最終形には無い。
+// レベル0はレベル条件なし（アイテム・睡眠時間等の条件のみ）。
 assert.equal(Object.keys(evolutionCandy).length,119)
+assert.equal(Object.keys(evolutionLevel).length,119)
 for(const path of evolutionPaths){
- for(const key of path.slice(0,-1)) assert([20,40,80,100].includes(evolutionCandy[key]),String(key))
- assert(!(path.at(-1) in evolutionCandy),String(path.at(-1)))
+ for(const key of path.slice(0,-1)){
+  assert([20,40,80,100].includes(evolutionCandy[key]),String(key))
+  assert(Number.isInteger(evolutionLevel[key]) && (evolutionLevel[key]===0 || (evolutionLevel[key]>=5 && evolutionLevel[key]<=41)),String(key))
+ }
+ assert(!(path.at(-1) in evolutionCandy) && !(path.at(-1) in evolutionLevel),String(path.at(-1)))
 }
+assert.equal(evolutionLevel[1],12);assert.equal(evolutionLevel[2],24) // フシギダネ系
+assert.equal(evolutionLevel[172],0);assert.equal(evolutionLevel[25],0) // 睡眠時間・かみなりのいし
+assert.equal(evolutionLevel[439],12) // マネネ
+assert.equal(evolutionLevel[438],12) // ウソハチ
+assert.equal(evolutionLevel[360],11) // ソーナノ
+assert.equal(evolutionLevel[696],29) // チゴラス
+assert.equal(evolutionLevel[714],36) // オンバット
+assert.equal(evolutionLevel[627],41) // ワシボン
+assert.equal(evolutionLevel[16578],15) // ウパー(パルデア)
+assert.equal(evolutionLevel[29382],0) // バケッチャ(こだま)はつながりのヒモ
 assert(all.every(p=>p.steps>0 ? p.evoCandy>0 : p.evoCandy===0))
 const evoOf=id=>all.find(x=>x.id===id&&!x.f).evoCandy
 assert.equal(evoOf(1),120) // フシギダネ 40+80
@@ -93,33 +108,46 @@ assert.equal(evoOf(714),40) // オンバット→オンバーン（例外）
 assert.equal(evoOf(37),80) // ロコン→キュウコン（2進化相当）
 assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
 {
- // pricing() は進化分だけアメ累計が増え、ゆめのかけらとブースト数は不変。
+ // pricing() は進化可能レベル到達行から進化分を加算し、かけらとブースト数は不変。
+ // フシギダネ（Lv.10）：Lv.11は0、Lv.12〜23は40、Lv.24以降は120。
  const p=all.find(x=>x.id===1)
+ const evoAt=(rows,l)=>rows.find(x=>x.l===l).evo
  for(const limit of [0,10,1000]){
-  const withEvo=pricing(p,limit),without=pricing({...p,evoCandy:0},limit)
+  const withEvo=pricing(p,limit),without=pricing({...p,evoSteps:[]},limit)
   assert.equal(withEvo.length,without.length)
   withEvo.forEach((x,i)=>{
-   assert.equal(x.c-without[i].c,120)
+   assert.equal(x.evo,x.l<12?0:x.l<24?40:120)
+   assert.equal(x.c-without[i].c,x.evo)
    assert.equal(x.h,without[i].h)
    assert.equal(x.boosted,without[i].boosted)
   })
  }
+ // 現在Lvが進化可能レベルを超えていれば最初の行から含まれる。
+ assert.equal(evoAt(pricing({...p,L:20},10),21),40)
+ assert.equal(evoAt(pricing({...p,L:30},10),31),120)
+ // レベル条件なしの進化（ピチュー→ピカチュウ→ライチュウ）は全行に含まれる。
+ const pichu=all.find(x=>x.id===172)
+ assert(pricing(pichu,10).every(x=>x.evo===100))
+ // 最終進化形・分岐進化は加算0。
+ for(const id of [3,133]) assert(pricing(all.find(x=>x.id===id&&!x.f),10).every(x=>x.evo===0))
  // 「進化させない」・全体設定オフ（evo=false）では加算されない。
  const keep=parse(testBox[dex5.indexOf(1)],0,false)
  assert.equal(keep.evoCandy,0)
+ assert.deepEqual(keep.evoSteps,[])
  assert.equal(keep.steps,0)
- assert.deepEqual(pricing(keep,10).map(x=>x.c),pricing({...p,evoCandy:0},10).map(x=>x.c))
+ assert.deepEqual(pricing(keep,10).map(x=>x.c),pricing({...p,evoSteps:[]},10).map(x=>x.c))
  // 短期点の効率値（gain/(1+c/850+h/1100000)）は進化分で下がる。
  const cat=all.find(x=>x.id===10)
- assert(cat.choices.length && cat.choices.every(x=>x.value<x.gain/(1+(x.c-120)/850+x.h/1100000)))
+ assert(cat.choices.length && cat.choices.every(x=>x.evo===120 && x.value<x.gain/(1+(x.c-x.evo)/850+x.h/1100000)))
 }
-// 供給力評価を固定。v0.12.0（#28）で進化分アメをコストに含めたため、進化前個体の
-// アメ累計（+evoCandy）と短期点・総合点のみが変わる。長期点・目標Lv・かけらは不変を確認済み。
+// 供給力評価を固定。v0.12.0（#28）で進化分アメを進化可能レベル到達行から
+// コストに含めたため、進化前個体のアメ累計と短期点・総合点のみが変わる。
+// 長期点・目標Lv・かけらは不変を確認済み。
 assert.equal(opt.quick,0.30)
 const supplyHashes=[
- '52af967df88338257c28165f056b4c73aa11847392bc11094f5f9126cf9b7532',
- '99131bd34c41853145166b3103aef6dca7b0934fe6b3ea7d9946bf5426b37981',
- '07f6607cbb12a697a2aa18b94fe224948bbd0da745cd64ef81a94515d5d5be20'
+ '969c2fc0dc6a885e86ba8d9961402ec6b4ba40756b4a53e9781a8fa179a1cc52',
+ '56c3032225fd3c7eced2844f3fdc1fc236c4154b5564ac047b23b5b6ae268bae',
+ '4e8b503b94bea23473a2f0df6a99b353a8a2dae56c1280eb49968f18eecb1b11'
 ]
 // 旧版と同じ進化条件で既存の回帰テストを実行する。
 const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
@@ -127,9 +155,9 @@ const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
 // 全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
 // 旧条件（chainsのみ進化想定）でも #28 の進化分アメが費用と短期点に反映される。
 const expectedHashes=[
- '6002dc7b8f37fdda0be202b814e2b23391c512ce3a0bc3fbea90f84f87259cb8',
- 'c7133028feaa20a80d0aed600e18172dab6e5aa16a9baf7b3e4ede45771edfa5',
- '0e4823c253da0f6a6f276d1a374a7c989cb86f6295f7439b2dd5604e2dcefaf3'
+ '6890c56587e522980ae660570a091d3c7f76d978560594a71193e03e407492af',
+ 'c4029e86405a44561e8b6f51af854e7ad7a5618e9c0051b093efe4465c7fb2b8',
+ '08f5b8f16845a7edbeed90c53377c217c441951826b828d981f0efcb4832847a'
 ]
 assert.equal(all.length,257)
 assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
