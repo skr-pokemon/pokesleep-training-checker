@@ -6,7 +6,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=090dev1">
+<link rel="stylesheet" href="./style.css?v=090dev2">
 <div id="bubble" hidden role="tooltip"></div>
 <header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.9.0</span> 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
@@ -69,9 +69,27 @@
 <button id="roleBerry" aria-pressed="false">きのみ</button>
 </div>
 <div class="roleControls">
-<label>並び順<select id="roleSort"><option value="dex">図鑑順</option><option value="kana">五十音順</option></select></label>
-<label>絞り込み<select id="roleFilter"><option value="all">すべて</option><option value="empty">担当なし</option><option value="untrained">育成済みなし</option><option value="trained">育成済みあり</option><option value="selected">厳選終了</option><option value="open">厳選継続中</option></select></label>
+<label>並び順<select id="roleSort">
+<option value="dex">図鑑順</option><option value="kana">五十音順</option>
+<option value="asc">エナジー昇順</option><option value="desc">エナジー降順</option>
+</select></label>
+<div id="roleFilter">絞り込み
+<button id="filterToggle" aria-controls="filterMenu" aria-expanded="false" aria-label="絞り込み すべて">すべて</button>
+<div id="filterMenu" hidden>
+<fieldset><legend>育成状況</legend>
+<label><input type="checkbox" value="empty">担当なし</label>
+<label><input type="checkbox" value="untrained">育成済みなし</label>
+<label><input type="checkbox" value="trained">育成済みあり</label>
+</fieldset>
+<fieldset><legend>厳選状況</legend>
+<label><input type="checkbox" value="selected">厳選終了</label>
+<label><input type="checkbox" value="open">厳選継続中</label>
+</fieldset>
+<small>各項目で複数選べます。育成と厳選は両方に合うものを表示します。</small>
+<div><button id="filterClear">すべて解除</button><button id="filterClose" class="primary">閉じる</button></div>
+</div></div>
 </div>
+<small id="sortNote" hidden></small>
 <div class="roleOptions"><b>推定個数／日</b><label><input type="checkbox" id="roleAll"> 全個体を表示</label></div>
 <small>現在は今の姿、育成後は進化設定と育成上限（指定なしはLv.70）を反映した姿で比較します。名前を押すと詳細が開きます。</small>
 <details><summary>担当の見方</summary><p>食材・きのみ単位で絞り込みます。「育成済みなし」は担当がいて全員が育成途中の場合です。「厳選終了」は手動指定または条件達成の個体がいる場合で、それ以外は担当なしも含め「厳選継続中」です。上限到達と育成完了は別に判定します。</p><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
@@ -301,7 +319,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./species.js?v=evo1"></script>
 <script src="./special-food.js?v=food2"></script>
 <script src="./rates.js?v=food2"></script>
-<script src="./game-data.js?v=food2"></script>
+<script src="./game-data.js?v=090dev2"></script>
 <script src="./recipes.js?v=food2"></script>
 <script src="./box-record.js?v=food2"></script>
 <script src="./scoring.js?v=090dev1"></script>
@@ -310,8 +328,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./food-priority.js?v=090dev1"></script>
 <script src="./parameters.js?v=080"></script>
 <script src="./image-input.js?v=080"></script>
-<script src="./app.js?v=090dev1"></script>
-<script src="./announcements.js?v=090dev1"></script>
+<script src="./app.js?v=090dev2"></script>
+<script src="./announcements.js?v=090dev2"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>
 </html>

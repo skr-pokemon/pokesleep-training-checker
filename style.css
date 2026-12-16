@@ -855,10 +855,21 @@ footer { margin-top: 20px }
 #manual .limitField label { display:flex; align-items:center; gap:10px; margin:8px 0 }
 #manual #mLimit { width:6em }
 .roleBadge.limitBadge { background:#fff2d9; color:#824a03 }
-.roleControls { display:grid; grid-template-columns:1fr 1.25fr; gap:8px; margin-top:14px }
+.roleControls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; font-size:14px }
 .roleControls label { font-size:14px; min-width:0 }
-.roleControls select { display:block; width:100%; margin-top:4px; min-height:42px }
+.roleControls select { padding-inline:6px; font-size:14px; display:block; width:100%; margin-top:4px; min-height:42px }
 .roleTables td:nth-child(3) small { display:block; white-space:nowrap }
 .roleMissing { margin:14px 0; font-size:14px; color:#405d6e }
 .roleMissing ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr)); list-style:none; gap:4px 8px; padding:0; margin:6px 0 }
 .roleMissing li { background:#f1f5f6; border-radius:6px; padding:4px 6px; font-size:13px }
+
+#roleFilter { position:relative; min-width:0 }
+#filterToggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:42px; margin-top:4px; font-weight:400; color:inherit; padding:6px }
+#filterToggle::after { content:'▾' }
+#filterMenu { position:absolute; right:0; top:calc(100% + 4px); width:min(272px,80vw); max-height:60vh; overflow:auto; z-index:6; background:white; border:1px solid #cbdada; border-radius:12px; box-shadow:0 6px 24px #07303c29; padding:12px }
+#filterMenu fieldset { margin:0; border:0; padding:0 }
+#filterMenu legend { padding:0; font-weight:700; color:#166555 }
+#filterMenu label { display:flex; align-items:center; gap:8px; min-height:40px; cursor:pointer }
+#filterMenu > div { display:flex; justify-content:space-between; margin-top:10px }
+#rolesPanel .unitEnergy { display:block; font-size:12px; color:#176657; white-space:nowrap }
+#rolesPanel #sortNote:not([hidden]) { display:block; margin-top:6px }

@@ -6,6 +6,8 @@
 
 「厳選・育成」の図鑑順は [nitoyon 氏の公開データ](https://github.com/nitoyon/pokesleep-tool/blob/main/src/data/pokemons.ts) の IngredientNames と PokemonTypes の順を参考にしています。きのみは対応タイプの順です。ゲーム内の並びとの一致は未確認です。
 
+エナジー順の食材20種の基礎値は [PokemonRp.ts](https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonRp.ts) と [Serebii.net の食材一覧](https://www.serebii.net/pokemonsleep/ingredients.shtml) を照合しました。きのみは既存の berryBase（Lv.1）を使用します。
+
 ポケモンスリープ攻略・検証Wiki、Pokémon Sleep 公式ニュース、「個体値計算機 for ポケモンスリープ」の個体データ形式、RaenonX を参照先として記載しています。
 
 - [料理](https://wikiwiki.jp/poke_sleep/料理/レシピの一覧)

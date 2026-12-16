@@ -514,22 +514,22 @@ function roleRow(x,berry) {
 // 表示専用。計算で使う食材・きのみの配列は並べ替えない。
 const foodDex = 'ふといながねぎ あじわいキノコ とくせんエッグ ほっこりポテト とくせんリンゴ げきからハーブ マメミート モーモーミルク あまいミツ ピュアなオイル あったかジンジャー あんみんトマト リラックスカカオ おいしいシッポ ワカクサ大豆 ワカクサコーン めざましコーヒー ずっしりカボチャ つやつやアボカド ひとくちナッツ'.split(' ')
 const berryDex = 'ノーマル ほのお みず でんき くさ こおり かくとう どく じめん ひこう エスパー むし いわ ゴースト ドラゴン あく はがね フェアリー'.split(' ').map(t=>berries[types.indexOf(t)])
-function visibleRoles(groups,berry,sort,filter) {
+function visibleRoles(groups,berry,sort,filters) {
   const dex = berry ? berryDex : foodDex
+  const energy = berry ? berryBase : ingredientBase
   const order = key => dex.includes(key) ? dex.indexOf(key) : dex.length
   const kana = new Intl.Collator('ja')
+  const training = filters.filter(v=>['empty','trained','untrained'].includes(v))
+  const selection = filters.filter(v=>['open','selected'].includes(v))
   return [...groups].filter(([,list])=>{
-    const ready = list.some(x=>x.ready)
-    const selected = list.some(x=>x.manual || x.qualified)
-    switch (filter) {
-      case 'empty': return !list.length
-      case 'untrained': return list.length && !ready
-      case 'trained': return ready
-      case 'selected': return selected
-      case 'open': return !selected
-      default: return true
-    }
-  }).sort(([a],[b])=> (sort === 'kana' ? 0 : order(a)-order(b)) || kana.compare(a,b))
+    const stage = !list.length ? 'empty' : list.some(x=>x.ready) ? 'trained' : 'untrained'
+    const status = list.some(x=>x.manual || x.qualified) ? 'selected' : 'open'
+    return (!training.length || training.includes(stage)) && (!selection.length || selection.includes(status))
+  }).sort(([a],[b])=>{
+    if (sort === 'kana') return kana.compare(a,b)
+    const diff = sort === 'asc' ? energy[a]-energy[b] : sort === 'desc' ? energy[b]-energy[a] : 0
+    return diff || order(a)-order(b) || kana.compare(a,b)
+  })
 }
 function renderRoles(berry) {
   $('roleFood').setAttribute('aria-pressed',String(!berry))
@@ -538,6 +538,11 @@ function renderRoles(berry) {
   $('roleGuide').textContent = berry
     ? 'パラメーターで設定したきのみ得意の厳選条件を使います。Lv.60から育成済み、Lv.70で育成完了が目安です。'
     : '食材得意を主食材で分類します。Lv.60から育成済み、供給量がピークの95%に達したら育成完了が目安です。厳選条件を満たす個体は、担当がいれば追加候補として表示します。'
+  const sort = $('roleSort').value
+  const byEnergy = sort === 'asc' || sort === 'desc'
+  const energyLabel = key => byEnergy ? '<small class="unitEnergy">1個 ' + (berry ? berryBase : ingredientBase)[key] + '</small>' : ''
+  $('sortNote').hidden = !byEnergy
+  $('sortNote').textContent = berry ? 'Lv.1のきのみ1個のエナジーで比較します（好み補正なし）。' : '料理に使う前の食材1個のエナジーで比較します。'
   const target = $('roleList')
   if (!all.length) {
     target.innerHTML = '<p>ボックスにポケモンを登録すると担当を確認できます。</p>'
@@ -546,12 +551,12 @@ function renderRoles(berry) {
   const groups = roleGroups(all,berry)
   const missing = [], tables = []
   const trained = [...groups.values()].filter(list=>list.some(x=>x.ready)).length
-  const visible = visibleRoles(groups,berry,$('roleSort').value,$('roleFilter').value)
+  const visible = visibleRoles(groups,berry,sort,roleFilters().map(input=>input.value))
   for (const [key,list] of visible) {
     if (!list.length) { missing.push(key); continue }
     const shown = list.filter(x=>x.primary || $('roleAll').checked)
     const title = key + (berry ? '（' + types[berries.indexOf(key)] + '）' : '')
-    tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + title +
+    tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + title + energyLabel(key) +
       '</th><th scope="col">現在</th><th scope="col">育成後</th></tr></thead><tbody>' +
       shown.map(x=>roleRow(x,berry)).join('') + '</tbody></table>')
   }
@@ -559,7 +564,7 @@ function renderRoles(berry) {
     (visible.length ? '' : '<p>該当する担当はありません。</p>') +
     '<div class="roleTables">' + tables.join('') + '</div>' +
     (missing.length ? '<div class="roleMissing"><b>担当なし（' + missing.length + '種）</b><ul>' +
-      missing.map(key=>'<li>'+key+'</li>').join('') + '</ul></div>' : '')
+      missing.map(key=>'<li>'+key+energyLabel(key)+'</li>').join('') + '</ul></div>' : '')
 }
 
 function supplyReport() {
@@ -1566,7 +1571,39 @@ function wireHelp() {
 let roleBerryMode = false
 $('roleFood').onclick = () => renderRoles(roleBerryMode = false)
 $('roleBerry').onclick = () => renderRoles(roleBerryMode = true)
-$('roleSort').onchange = $('roleFilter').onchange = $('roleAll').onchange = () => renderRoles(roleBerryMode)
+$('roleSort').onchange = $('roleAll').onchange = () => renderRoles(roleBerryMode)
+function roleFilters() {
+  return [...document.querySelectorAll('#filterMenu input:checked')]
+}
+function toggleFilters(open) {
+  $('filterMenu').hidden = !open
+  $('filterToggle').setAttribute('aria-expanded',String(open))
+}
+function refreshFilters() {
+  const labels = roleFilters().map(input=>input.parentElement.textContent.trim())
+  const text = labels.join('、') || 'すべて'
+  $('filterToggle').textContent = labels.length > 1 ? labels.length + '件選択中' : text
+  $('filterToggle').setAttribute('aria-label','絞り込み ' + text)
+  renderRoles(roleBerryMode)
+}
+$('filterMenu').onchange = refreshFilters
+$('filterToggle').onclick = () => toggleFilters($('filterMenu').hidden)
+$('filterClear').onclick = () => {
+  for (const input of roleFilters()) input.checked = false
+  refreshFilters()
+}
+$('filterClose').onclick = () => {
+  toggleFilters(false)
+  $('filterToggle').focus()
+}
+$('roleFilter').onkeydown = e => {
+  if (e.key === 'Escape' && !$('filterMenu').hidden) $('filterClose').click()
+}
+function dismissFilters(e) {
+  if (!$('filterMenu').hidden && !$('roleFilter').contains(e.target)) toggleFilters(false)
+}
+document.addEventListener('click',dismissFilters)
+document.addEventListener('focusin',dismissFilters)
 
 const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
 function selectPage(tab) {
