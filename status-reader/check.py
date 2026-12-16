@@ -36,7 +36,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    write('SP',x+62,y-61,22,'#ff7855')
    if(level) number(sp,tablet?445:338,y-(tablet?61:65),42)
    write('Lv.',x+17,y,24,green)
-   g.font='bold 26px sans-serif'
+   g.font='bold 26px "Noto Sans CJK JP", sans-serif'
    g.textAlign='left'
    if(joined61) {
      // 幅の異なる2桁を空白列なしで描く。
