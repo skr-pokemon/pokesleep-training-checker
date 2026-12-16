@@ -3,7 +3,7 @@ const settingGroups = {
   field: 'field ex weight mainB sub1 sub2',
   cooking: 'pot plus camp meal',
   training: 'evo',
-  spending: 'use mode days rateS rateM rateL usePile',
+  spending: 'use mode days rateS rateM rateL usePile strictShards',
   team: 'compareSlot horizon goldPlan',
   daily: 'energy gather noDay night noNight buff capInv pity',
   weights: 'qualityW quickW stackW varieties limitFood weakW',
@@ -225,8 +225,11 @@ function validTransfer(data) {
   const matches = (v,keys) => record(v) && Object.keys(v).length === keys.length &&
     keys.every(k => Object.hasOwn(v,k))
   const count = v => Number.isSafeInteger(v) && v >= 0
+  // strictShards は v0.13.0 で追加。旧形式（項目なし）は既定オンとして受け付ける。
+  const valueIds = record(data?.values) && !Object.hasOwn(data.values,'strictShards')
+    ? settingIds.filter(id => id !== 'strictShards') : settingIds
   if (data?.format !== 'sleep-checker-settings' || data.version !== 1 ||
-      !matches(data.values,settingIds) || !settingIds.every(id => validSetting(id,data.values[id])) ||
+      !matches(data.values,valueIds) || !valueIds.every(id => validSetting(id,data.values[id])) ||
       !matches(data.policies,Object.keys(policies))) return false
   for (const [type,{fields}] of Object.entries(policies)) {
     const values = data.policies[type]
@@ -298,12 +301,13 @@ function restoreTransfer() {
   const note = (r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
     '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。') +
     (data.fields ? 'フィールドの解放状況も上書きします。' : 'フィールドの解放状況は変更しません。')
-  if (!confirm(transferSummary(data) + '設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
+  if (!confirm(transferSummary(data) + '設定' + Object.keys(data.values).length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
     note + '\nボックスと個体別の指定は残ります。役割に合わない編成枠は自動選出に戻ります。')) {
     msg.textContent = '復元をキャンセルしました。'
     return
   }
   applySettings(data.values)
+  if (!Object.hasOwn(data.values,'strictShards')) $('strictShards').checked = true
   for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
   data.roles.forEach((role,i) => $('role'+i).value = role)
   if (r) {
