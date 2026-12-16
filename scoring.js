@@ -32,7 +32,8 @@ const role = (s) =>
               ? '食材補助'
               : s
 const score = (x) => Math.max(0, Math.min(100, Math.round(x)))
-function parse(line, i, evo) {
+// null は制限なし。current は睡眠でレベルが上がった後も追加投資を止める。
+function parse(line, i, evo, limit = null) {
   let {a,w,id,f,L,nick} = recordHeader(line),
     S = ((w(4) >> 2) & 15) + 1,
     N = (w(4) >> 6) & 31,
@@ -55,6 +56,8 @@ function parse(line, i, evo) {
     my != (a.length === 12)
   )
     throw Error()
+  const levelLimit = limit === 'current' || (Number.isInteger(limit) && limit >= 1 && limit <= 70) ? limit : null
+  const ceiling = levelLimit === 'current' ? L : Math.max(L, levelLimit ?? 70)
   const specialSlots = my ? SpecialFood.unpack(id,w(10)) : null
   const specialItems = specialSlots?.map(n=>SpecialFood.get(id).items[n-1])
   const evolution = evo ? evolutionTargets.get(id + 4096 * f) : null
@@ -64,7 +67,7 @@ function parse(line, i, evo) {
     berry = d === 'きのみ',
     r = role(s),
     power = berry || d === 'オール' || r === 'きのみ技',
-    target = pat === 'ABB' ? B : A,
+    target = ceiling < 30 ? A : ceiling < 60 ? (pat[1] === 'B' ? B : A) : pat === 'ABB' ? B : A,
     good = ['AAA', 'ABB'].includes(pat),
     field = fields.findIndex((g) => g.split(' ').includes(b.slice(0, -2))),
     type = my
@@ -79,7 +82,7 @@ function parse(line, i, evo) {
     rest = 0,
     c = 0,
     h = 0
-  for (let l = L + 1; l <= 70; l++) {
+  for (let l = L + 1; l <= ceiling; l++) {
     let unit = (l <= 25 ? [40, 47, 33] : l <= 30 ? [35, 41, 29] : [25, 30, 21])[boost],
       need = xp[l][type] - rest,
       k = Math.ceil(need / unit)
@@ -128,7 +131,7 @@ function parse(line, i, evo) {
       score(39 + nature + Math.min(10, (3000 - t) / 140) + active(l).reduce((v, j) => v + wt(j), 0))
   let max = cap(s),
     future = ss.reduce(
-      (v, j, k) => v + (levels[k] > L && levels[k] <= 70 ? (j === 5 ? 2 : j === 11 ? 1 : 0) : 0),
+      (v, j, k) => v + (levels[k] > L && levels[k] <= ceiling ? (j === 5 ? 2 : j === 11 ? 1 : 0) : 0),
       0,
     )
   return {
@@ -161,7 +164,8 @@ function parse(line, i, evo) {
     active,
     wt,
     quality,
-    q: quality(70),
+    levelLimit, ceiling,
+    q: quality(ceiling),
     now: quality(L),
     max,
     steps,
@@ -184,7 +188,7 @@ function pricing(p, limit = cfg.limit) {
     h = 0,
     rest = 0,
     a = []
-  for (let l = p.L + 1; l <= 70; l++) {
+  for (let l = p.L + 1; l <= p.ceiling; l++) {
     let unit = (l <= 25 ? [40, 47, 33] : l <= 30 ? [35, 41, 29] : [25, 30, 21])[p.boost],
       req = xp[l][p.type] - rest,
       b = Math.min(Math.max(0, limit - c), Math.ceil(req / (unit * 2))),
@@ -414,11 +418,12 @@ function fieldTime(p) {
           : 1.35
 }
 function compatible(p, r) {
-  const canGather = p.food || !!p.specialItems?.some(Boolean)
-  if (r.startsWith('食材・')) return canGather && p.ings.split(' / ').includes(r.slice(3))
+  const slots = p.ceiling < 30 ? 1 : p.ceiling < 60 ? 2 : 3
+  const canGather = p.food || !!p.specialItems?.slice(0,slots).some(Boolean)
+  if (r.startsWith('食材・')) return canGather && p.ings.split(' / ').slice(0,slots).includes(r.slice(3))
   return (
     r === '自由' ||
-    (r === 'きのみ' && (p.power || (p.d === 'スキル' && p.active(70).includes(0)))) ||
+    (r === 'きのみ' && (p.power || (p.d === 'スキル' && p.active(p.ceiling).includes(0)))) ||
     (r === '食材' && canGather) ||
     (r === '大成功' && /ビルドアップ|料理チャンス/.test(p.r)) ||
     (r === '食材補助' && /ビルドアップ|食材補助/.test(p.r)) ||
@@ -494,7 +499,7 @@ function setup(a) {
             : cfg.ex === 1
               ? 1.15
               : 1.35
-    x.production = x.food ? supply(x, 60) : 0
+    x.production = x.food ? supply(x, Math.min(60,x.ceiling)) : 0
     if (x.food && x.good && x.L >= 60 && x.now >= opt.goal) (ready[x.target] ??= []).push(x)
   }
   summary = { menu, ready, usage, high, coverage: foodList.filter((k) => ready[k]).length / foodList.length }
@@ -510,7 +515,7 @@ function rank(all, g, z, focus) {
     let baseReady = (summary.ready[p.target] || []).filter((x) => x !== p),
       old = Math.max(0, ...baseReady.map((x) => x.production))
     let better = old ? Math.max(0, Math.min(1, (p.production / old - 1) * 3)) : 0
-    let extra = Number(p.active(60).includes(3) && !baseReady.some((x) => x.active(x.L).includes(3)))
+    let extra = Number(p.active(Math.min(60,p.ceiling)).includes(3) && !baseReady.some((x) => x.active(x.L).includes(3)))
     let variety = Number(!baseReady.some((x) => x.b === p.b))
     let use = (summary.usage[p.target] || 0) / summary.high
     let random = /ビルドアップ|食材補助|食材セレクト|きょううん|かいりきバサミ/.test(r)
@@ -616,9 +621,9 @@ function rank(all, g, z, focus) {
         ? 70
         : food
           ? 60
-          : Math.max(L, ...levels.filter((l, i) => l <= 70 && [3, 7, 12, 13, 16, 5, 11].includes(ss[i])))
+          : Math.max(L, ...levels.filter((l, i) => l <= p.ceiling && [3, 7, 12, 13, 16, 5, 11].includes(ss[i])))
     if (food && [3, 7, 8, 14].includes(ss[3])) target = 70
-    p.goal = Math.max(L, target)
+    p.goal = Math.min(p.ceiling, Math.max(L, target))
     p.choices = choices
     for (let x of choices) {
       let l = x.l,
@@ -637,7 +642,7 @@ function rank(all, g, z, focus) {
     p.short = p.best
       ? score((0.73 * base + Math.min(30, p.best.value * 1.2)) * impact * (p.best.gain < 7 ? 0.42 : 1))
       : 0
-    p.long = score(base * impact * (p.goal === L ? (L === 70 ? 0 : 0.24) : 1))
+    p.long = score(base * impact * (p.goal === L ? (L === p.ceiling ? 0 : 0.24) : 1))
     p.lv = score(opt.quick * p.short + (1 - opt.quick) * p.long)
     p.gold =
       need && g
@@ -692,7 +697,7 @@ function rank(all, g, z, focus) {
       impact,
       eff: p.best ? Math.min(30, p.best.value * 1.2) : 0,
       low: p.best ? (p.best.gain < 7 ? 0.42 : 1) : 0,
-      end: p.goal === L ? (L === 70 ? 0 : 0.24) : 1,
+      end: p.goal === L ? (L === p.ceiling ? 0 : 0.24) : 1,
       goldType: food || berry ? 0.31 : 1,
       goldBudget: need ? 1 - 0.5 * Math.max(0, 1 - g / need) : 0,
     }

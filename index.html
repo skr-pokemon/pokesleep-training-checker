@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=080">
+<link rel="stylesheet" href="./style.css?v=090dev1">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.8.0</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.9.0</span> 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -58,7 +58,7 @@
 <p>食材得意は主食材の供給力と上位料理の材料を補う効果を評価します。「厳選・育成」で食材別の担当を、「パラメーター」で評価の詳細と厳選条件を確認できます。料理は基礎エナジー順で、レシピLv・追加投入は含みません。</p>
 <p>きのみは高Lvの同じ実と通常島の競合を考慮。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。好物未指定なら時間補正なしでタイプの分散を優先します。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみ。進化費用・現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。ゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
-<p>メインスキルのたねは予定進化とLv70までのスキレベを差し引き、在庫比と役割を評価。サブスキルのたねは未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。それぞれ独立して計算します。</p>
+<p>メインスキルのたねは予定進化と育成上限までのスキレベを差し引き、在庫比と役割を評価。サブスキルのたねは未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。それぞれ独立して計算します。</p>
 <p><a href="https://wikiwiki.jp/poke_sleep/料理/レシピの一覧">料理</a> ・ <a href="https://www.pokemonsleep.net/news/343734363633303739343630373332393334/">ホリデー</a> ・ <a href="https://www.pokemonsleep.net/news/343537333139333632323032363937373335/">ミニ</a></p><p>2026年12月版 ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧">種族別推定値</a> ／ <a href="https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート">ゆめのかたまり換算</a> ／ <a href="https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト">おてブ</a> ／ <a href="https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts" target="_blank" rel="noopener noreferrer">nitoyon 氏の公開形式</a> ／ ポケモンスリープ攻略・検証Wikiの数値を参照
 <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧" target="_blank" rel="noopener noreferrer">ポケモンの一覧</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/レベル" target="_blank" rel="noopener noreferrer">育成/レベル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/経験値タイプ" target="_blank" rel="noopener noreferrer">育成/経験値タイプ</a> ・ <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">メインスキル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね" target="_blank" rel="noopener noreferrer">どうぐ/サブスキルのたね</a></p></details>
 </div>
@@ -68,9 +68,13 @@
 <button id="roleFood" aria-pressed="true">食材</button>
 <button id="roleBerry" aria-pressed="false">きのみ</button>
 </div>
+<div class="roleControls">
+<label>並び順<select id="roleSort"><option value="dex">図鑑順</option><option value="kana">五十音順</option></select></label>
+<label>絞り込み<select id="roleFilter"><option value="all">すべて</option><option value="empty">担当なし</option><option value="untrained">育成済みなし</option><option value="trained">育成済みあり</option><option value="selected">厳選終了</option><option value="open">厳選継続中</option></select></label>
+</div>
 <div class="roleOptions"><b>推定個数／日</b><label><input type="checkbox" id="roleAll"> 全個体を表示</label></div>
-<small>現在は今の姿、Lv.70は進化設定を反映した姿で比較します。名前を押すと詳細が開きます。</small>
-<details><summary>担当の見方</summary><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
+<small>現在は今の姿、育成後は進化設定と育成上限（指定なしはLv.70）を反映した姿で比較します。名前を押すと詳細が開きます。</small>
+<details><summary>担当の見方</summary><p>食材・きのみ単位で絞り込みます。「育成済みなし」は担当がいて全員が育成途中の場合です。「厳選終了」は手動指定または条件達成の個体がいる場合で、それ以外は担当なしも含め「厳選継続中」です。上限到達と育成完了は別に判定します。</p><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
 <div id="roleList"></div>
 </section>
 <details id="mealReport"><summary id="foodTitle"></summary><div id="foods"></div></details>
@@ -91,7 +95,7 @@
 <label>料理ジャンル <select id="meal"><option value="-1">全ジャンル</option><option value="0">カレー</option><option value="1">サラダ</option><option value="2">デザート</option></select></label>
 </div></div>
 <details><summary>食材得意の評価方法</summary>
-<p>ABCはC、ほかは2枠以上ある食材を主担当にします。基準は無補正の性格に食材確率アップM・SとおてつだいスピードMを付けた食材得意のうち、その食材を最も多く集める例。Lv.70の同条件で比較します。</p>
+<p>Lv.29までは第1食材、Lv.30〜59は第2食材を主担当にします。Lv.60以上ではABCはC、ほかは2枠以上ある食材を主担当にします。基準は無補正の性格に食材確率アップM・SとおてつだいスピードMを付けた食材得意のうち、その食材を最も多く集める例。育成上限時の供給量をLv.70の基準と比較します。</p>
 <p>厳選条件を満たす個体のうち供給力が最も高い1匹を厳選終了候補とします。個体詳細で食材ごとに1匹を指定でき、解除で自動に戻ります。指定はこのブラウザに保存し、ボックスのファイル取込でリセットします。同じ主食材のほかの個体は短期・長期を同系統で40%、別系統で65%に抑えます。</p>
 <p>長期は供給力と代替不足を合成。最大日量の95%に届く最初のレベルを目標とし、到達後は長期0点。残りの伸びが35%未満なら減点しますが、Lv.60の食材解放が目標に必要な場合は免除します。</p>
 <p>短期は主食材の伸び40%と、鍋に入る各ジャンル上位3品のうち最も材料を補える1品の改善60%を育成費用で調整します。ほかの食材得意の現在の日量を食材ごとに考慮し、主食材の減少を差し引きます。1日3食、通常のおてつだい分のみの試算です。基準や配点は独自の仮設定です。</p>
@@ -197,6 +201,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <label id="normalFood">食材（Lv.1 / 30 / 60）<select id="mFood"></select></label>
 <div id="specialFood" hidden><b>食材（ひらめきのたね）</b>
 <small>ゲーム内の現在の食材を選択してください。未解放・不明の枠は計算に含めません。</small><div id="specialSlots"></div></div>
+<fieldset class="limitField">
+<legend>育成上限</legend>
+<div class="limitChoices">
+<button type="button" id="limitCurrent">現在Lv</button>
+<button type="button" id="limit29">Lv.29</button>
+<button type="button" id="limit59">Lv.59</button>
+<button type="button" id="limitNone">上限なし</button>
+</div>
+<label>上限を指定<input type="number" id="mLimit" min="1" max="70" step="1" inputmode="numeric" placeholder="任意"></label>
+<small id="limitNote" aria-live="polite"></small>
+</fieldset>
 <div id="mKeepRow" hidden>
 <label><input type="checkbox" id="mKeep"> 進化させない</label>
 <small id="mKeepNote"></small>
@@ -289,14 +304,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./game-data.js?v=food2"></script>
 <script src="./recipes.js?v=food2"></script>
 <script src="./box-record.js?v=food2"></script>
-<script src="./scoring.js?v=evo1"></script>
-<script src="./import.js?v=evo1"></script>
-<script src="./selection.js?v=timing2"></script>
-<script src="./food-priority.js?v=070"></script>
+<script src="./scoring.js?v=090dev1"></script>
+<script src="./import.js?v=090dev1"></script>
+<script src="./selection.js?v=090dev1"></script>
+<script src="./food-priority.js?v=090dev1"></script>
 <script src="./parameters.js?v=080"></script>
 <script src="./image-input.js?v=080"></script>
-<script src="./app.js?v=080"></script>
-<script src="./announcements.js?v=080news"></script>
+<script src="./app.js?v=090dev1"></script>
+<script src="./announcements.js?v=090dev1"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>
 </html>

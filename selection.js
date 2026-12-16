@@ -105,21 +105,22 @@ function initPolicies() {
 
 function checkSelection(p,rule,ratio,ss=p.ss) {
   const [first,bonus,nature,speed,deadline,allowFast,fastSkills,fastBy] = rule
+  const ceiling = p.ceiling ?? 70
   const checks = []
   const add = (label,ok) => checks.push({label,ok})
   function skill(j,by) {
     const level = levels[ss.indexOf(j)]
-    add(fullSubs[j]+'（Lv.'+by+'まで）・'+(level?'Lv.'+level:'未所持'),level<=by)
+    add(fullSubs[j]+'（Lv.'+by+'まで）・'+(level?'Lv.'+level+(level>ceiling?'（上限外）':''):'未所持'),level<=Math.min(by,ceiling))
   }
   if (p.berry) skill(0,first)
   else add('供給力 '+first+'%以上 ・ '+dec(ratio)+'%',ratio>=first)
   if (bonus && p.berry && allowFast) {
     // 代替できるのはおてボだけ。共通条件と銀種強化後の判定も同じ経路を使う。
     const by = j => levels[ss.indexOf(j)]
-    const hasBonus = by(3)<=bonus
+    const hasBonus = by(3)<=Math.min(bonus,ceiling)
     const raised = p.T>=13 && p.T<=16
     const needed = fastSkills===3 ? [13,7] : [7]
-    const fast = raised && needed.every(j=>by(j)<=fastBy)
+    const fast = raised && needed.every(j=>by(j)<=Math.min(fastBy,ceiling))
     const details = needed.map(j=>(j===13?'S':'M')+(by(j)?' Lv.'+by(j):'未所持')).join('・')
     checks.push({
       ok:hasBonus || fast,
@@ -137,9 +138,9 @@ function checkSelection(p,rule,ratio,ss=p.ss) {
     if (p.berry && nature>=3 && lowered) {
       // おてボや外部補正は除き、指定期限までに解放する自身の速度スキルだけを見る。
       const by = j => levels[ss.indexOf(j)]
-      const has = j => Number(by(j)<=deadline)
+      const has = j => Number(by(j)<=Math.min(deadline,ceiling))
       const skills = [13,7].filter(j=>by(j)).map(j=>
-        (j===13?'S':'M')+' Lv.'+by(j)+(by(j)>deadline?'（期限後）':by(j)>p.L?'（未解放）':''))
+        (j===13?'S':'M')+' Lv.'+by(j)+(by(j)>ceiling?'（上限外）':by(j)>deadline?'（期限後）':by(j)>p.L?'（未解放）':''))
       const delta = (natureTime(t)*speedTime(has,0)-1)*100
       checks.push({
         ok:!!(has(7) || (nature===3 && has(13))),
@@ -154,7 +155,7 @@ function checkSelection(p,rule,ratio,ss=p.ss) {
   }
   if (speed===1) {
     const l = Math.min(...[7,13].map(j=>levels[ss.indexOf(j)] || Infinity))
-    add('おてスピSまたはM（Lv.'+deadline+'まで）・'+(isFinite(l)?'Lv.'+l:'未所持'),l<=deadline)
+    add('おてスピSまたはM（Lv.'+deadline+'まで）・'+(isFinite(l)?'Lv.'+l:'未所持'),l<=Math.min(deadline,ceiling))
   } else if (speed) {
     skill(7,deadline)
     if (speed===3) skill(13,deadline)
@@ -172,7 +173,7 @@ function selectionResult(p,rule,ratio=p.foodRatio) {
   }
   // 速度・食材確率の強化だけが対象。未解放枠を含め同じ強化先があれば不可。
   const slots = p.ss.flatMap((j,i) =>
-    (j===13 || (!p.berry && j===14)) && levels[i]<=70 && !p.ss.includes(up[j]) ? [i] : [])
+    (j===13 || (!p.berry && j===14)) && levels[i]<=(p.ceiling ?? 70) && !p.ss.includes(up[j]) ? [i] : [])
   const paths = slots.map(i=>[i])
   if (slots.length===2) paths.push(slots)
   for (const path of paths) {

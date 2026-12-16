@@ -387,12 +387,23 @@ function supplyReason(p) {
     ? 'ただしLv.' + p.best.l + 'では' + p.target + 'が1日約' + dec(s.base - p.best.supply) + '個減ります。' : ''
   return '主食材は' + p.target + '。' + rival +
     (s.fixed ? '指定したきのみ担当の分も1日' + dec(s.fixed) + '個見込んでいます。' : '') +
-    (s.future < s.base ? 'Lv.70では今のレベルより主食材が減ります。' :
+    (s.future < s.base ? 'Lv.'+p.ceiling+'では今のレベルより主食材が減ります。' :
       p.goal === p.L ? '今のレベルで主食材の供給がピークの95%以上です。' :
       'Lv.' + p.goal + 'で主食材の供給がピークの95%に届きます。') + short + loss
 }
 
+function atLimit(p) {
+  return p.levelLimit != null && p.L >= p.ceiling
+}
+function limitText(p) {
+  return p.levelLimit == null ? '' : atLimit(p) ? '上限到達' : '上限Lv.' + p.ceiling
+}
+function limitBadge(p) {
+  return p.levelLimit == null ? '' : '<span class="roleBadge limitBadge">' + limitText(p) + '</span>'
+}
 function foodDone(p) {
+  // 低い上限を設定しただけで育成完了にしない。
+  if (p.ceiling < 70 && (p.L < 60 || p.supply.now < (daily(p,70,opt.bb).food[p.target] || 0)*0.95)) return false
   return !p.steps && p.goal === p.L && p.supply.now > 0 && p.supply.now >= p.supply.peak * 0.95
 }
 function supplyPanel(p) {
@@ -400,7 +411,7 @@ function supplyPanel(p) {
   const owner = summary.supply.owners[p.target]
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
   return '<section class="supplyPanel"><b>' + p.target + 'の推定個数／日</b>' +
-    '<div>' + stat('現在',s.now) + stat('Lv.60',s.mid) + stat('Lv.70',s.future) + '</div>' +
+    '<div>' + stat('現在',s.now) + (s.mid == null ? '' : stat('Lv.60',s.mid)) + stat('Lv.'+p.ceiling,s.future) + '</div>' +
     (owner.p === p ? '' : '<small>評価上の担当　' + nicks(owner.p) + '</small>') +
     '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
     (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
@@ -437,7 +448,7 @@ function supplyBreakdown(p) {
     dec(s.others) + '個／日。<br>長期 ＝（供給力 × ' + dec(opt.quality,2) +
     ' ＋ 代替不足 × ' + dec(1-opt.quality,2) + ' ＋ おてつだいボーナスの仲間分 ' + s.support + '、上限100）× 残りの伸び ' + dec(s.growth,2) +
     ' × 担当による調整 ' + dec(s.factor,2) +
-    '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.70で' + dec(s.future) +
+    '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.' + p.ceiling + 'で' + dec(s.future) +
     '個。<br>短期は主食材の伸びと、今の鍋で作れる上位料理の材料を補う効果を育成費用で調整。' +
     'メインスキルのたね・サブスキルのたねの優先度は別に計算します。</p>' +
     potComparison(p.target) +
@@ -451,7 +462,7 @@ function roleGroups(rows, berry) {
     if (berry ? !p.berry : !p.supply) continue
     const key = berry ? p.b : p.target
     const now = berry ? p.today.berriesCount : p.supply.now
-    const future = berry ? daily(p,70,opt.bb).berriesCount : p.supply.future
+    const future = berry ? daily(p,p.ceiling,opt.bb).berriesCount : p.supply.future
     const done = berry ? p.L >= 70 && !p.steps : foodDone(p)
     const ready = done || (!p.steps && p.L >= 60 && now > 0)
     const {qualified,upgrade} = p.selection
@@ -493,13 +504,33 @@ function roleRow(x,berry) {
   const bfs = levels[p.ss.indexOf(0)]
   const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + p.b
   return '<tr><td><span class="roleBadge' + (ready ? ' ready' : '') + '">' + x.training +
-    '</span> <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
+    '</span> ' + limitBadge(p) + ' <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
     '</span>' + (p.selection.route ? '<small class="routeLabel">'+p.selection.route+'</small>' : '') +
     '<button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
     '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
-    '<td>' + (berry && p.current && p.current.b !== p.b ? '<small>'+p.current.b+'</small>' : '') + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
+    '<td>' + (berry && p.current && p.current.b !== p.b ? '<small>'+p.current.b+'</small>' : '') + dec(now) + '</td><td>' + dec(future) + '<small>Lv.' + p.ceiling + '</small></td></tr>'
 }
 
+// 表示専用。計算で使う食材・きのみの配列は並べ替えない。
+const foodDex = 'ふといながねぎ あじわいキノコ とくせんエッグ ほっこりポテト とくせんリンゴ げきからハーブ マメミート モーモーミルク あまいミツ ピュアなオイル あったかジンジャー あんみんトマト リラックスカカオ おいしいシッポ ワカクサ大豆 ワカクサコーン めざましコーヒー ずっしりカボチャ つやつやアボカド ひとくちナッツ'.split(' ')
+const berryDex = 'ノーマル ほのお みず でんき くさ こおり かくとう どく じめん ひこう エスパー むし いわ ゴースト ドラゴン あく はがね フェアリー'.split(' ').map(t=>berries[types.indexOf(t)])
+function visibleRoles(groups,berry,sort,filter) {
+  const dex = berry ? berryDex : foodDex
+  const order = key => dex.includes(key) ? dex.indexOf(key) : dex.length
+  const kana = new Intl.Collator('ja')
+  return [...groups].filter(([,list])=>{
+    const ready = list.some(x=>x.ready)
+    const selected = list.some(x=>x.manual || x.qualified)
+    switch (filter) {
+      case 'empty': return !list.length
+      case 'untrained': return list.length && !ready
+      case 'trained': return ready
+      case 'selected': return selected
+      case 'open': return !selected
+      default: return true
+    }
+  }).sort(([a],[b])=> (sort === 'kana' ? 0 : order(a)-order(b)) || kana.compare(a,b))
+}
 function renderRoles(berry) {
   $('roleFood').setAttribute('aria-pressed',String(!berry))
   $('roleBerry').setAttribute('aria-pressed',String(berry))
@@ -514,19 +545,21 @@ function renderRoles(berry) {
   }
   const groups = roleGroups(all,berry)
   const missing = [], tables = []
-  let trained = 0
-  for (const [key,list] of groups) {
+  const trained = [...groups.values()].filter(list=>list.some(x=>x.ready)).length
+  const visible = visibleRoles(groups,berry,$('roleSort').value,$('roleFilter').value)
+  for (const [key,list] of visible) {
     if (!list.length) { missing.push(key); continue }
-    if (list.some(x=>x.ready)) trained++
     const shown = list.filter(x=>x.primary || $('roleAll').checked)
     const title = key + (berry ? '（' + types[berries.indexOf(key)] + '）' : '')
     tables.push('<table aria-label="' + title + '"><thead><tr><th scope="col">' + title +
-      '</th><th scope="col">現在</th><th scope="col">Lv.70</th></tr></thead><tbody>' +
+      '</th><th scope="col">現在</th><th scope="col">育成後</th></tr></thead><tbody>' +
       shown.map(x=>roleRow(x,berry)).join('') + '</tbody></table>')
   }
-  target.innerHTML = '<p class="roleCount">育成済み・完了　<b>' + trained + ' / ' + groups.size + ' 種</b></p>' +
+  target.innerHTML = '<p class="roleCount">育成済み・完了　<b>' + trained + ' / ' + groups.size + ' 種</b>　表示 ' + visible.length + ' 種</p>' +
+    (visible.length ? '' : '<p>該当する担当はありません。</p>') +
     '<div class="roleTables">' + tables.join('') + '</div>' +
-    (missing.length ? '<p class="muted">担当なし　' + missing.join('、') + '</p>' : '')
+    (missing.length ? '<div class="roleMissing"><b>担当なし（' + missing.length + '種）</b><ul>' +
+      missing.map(key=>'<li>'+key+'</li>').join('') + '</ul></div>' : '')
 }
 
 function supplyReport() {
@@ -546,6 +579,7 @@ function supplyReport() {
 }
 
 function rankReason(p) {
+  if (atLimit(p)) return '設定した育成上限に達しました。レベル育成は0点です。スキルのたねは引き続き評価します。'
   if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
   if (p.supply) return supplyReason(p)
   if (p.food) return '主食材の供給量を算出できません。食材構成を確認してください。'
@@ -566,9 +600,9 @@ function scoreBar(label, value, color, help) {
     color + '"></div></div><b>' + dec(value,0) + '</b></div>'
 }
 function rankGraph(p) {
-  const budget = p.L < 70 && !p.afford.length && opt.quick > 0
+  const budget = p.L < p.ceiling && !p.afford.length && opt.quick > 0
     ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
-  return '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
+  return limitBadge(p) + '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
     (p.supply ? supplyPanel(p) : p.berry ? selectionPanel(p) : '') +
     scoreBar(p.supply ? '供給力' : '個体適性',p.q,'#197964',p.supply ? 18 : 11) +
     scoreBar('代替不足',p.gap,'#197964',10) +
@@ -733,14 +767,14 @@ $('paste').oninput = () => {
   $('err').textContent = ext = ''
   $('formChoices').replaceChildren()
 }
-function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = [], slots = null) {
+function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = [], slots = null, limits = []) {
   let rows, bad, pending
   const choices = {}
   if (!internal)
     for (const el of document.querySelectorAll('#formChoices select'))
       choices[el.dataset.row] = Number(el.value)
   try {
-    ;({ rows, bad, pending } = unpack(txt, $('evo').checked, format, choices, keepForms))
+    ;({ rows, bad, pending } = unpack(txt, $('evo').checked, format, choices, keepForms, limits))
   } catch (e) {
     $('err').textContent = e.message
     return
@@ -897,7 +931,7 @@ function draw() {
         '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
         const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
-        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d].filter(Boolean)
+        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d,limitText(p)].filter(Boolean)
         return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + name(p) +
           '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + extra + '</tr>'
       }
@@ -909,7 +943,7 @@ function draw() {
         ')"><td><button>' +
         name(p) +
         '</button><small>' +
-        dest(p) +
+        dest(p) + limitBadge(p) +
         '</small></td><td>Lv.' +
         p.L +
         '<small>SLv.' +
@@ -999,7 +1033,7 @@ function show(i, full = false) {
     p.now +
     ' → ' +
     p.q +
-    '（Lv70）　代替不足 ' +
+    '（Lv.' + p.ceiling + '）　代替不足 ' +
     p.gap +
     '<br>' +
     p.why +
@@ -1153,7 +1187,7 @@ function evolutions(p) {
         let x = parse(
           btoa(String.fromCharCode(...v.flatMap((t) => [t & 255, t >> 8]).slice(0, 9))),
           p.i,
-          false,
+          false, p.levelLimit,
         )
         rank([...all.filter((y) => y !== p).map((y) => ({ ...y })), x], num('g'), num('z'), +$('field').value)
         return {
@@ -1286,7 +1320,7 @@ function save(tsv = false) {
         '銀種点',
         '抽選候補',
         '代替不足',
-        '適性70（食材得意は供給力）',
+        '適性（育成上限時・食材得意は供給力）',
         '根拠',
         '通常食材/日',
         '発動/日',
@@ -1412,7 +1446,7 @@ textFileInput('stockFile','stockMsg',async (f,active) => {
 })
 function refresh() {
   budgets = {}
-  readBox(raw, label, currentExt, true, picks5(), keepForms5())
+  readBox(raw, label, currentExt, true, picks5(), keepForms5(), null, levelLimits5())
 }
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
 initPolicies()
@@ -1449,14 +1483,14 @@ const tips = [
   'メインスキルのたねの優先度です。手持ち数、進化やサブスキルによる上昇を考慮します。',
   'サブスキルのたねの優先度です。今強化できる候補と当たりやすさを評価します。',
   '高いほど、同じ役割を任せられる育成済みの仲間が少ないと評価しています。',
-  '食材得意はLv.70の主食材の供給力、それ以外は性格・サブスキル・速度から見た適性です。育成費用は含みません。',
+  '育成上限（指定なしはLv.70）での評価です。食材得意は主食材の供給力、それ以外は性格・サブスキル・速度から見た適性です。育成費用は含みません。',
   '手動指定を先に確保し、自動枠は上から順に埋めます。他の指定枠と同じ個体や同時に編成できない特別なポケモンは候補から外れます。自動枠は再選出されます。',
-  'きのみ系はきのみ得意、オール、きのみ技、またはLv70までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
+  'きのみ系はきのみ得意、オール、きのみ技、または育成上限までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
   '回収なしの時間帯は途中でタップせず終了時にまとめて回収します。両方ともなしなら24時間の最後に1回です。所持上限0は無制限のため、主にスキルのストックに影響します。',
   '3つの好物を指定すると、通常とEXの比率に応じておてつだい時間と競合を補正します。未指定ならタイプ分散だけを評価します。',
   '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
   '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
-  'Lv.70で1日に集める主食材を、食材別の基準と比較。90%を超える部分は100点に近づくほど緩やかに加点します。',
+  '育成上限時に1日に集める主食材を、食材別の基準と比較。90%を超える部分は100点に近づくほど緩やかに加点します。',
 ]
 function hint(i, label='') {
   return (
@@ -1532,7 +1566,7 @@ function wireHelp() {
 let roleBerryMode = false
 $('roleFood').onclick = () => renderRoles(roleBerryMode = false)
 $('roleBerry').onclick = () => renderRoles(roleBerryMode = true)
-$('roleAll').onchange = () => renderRoles(roleBerryMode)
+$('roleSort').onchange = $('roleFilter').onchange = $('roleAll').onchange = () => renderRoles(roleBerryMode)
 
 const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
 function selectPage(tab) {
@@ -1666,12 +1700,14 @@ function editMon(i = null) {
     ss: p ? [...p.ss] : Array(5).fill(31),
     source: p?.source,
     keepForm: !!p?.keepForm,
+    levelLimit: p?.levelLimit ?? null,
     pick: p?.pick || null,
   }
   $('mTitle').textContent = p ? '個体を編集' : '手動登録'
   $('mSubmit').textContent = p ? '変更を保存' : 'ボックスに追加'
   $('mNick').value = p?.nick || ''
   $('mLv').value = p?.L || 1
+  initLevelLimit()
   $('mMint').checked = !!p?.mint
   $('mRb').selectedIndex = p?.ribbon || 0
   $('mErr').textContent = ''
@@ -1732,12 +1768,11 @@ function renderDraftPick() {
   }
   // レベル入力の途中でも、評価と同じ進化先・主食材で判定する。
   const p = monDraft.key && !SpecialFood.get(monDraft.key)
-    ? parse(encode5(1), 0, $('evo').checked && !monDraft.keepForm) : null
+    ? parse(encode5(validDraftLevel()), 0, $('evo').checked && !monDraft.keepForm, monDraft.levelLimit) : null
   const key = p && pickKey(p)
   if (p?.berry && berries.includes(monDraft.pick)) monDraft.pick = key
-  if (monDraft.pick !== key) monDraft.pick = null
   $('mPickRow').hidden = !key
-  $('mPick').checked = !!monDraft.pick
+  $('mPick').checked = !!key && monDraft.pick === key
   if (!key) return
   const other = p.food && all.find(x=>x.i !== monDraft.i && x.pick === key)
   $('mPickNote').textContent = key + ' ・ ' + (p.berry
@@ -1751,6 +1786,46 @@ $('mKeep').onchange = () => {
   renderDraftPick()
 }
 $('mFood').onchange = renderDraftPick
+
+function validDraftLevel() {
+  const l = Number($('mLv').value)
+  return Number.isInteger(l) && l >= 1 && l <= 70 ? l : 1
+}
+const limitChoices = {limitCurrent:'current',limit29:29,limit59:59,limitNone:null}
+function updateLevelLimit() {
+  const level = validDraftLevel()
+  const limit = monDraft.levelLimit
+  $('mLimit').min = level
+  for (const [id,value] of Object.entries(limitChoices)) {
+    $(id).disabled = typeof value === 'number' && value < level
+    $(id).setAttribute('aria-pressed', String(value === limit))
+  }
+  $('limitNote').textContent = limit === 'current' ? '現在のレベルに合わせて上限も変わります。たねの評価は続けます。'
+    : limit == null ? 'Lv.70まで評価します。上限はこのブラウザに保存します。'
+    : limit < level || limit > 70 || !Number.isInteger(limit) ? 'Lv.' + level + '〜70の整数で指定してください。'
+    : 'Lv.' + limit + 'までの食材・サブスキルで評価します。到達後もたねを評価します。'
+}
+function initLevelLimit() {
+  monDraft.levelLimit ??= null
+  $('mLimit').value = typeof monDraft.levelLimit === 'number' ? monDraft.levelLimit : ''
+  updateLevelLimit()
+}
+for (const [id,value] of Object.entries(limitChoices)) {
+  $(id).onclick = () => {
+    monDraft.levelLimit = value
+    initLevelLimit()
+    renderDraftPick()
+  }
+}
+$('mLimit').oninput = () => {
+  monDraft.levelLimit = $('mLimit').value === '' ? null : Number($('mLimit').value)
+  updateLevelLimit()
+  renderDraftPick()
+}
+$('mLv').oninput = () => {
+  updateLevelLimit()
+  renderDraftPick()
+}
 function renderTraits() {
   $('mNature').innerHTML =
     names[monDraft.N] +
@@ -1867,6 +1942,9 @@ function encode5(level = num('mLv')) {
       .replace(/[\r\n]/g, ' ')
   )
 }
+function levelLimits5(skip = null) {
+  return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => p.levelLimit)
+}
 function keepForms5(skip = null) {
   return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => !!p.keepForm)
 }
@@ -1909,7 +1987,7 @@ function deleteMon(i) {
     .filter((x) => x.i !== i)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.source)
-  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i), teamSettings(i))) return
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i), teamSettings(i), levelLimits5(i))) return
   $('detail').close()
   $('info').replaceChildren()
   editIndex = null
@@ -1921,9 +1999,14 @@ function saveMon() {
     $('mErr').textContent = 'ポケモンを選択してください。'
     return
   }
+  if (typeof monDraft.levelLimit === 'number' && (!Number.isInteger(monDraft.levelLimit) ||
+      monDraft.levelLimit < num('mLv') || monDraft.levelLimit > 70)) {
+    $('mErr').textContent = '育成上限は現在のレベルから70までの整数で指定してください。'
+    return
+  }
   let code = encode5(), draft
   try {
-    draft = parse(code, 0, $('evo').checked && !monDraft.keepForm)
+    draft = parse(code, 0, $('evo').checked && !monDraft.keepForm, monDraft.levelLimit)
   } catch {
     $('mErr').textContent = 'レベル・スキル・食材を確認してください。'
     return
@@ -1933,6 +2016,8 @@ function saveMon() {
   codes[pos < 0 ? codes.length : pos] = code
   const picks = picks5()
   const index = pos < 0 ? codes.length-1 : pos
+  const limits = levelLimits5()
+  limits[index] = draft.levelLimit
   const keepForms = keepForms5()
   keepForms[index] = !!monDraft.keepForm
   const key = pickKey(draft)
@@ -1940,7 +2025,7 @@ function saveMon() {
   picks[index] = key && monDraft.pick === key ? key : null
   if (draft.food && picks[index])
     picks.forEach((value,i) => { if (i !== index && value === key) picks[i] = null })
-  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, teamSettings())) {
+  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, teamSettings(), limits)) {
     $('manual').close()
     $('status').textContent =
       (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
@@ -2016,6 +2101,7 @@ function persist5() {
         team: teamSettings(),
         foodPicks: picks5(),
         keepForms: keepForms5(),
+        levelLimits: levelLimits5(),
         policies: readPolicies(),
         berryPolicyVersion: 2,
         ...resourceSnapshot(),
@@ -2062,7 +2148,8 @@ function boot5() {
     setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
     const keepForms = Array.isArray(saved.keepForms) && saved.keepForms.length === saved.box.length ? saved.keepForms : []
-    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, saved.team))
+    const limits = Array.isArray(saved.levelLimits) && saved.levelLimits.length === saved.box.length ? saved.levelLimits : []
+    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, saved.team, limits))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
     return !$('storeMsg').textContent && all.length === saved.box.length
   }
@@ -2193,6 +2280,7 @@ function receiveReaderEntry() {
     monDraft={i:null,key,N:names.indexOf(nature),ss:subs.map(s=>s?fullSubs.indexOf(s):31)}
     $('mNick').value=nick.slice(0,40)
     $('mLv').value=level
+    initLevelLimit()
     $('mMint').checked=mint
     $('mRb').selectedIndex=ribbon
     renderSpecies(skill,pattern,items)

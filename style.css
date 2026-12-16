@@ -744,7 +744,7 @@ footer { margin-top: 20px }
 #info .reason small { display:block; margin-top:4px }
 
 .supplyPanel { background:#edf7f5; border-radius:12px; padding:12px; margin:10px 0; color:#154d45 }
-.supplyPanel div { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; margin:10px 0; font-size:13px }
+.supplyPanel div { display:grid; grid-template-columns:repeat(auto-fit,minmax(30%,1fr)); text-align:center; margin:10px 0; font-size:13px }
 .supplyPanel strong { display:block; font-size:20px }
 .supplyPanel span + span { border-left:1px solid #b0d7d2 }
 .supplyPanel small { display:block; margin:5px 0 }
@@ -845,3 +845,20 @@ footer { margin-top: 20px }
   .fileDrop { margin:8px 0; padding:12px; border:2px dashed #9abdb7; border-radius:10px; color:#395b56 }
   .fileDrop.dragging { background:#d4f5e9; border-color:#096f64 }
 }
+
+.limitField { min-width:0; margin:12px 0; padding:10px; border:1px solid #cfdfdc; border-radius:12px }
+.limitField legend { font-weight:bold; padding:0 5px }
+.limitChoices { display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
+.limitChoices button { min-height:42px; padding:4px 1px; font-size:14px }
+.limitChoices button[aria-pressed=true] { background:#126f65; color:white; border-color:#126f65 }
+.limitChoices button:disabled { opacity:.4 }
+#manual .limitField label { display:flex; align-items:center; gap:10px; margin:8px 0 }
+#manual #mLimit { width:6em }
+.roleBadge.limitBadge { background:#fff2d9; color:#824a03 }
+.roleControls { display:grid; grid-template-columns:1fr 1.25fr; gap:8px; margin-top:14px }
+.roleControls label { font-size:14px; min-width:0 }
+.roleControls select { display:block; width:100%; margin-top:4px; min-height:42px }
+.roleTables td:nth-child(3) small { display:block; white-space:nowrap }
+.roleMissing { margin:14px 0; font-size:14px; color:#405d6e }
+.roleMissing ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr)); list-style:none; gap:4px 8px; padding:0; margin:6px 0 }
+.roleMissing li { background:#f1f5f6; border-radius:6px; padding:4px 6px; font-size:13px }

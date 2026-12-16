@@ -3,12 +3,14 @@ const foodBenchmarks = Object.fromEntries(foodList.map(k =>
   [k, 3 * Math.max(...recipes.map(r => r[4][k] || 0))]))
 function mainIngredient(p) {
   const [a,b,c] = p.ings.split(' / ')
+  if (p.ceiling < 30) return a
+  if (p.ceiling < 60) return b
   if (p.pat === 'ABC') return c
   return b === c ? b : a
 }
 
 // 各食材で食材確率アップM＋S・おてつだいスピードM、無補正の最良日量を基準にする。
-const standardYield = p => daily(p,70,0,0,true)
+const standardYield = p => daily(p,p.ceiling ?? 70,0,0,true)
 const foodStandards = {}
 for (const [name,d,,a,b,c,,t] of Object.values(db)) {
   if (d !== '食材' || !rates[name]) continue
@@ -93,13 +95,13 @@ function evaluateSupply(rows, pins, menu) {
     const start = p.steps ? daily(p,p.L,opt.bb).food : p.today.food
     const base = start[key] || 0
     const at = l => daily(p,l,opt.bb).food[key] || 0
-    const future = at(70)
+    const future = at(p.ceiling)
     const ability = n => score(100 * n / ref)
     const gap = score(100 * (1 - others / ref))
     // 需要の上限で頭打ちにせず、基準に近い優秀な個体同士にも差を残す。
     const ratio = p.foodRatio
     const quality = score(ratio <= 90 ? ratio : 100 - 10*Math.exp((90-ratio)/10))
-    const support = p.active(70).includes(3) ? 5 : 0
+    const support = p.active(p.ceiling).includes(3) ? 5 : 0
     const potential = opt.quality * quality + (1-opt.quality) * gap
     // すでに発揮している能力には追加投資しない。比較相手の量は gap だけに反映。
     let goal = p.L, peak = base
@@ -134,9 +136,9 @@ function evaluateSupply(rows, pins, menu) {
     p.now = ability(now)
     p.gap = gap
     p.peers = peers.slice(0,4)
-    p.supply = {factor,support,line,now,base,future,mid:at(60),ref,rival,others,quality,growth,potential,
+    p.supply = {factor,support,line,now,base,future,mid:p.ceiling > 60 ? at(60) : null,ref,rival,others,quality,growth,potential,
       fixed:fixed[key] || 0,peak, goalAmount:p.end?.supply ?? base}
-    p.why = key + 'の推定日量 ' + now.toFixed(1) + ' → Lv.70で' + future.toFixed(1) + '個'
+    p.why = key + 'の推定日量 ' + now.toFixed(1) + ' → Lv.' + p.ceiling + 'で' + future.toFixed(1) + '個'
   }
   return {sources,fixed,owners,line}
 }

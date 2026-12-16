@@ -385,6 +385,33 @@ deleteMon(all[0].i);boot5();assert.equal(all.length,0)
 saveMon()
 for(const id of Object.keys(deleteGroups))$(id).checked=true;deleteSelected();boot5()
 assert(!all.length && !num('g') && inventory[family(1)]===null)
+// 育成上限の境界、到達後のたね、担当別フィルターと保存の対応。
+assert(foodList.every(key=>foodDex.includes(key)),foodList.filter(key=>!foodDex.includes(key)).join(','))
+assert(berries.every(key=>berryDex.includes(key)),berries.filter(key=>!berryDex.includes(key)).join(','))
+const cappedBox = [29,30,59,60].map(()=>roleFixture(760,25,'ABC'))
+cappedBox.push(roleFixture(26,25,'AAA',[13,3,0]),roleFixture(760,30,'ABB'))
+$('g').value=5;$('z').value=3
+assert(readBox(cappedBox.join('\n'),'TEST','txt',true,[],[],null,[29,30,59,60,'current',30]))
+const capped = [...all].sort((a,b)=>a.i-b.i)
+assert.deepEqual(capped.slice(0,4).map(p=>p.target),['ワカクサコーン','マメミート','マメミート','とくせんエッグ'])
+for(const p of capped) {
+ assert(p.goal<=p.ceiling && p.choices.every(x=>x.l<=p.ceiling))
+ assert.equal(pricing(p,50).length,p.ceiling-p.L)
+ if(atLimit(p)) assert(!p.lv && !p.short && !p.long && !p.best && !p.end)
+}
+assert(capped[4].gold>0 && capped[4].silver>0)
+assert(!capped[4].selection.qualified && !foodDone(capped[5]))
+const roleSet = roleGroups(capped,false)
+assert.equal(visibleRoles(roleSet,false,'dex','untrained').length,3)
+assert.equal(visibleRoles(roleSet,false,'kana','empty').length,foodList.length-3)
+assert.equal(visibleRoles(roleSet,false,'dex','trained').length,0)
+assert.equal(visibleRoles(roleSet,false,'dex','selected').length+visibleRoles(roleSet,false,'dex','open').length,foodList.length)
+persist5();boot5()
+assert.deepEqual(levelLimits5(),[29,30,59,60,'current',30])
+deleteMon(1);boot5()
+assert.deepEqual(levelLimits5(),[29,59,60,'current',30])
+assert(readBox(cappedBox.join('\n'),'TEST','txt'))
+assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
 console.log('PASS',dex5.length,'species/forms',itemKeys.length,'inventory fields')
 `,
   {
