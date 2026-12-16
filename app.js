@@ -883,6 +883,20 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
       'ボックスは空です。右下の「＋」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
   return true
 }
+// id は現在の姿の図鑑番号、f はフォーム番号。フォーム違いは通常の姿の直後に置く。
+const dexCompare = (a, b) => a.id - b.id || a.f - b.f
+// 並び順は表示設定として別キーに保存する。設定JSONやパラメーター初期化には含めない。
+function saveSort() {
+  try {
+    localStorage.setItem(store5 + ':sort', $('sort').value)
+  } catch {}
+}
+function restoreSort() {
+  try {
+    const saved = localStorage.getItem(store5 + ':sort')
+    if (saved && [...$('sort').options].some((o) => o.value === saved)) $('sort').value = saved
+  } catch {}
+}
 function draw() {
   $('plan').textContent = ''
   let k = $('sort').value,
@@ -896,7 +910,20 @@ function draw() {
           .toLowerCase()
           .includes(q),
     )
-    .sort((a, b) => (k === 'i' ? a.i - b.i : b[k] - a[k] || b.q - a.q || a.i - b.i))
+    .sort((a, b) =>
+      k === 'i'
+        ? a.i - b.i
+        : k === 'dex'
+          ? dexCompare(a, b) || b.L - a.L || a.i - b.i
+          : k === 'level'
+            ? b.L - a.L || dexCompare(a, b) || a.i - b.i
+            : k === 'name'
+              ? (a.nick || a.orig).localeCompare(b.nick || b.orig, 'ja') ||
+                dexCompare(a, b) ||
+                b.L - a.L ||
+                a.i - b.i
+              : b[k] - a[k] || b.q - a.q || a.i - b.i,
+    )
   $('count').textContent = view.length + ' 匹を表示'
   $('cards').innerHTML = keys
     .map((key, i) => {
@@ -1012,6 +1039,7 @@ function draw() {
 }
 function sortBy(k) {
   $('sort').value = k
+  saveSort()
   draw()
 }
 function show(i, full = false) {
@@ -1476,7 +1504,11 @@ function refresh() {
   budgets = {}
   readBox(raw, label, currentExt, true, picks5(), keepForms5(), null, levelLimits5())
 }
-for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
+for (let k of ['q', 'd', 'allColumns']) $(k).oninput = draw
+$('sort').oninput = () => {
+  saveSort()
+  draw()
+}
 initPolicies()
 for (let k of [
   'g',
@@ -2319,6 +2351,7 @@ for (const id of stock5) {
 const settingsKey = store5 + ':parameters'
 const defaultSettings = settingValues(), lastSettings = {...defaultSettings}
 initSettings()
+restoreSort()
 const boxRestored = boot5()
 
 // 登録ボタンからの同一タブの要求だけを一度消費する。再読み込みでは再登録しない。
