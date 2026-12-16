@@ -51,6 +51,7 @@ function saveSettings() {
   }
 }
 function initSettings() {
+  initFieldUnlock()
   const cancelTransfer = textFileInput('transferFile','transferMsg',loadTransfer,() => {
     $('transferText').value = ''
   })
@@ -102,6 +103,92 @@ function resetParameters(group) {
     '設定と編成を初期化しました。' : '初期化した内容を保存できませんでした。'
 }
 
+// フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
+// 未設定（null）と未解放を区別し、パラメーター初期化では消さない。
+// 通常フィールドは解放順序が固定なので累積で持ち、穴のある保存値は正規化する。
+// EXは個別。ただしシアンEXはシアン以前の解放を前提とする。
+const fieldUnlockIds = ['wakakusa','cyan','taupe','snowdrop','lapis','old-gold','amber','wakakusa-ex','cyan-ex']
+const normalFieldIds = fieldUnlockIds.slice(0, 7)
+let fieldUnlocked = null
+function normalizeFieldUnlock(unlocked) {
+  const set = new Set(unlocked)
+  let furthest = Math.max(0, ...normalFieldIds.map((id, i) => set.has(id) ? i : 0))
+  if (set.has('cyan-ex')) furthest = Math.max(furthest, normalFieldIds.indexOf('cyan'))
+  return fieldUnlockIds.filter((id, i) =>
+    i < normalFieldIds.length ? i <= furthest : set.has(id))
+}
+function validFieldUnlock(data) {
+  return !!data && typeof data === 'object' && !Array.isArray(data) &&
+    Object.keys(data).length === 2 && data.version === 1 &&
+    Array.isArray(data.unlocked) &&
+    data.unlocked.every(id => fieldUnlockIds.includes(id)) &&
+    new Set(data.unlocked).size === data.unlocked.length
+}
+function fieldUnlockData() {
+  return fieldUnlocked &&
+    {version:1, unlocked:fieldUnlockIds.filter(id => fieldUnlocked.includes(id))}
+}
+function renderFieldUnlock() {
+  for (const box of document.querySelectorAll('.fieldUnlockBox'))
+    box.checked = !!fieldUnlocked?.includes(box.value)
+  $('fieldUnlockState').textContent = fieldUnlocked
+    ? '解放済み ' + fieldUnlockData().unlocked.length + ' / ' + fieldUnlockIds.length +
+      ' フィールド（ワカクサ含む）'
+    : '未設定です。チェックすると解放状況として保存されます。'
+}
+function saveFieldUnlock() {
+  try {
+    localStorage.setItem(store5 + ':fields', JSON.stringify(fieldUnlockData()))
+    return true
+  } catch {
+    $('fieldUnlockState').textContent = '解放状況をブラウザに保存できません。'
+    return false
+  }
+}
+function applyFieldUnlock(data) {
+  fieldUnlocked = normalizeFieldUnlock(data.unlocked)
+  renderFieldUnlock()
+  return saveFieldUnlock()
+}
+function initFieldUnlock() {
+  let normalized = false
+  try {
+    const data = JSON.parse(localStorage.getItem(store5 + ':fields'))
+    if (validFieldUnlock(data)) {
+      fieldUnlocked = normalizeFieldUnlock(data.unlocked)
+      normalized = JSON.stringify(fieldUnlockData().unlocked) !==
+        JSON.stringify(fieldUnlockIds.filter(id => data.unlocked.includes(id)))
+    }
+  } catch {}
+  renderFieldUnlock()
+  if (normalized) saveFieldUnlock()
+  for (const box of document.querySelectorAll('.fieldUnlockBox'))
+    box.addEventListener('change', () => {
+      const set = new Set(fieldUnlocked ?? ['wakakusa'])
+      const index = normalFieldIds.indexOf(box.value)
+      if (index >= 0) {
+        if (box.checked) normalFieldIds.slice(0, index + 1).forEach(id => set.add(id))
+        else {
+          normalFieldIds.slice(index).forEach(id => set.delete(id))
+          if (index <= normalFieldIds.indexOf('cyan')) set.delete('cyan-ex')
+        }
+      } else if (box.checked) {
+        set.add(box.value)
+        if (box.value === 'cyan-ex')
+          normalFieldIds.slice(0, normalFieldIds.indexOf('cyan') + 1)
+            .forEach(id => set.add(id))
+      } else set.delete(box.value)
+      fieldUnlocked = normalizeFieldUnlock([...set])
+      renderFieldUnlock()
+      saveFieldUnlock()
+    })
+  $('allFieldsUnlocked').addEventListener('click', () => {
+    fieldUnlocked = [...fieldUnlockIds]
+    renderFieldUnlock()
+    saveFieldUnlock()
+  })
+}
+
 // 外部保存は許可した項目だけを組み立てる。ボックスのレコードや個体の番号は含めない。
 function localTimestamp(date) {
   const pad = n => String(n).padStart(2,'0')
@@ -122,6 +209,7 @@ function exportSettings(date = new Date()) {
     values:settingValues(), policies:readPolicies(),
     roles:roleDefaults.map((_,i) => chosenRole(i)),
   }
+  if (fieldUnlocked) data.fields = fieldUnlockData()
   if ($('includeResources').checked) data.resources = resourceSnapshot()
   return data
 }
@@ -148,6 +236,7 @@ function validTransfer(data) {
   const options = [...roles,...foodList.map(k=>'食材・'+k)]
   if (!Array.isArray(data.roles) || data.roles.length !== roleDefaults.length ||
       !data.roles.every(role => options.includes(role))) return false
+  if (Object.hasOwn(data,'fields') && !validFieldUnlock(data.fields)) return false
   if (!Object.hasOwn(data,'resources')) return true
   const r = data.resources
   return matches(r,['counts','items','confirmedCounts']) &&
@@ -206,8 +295,9 @@ function restoreTransfer() {
     return
   }
   const r = data.resources
-  const note = r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
-    '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。'
+  const note = (r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
+    '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。') +
+    (data.fields ? 'フィールドの解放状況も上書きします。' : 'フィールドの解放状況は変更しません。')
   if (!confirm(transferSummary(data) + '設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
     note + '\nボックスと個体別の指定は残ります。役割に合わない編成枠は自動選出に戻ります。')) {
     msg.textContent = '復元をキャンセルしました。'
@@ -220,8 +310,9 @@ function restoreTransfer() {
     restoreResources(r)
     $('stockRows').replaceChildren()
   }
+  const fieldsSaved = !data.fields || applyFieldUnlock(data.fields)
   refresh()
   persist5()
-  msg.textContent = saveSettings() && !$('storeMsg').textContent ?
+  msg.textContent = saveSettings() && fieldsSaved && !$('storeMsg').textContent ?
     '復元しました。' : '画面に反映しましたが、ブラウザに保存できませんでした。'
 }

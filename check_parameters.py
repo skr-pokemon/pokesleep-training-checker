@@ -201,4 +201,119 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert "保存できません" in p.inner_text("#settingsError")
     assert not errors, errors
     print("PASS old storage, responsive layout, unavailable storage")
+    # フィールド解放状況：未設定の区別、保存・復元、設定JSON連携、初期化で消えないこと。
+    ctx = browser.new_context(viewport=dict(width=390, height=844))
+    q = ctx.new_page()
+    q.set_default_timeout(5000)
+    qerrors = []
+    q.on("pageerror", lambda e: qerrors.append(str(e)))
+    q.goto(f"http://127.0.0.1:{server.server_port}/")
+    q.click("#paramsTab")
+    assert "未設定" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("exportSettings().fields === undefined")
+    assert not q.is_checked("#unlock-cyan")
+    q.evaluate("csv=>{readBox(csv,'TEST','csv');persist5()}", csv)
+    scores = q.evaluate("all.map(p=>p.lv)")
+    q.check("#unlock-cyan")
+    q.check("#unlock-wakakusa-ex")
+    assert "解放済み 3 / 9" in q.inner_text("#fieldUnlockState")
+    q.evaluate("refresh()")
+    assert q.evaluate("all.map(p=>p.lv)") == scores
+    q.reload()
+    q.click("#paramsTab")
+    assert q.is_checked("#unlock-cyan") and q.is_checked("#unlock-wakakusa-ex")
+    assert not q.is_checked("#unlock-taupe")
+    exported = q.evaluate("exportSettings()")
+    assert exported["fields"] == {"version":1,"unlocked":["wakakusa","cyan","wakakusa-ex"]}
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    q.evaluate("$('unlock-cyan').click()")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(exported))
+    q.evaluate("restoreTransfer()")
+    assert "解放状況も上書き" in dialogs[0] and q.is_checked("#unlock-cyan")
+    legacy = json.loads(json.dumps(exported))
+    del legacy["fields"]
+    q.evaluate("$('unlock-wakakusa-ex').click()")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(legacy))
+    q.evaluate("restoreTransfer()")
+    assert "解放状況は変更しません" in dialogs[0]
+    assert q.is_checked("#unlock-cyan") and not q.is_checked("#unlock-wakakusa-ex")
+    invalid = json.loads(json.dumps(exported))
+    invalid["fields"] = {"version":1,"unlocked":["nope"]}
+    q.fill("#transferText", json.dumps(invalid))
+    q.evaluate("restoreTransfer()")
+    assert "正しくありません" in q.inner_text("#transferMsg")
+    assert q.is_checked("#unlock-cyan") and not q.is_checked("#unlock-wakakusa-ex")
+    q.evaluate("$('settings').close()")
+    q.click("#allFieldsUnlocked")
+    assert q.evaluate("[...document.querySelectorAll('.fieldUnlockBox')].every(b=>b.checked)")
+    assert "解放済み 9 / 9" in q.inner_text("#fieldUnlockState")
+    q.reload()
+    q.click("#paramsTab")
+    assert q.evaluate("[...document.querySelectorAll('.fieldUnlockBox')].every(b=>b.checked)")
+    assert q.evaluate("$('paramsPanel').scrollWidth <= $('paramsPanel').clientWidth")
+    q.evaluate("resetParameters('field')")
+    assert q.evaluate("[...document.querySelectorAll('.fieldUnlockBox')].every(b=>b.checked)")
+    q.once("dialog", lambda d:d.accept())
+    q.evaluate("resetParameters()")
+    assert q.evaluate("[...document.querySelectorAll('.fieldUnlockBox')].every(b=>b.checked)")
+    q.evaluate("localStorage.setItem(store5+':fields', JSON.stringify({version:1,unlocked:['nope']}))")
+    q.reload()
+    q.click("#paramsTab")
+    assert "未設定" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("exportSettings().fields === undefined")
+    # 累積チェック：未設定からの初回操作、チェックで以前が入り、外すと以降も外れる。
+    q.check("#unlock-lapis")
+    for fid in ("cyan", "taupe", "snowdrop", "lapis"):
+        assert q.is_checked(f"#unlock-{fid}"), fid
+    for fid in ("old-gold", "amber", "wakakusa-ex", "cyan-ex"):
+        assert not q.is_checked(f"#unlock-{fid}"), fid
+    assert "解放済み 5 / 9" in q.inner_text("#fieldUnlockState")
+    q.reload()
+    q.click("#paramsTab")
+    assert q.is_checked("#unlock-lapis") and q.is_checked("#unlock-cyan")
+    q.uncheck("#unlock-lapis")
+    assert not q.is_checked("#unlock-lapis") and q.is_checked("#unlock-snowdrop")
+    assert "解放済み 4 / 9" in q.inner_text("#fieldUnlockState")
+    # シアンEXの連動：チェックでシアン以前が入り、シアンを外すとシアンEXも外れる。
+    q.uncheck("#unlock-cyan")
+    assert not q.is_checked("#unlock-taupe") and not q.is_checked("#unlock-snowdrop")
+    assert "解放済み 1 / 9" in q.inner_text("#fieldUnlockState")
+    q.check("#unlock-cyan-ex")
+    assert q.is_checked("#unlock-cyan") and q.is_checked("#unlock-cyan-ex")
+    assert not q.is_checked("#unlock-taupe")
+    assert "解放済み 3 / 9" in q.inner_text("#fieldUnlockState")
+    q.uncheck("#unlock-cyan")
+    assert not q.is_checked("#unlock-cyan-ex")
+    assert "解放済み 1 / 9" in q.inner_text("#fieldUnlockState")
+    # 穴のある保存値は一番先の解放済みまで正規化して表示・保存する。
+    q.evaluate("localStorage.setItem(store5+':fields', JSON.stringify({version:1,unlocked:['lapis','cyan-ex']}))")
+    q.reload()
+    q.click("#paramsTab")
+    for fid in ("cyan", "taupe", "snowdrop", "lapis", "cyan-ex"):
+        assert q.is_checked(f"#unlock-{fid}"), fid
+    assert not q.is_checked("#unlock-old-gold")
+    assert "解放済み 6 / 9" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("JSON.parse(localStorage.getItem(store5+':fields')).unlocked") == [
+        "wakakusa", "cyan", "taupe", "snowdrop", "lapis", "cyan-ex"]
+    # 穴のある設定JSONも読み込み時に正規化する。
+    holed = json.loads(json.dumps(exported))
+    holed["fields"] = {"version":1, "unlocked":["cyan-ex"]}
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(holed))
+    q.evaluate("restoreTransfer()")
+    assert q.is_checked("#unlock-cyan") and q.is_checked("#unlock-cyan-ex")
+    assert not q.is_checked("#unlock-taupe")
+    assert "解放済み 3 / 9" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("exportSettings().fields.unlocked") == ["wakakusa", "cyan", "cyan-ex"]
+    assert not qerrors, qerrors
+    print("PASS field unlock storage, transfer and reset")
+    ctx.close()
     browser.close()

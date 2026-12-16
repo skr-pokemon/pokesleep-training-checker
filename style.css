@@ -658,6 +658,9 @@ header main > div { margin-right: auto }
 #paramsPanel select,#paramsPanel input { max-width: 100% }
 #paramsPanel label { white-space: normal }
 #conditions label { display: inline-block }
+.fieldUnlock { margin-top: 10px }
+.fieldUnlock label { margin-right: 10px }
+.fieldUnlock small { display: block; margin-top: 4px }
 #paramsPanel .period { flex-wrap: wrap }
 #paramsPanel .note { margin-top: 10px }
 #backToBox { display: block; margin: 16px auto; padding: 10px 24px }
