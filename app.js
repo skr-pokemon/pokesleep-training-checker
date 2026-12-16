@@ -760,6 +760,7 @@ function settings() {
     limit: Math.min(7, Math.max(1, num('days'))) * (multi === 5 ? 500 : multi === 4 ? 50 : 0),
     use: num('use'),
     shards: $('shards').value === '' ? Infinity : num('shards'),
+    strict: $('strictShards').checked,
     meal: +$('meal').value,
     pot: Math.ceil((num('pot') + num('plus')) * ($('camp').checked ? 1.5 : 1)),
   }
@@ -1325,7 +1326,7 @@ function allocate() {
       : []
     let sizes = [4, 25, 3, 20, 100],
       cash = p.have + keys.reduce((s, k, i) => s + (bank[k] || 0) * sizes[i], 0)
-    let x = pricing(p, limit)
+    let x = pricing(p, limit, h)
       .filter((x) => x.l <= p.goal && x.c <= cash && x.h <= h)
       .at(-1)
     if (!x) continue
@@ -1578,6 +1579,7 @@ for (let k of [
   'mode',
   'days',
   'shards',
+  'strictShards',
   'use',
 ])
   $(k).oninput = refresh

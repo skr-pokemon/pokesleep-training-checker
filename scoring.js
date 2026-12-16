@@ -190,21 +190,32 @@ const demandFor = (r) =>
 // アメ累計 c には、その到達Lvで進化可能になる残り進化分（evo）を含む。
 // レベル条件のない進化（レベル0）は全行に含む。進化消費にはブーストも
 // ゆめのかけらも効かないため、boosted と h はレベル上げ分だけで計算する。
-function pricing(p, limit = cfg.limit) {
+// かけら予算厳守（cfg.strict）がオンで予算が有限なら、累計かけらが予算を
+// 超える分はブーストを打ち切り（Lvの途中でも部分的に）、通常アメで続ける。
+// budget は配分案で個体ごとの残りかけらを渡す。オフ時は従来と完全一致する。
+function pricing(p, limit = cfg.limit, budget = cfg.shards) {
   let c = 0,
     h = 0,
     rest = 0,
+    used = 0,
     a = []
   for (let l = p.L + 1; l <= p.ceiling; l++) {
     let unit = (l <= 25 ? [40, 47, 33] : l <= 30 ? [35, 41, 29] : [25, 30, 21])[p.boost],
       req = xp[l][p.type] - rest,
-      b = Math.min(Math.max(0, limit - c), Math.ceil(req / (unit * 2))),
-      n = Math.max(0, Math.ceil(req / unit) - 2 * b)
+      b = Math.min(Math.max(0, limit - used), Math.ceil(req / (unit * 2)))
+    if (cfg.strict && Number.isFinite(budget)) {
+      // ブースト1個増やすとかけらは単調に増える（multi は4か5）ため、
+      // 予算内に収まる最大の b まで減らす。通常分だけでも超える場合は0。
+      const cost = (k) => (Math.max(0, Math.ceil(req / unit) - 2 * k) + k * cfg.multi) * sh[l]
+      while (b > 0 && h + cost(b) > budget) b--
+    }
+    let n = Math.max(0, Math.ceil(req / unit) - 2 * b)
     rest = (n + 2 * b) * unit - req
     c += n + b
+    used += b
     h += (n + b * cfg.multi) * sh[l]
     const evo = (p.evoSteps || []).reduce((sum, [level, candy]) => sum + (level <= l ? candy : 0), 0)
-    a.push({ l, c: c + evo, evo, h, boosted: Math.min(c, limit) })
+    a.push({ l, c: c + evo, evo, h, boosted: used })
   }
   return a
 }

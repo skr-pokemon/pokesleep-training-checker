@@ -315,5 +315,42 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert q.evaluate("exportSettings().fields.unlocked") == ["wakakusa", "cyan", "cyan-ex"]
     assert not qerrors, qerrors
     print("PASS field unlock storage, transfer and reset")
+    # #29 かけら予算厳守：既定オン、保存・復元、旧形式JSONはオン、
+    # 不正な型は全体拒否、spending初期化で既定オンに戻る。
+    q.evaluate("$('settings').close()")
+    q.click("#paramsTab")
+    q.evaluate("resetParameters('spending')")
+    assert q.is_checked("#strictShards")
+    q.uncheck("#strictShards")
+    q.reload()
+    q.click("#paramsTab")
+    assert not q.is_checked("#strictShards")
+    exported = q.evaluate("exportSettings()")
+    assert exported["values"]["strictShards"] is False
+    legacy = json.loads(json.dumps(exported))
+    del legacy["values"]["strictShards"]
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(legacy))
+    q.evaluate("restoreTransfer()")
+    assert "復元しました" in q.inner_text("#transferMsg")
+    assert q.is_checked("#strictShards")
+    q.evaluate("$('settings').close()")
+    q.uncheck("#strictShards")
+    invalid = json.loads(json.dumps(exported))
+    invalid["values"]["strictShards"] = "yes"
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    q.fill("#transferText", json.dumps(invalid))
+    q.evaluate("restoreTransfer()")
+    assert "正しくありません" in q.inner_text("#transferMsg")
+    assert not q.is_checked("#strictShards")
+    q.evaluate("$('settings').close()")
+    q.evaluate("resetParameters('spending')")
+    assert q.is_checked("#strictShards")
+    assert not qerrors, qerrors
+    print("PASS strict shard budget storage, legacy JSON and reset")
     ctx.close()
     browser.close()

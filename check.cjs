@@ -140,6 +140,39 @@ assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
  const cat=all.find(x=>x.id===10)
  assert(cat.choices.length && cat.choices.every(x=>x.evo===120 && x.value<x.gain/(1+(x.c-x.evo)/850+x.h/1100000)))
 }
+{
+ // #29 かけら予算厳守：既定オン。累計かけらが予算に到達したらブーストを
+ // 打ち切り（Lv途中でも部分的に）、以降は通常アメで計算する。
+ assert.equal($('strictShards').checked,true)
+ const saved={multi:cfg.multi,strict:cfg.strict}
+ cfg.multi=4 // ミニアメブースト（かけら×4）
+ const p=all.find(x=>x.type===0&&x.L===10) // 経験値タイプ600・Lv.10
+ const reach=rows=>rows.filter(x=>x.h<=50000).at(-1).l
+ cfg.strict=false
+ const off=pricing(p,350,50000) // 使用日数7日＝ブースト枠350個
+ assert.equal(reach(off),30)
+ cfg.strict=true
+ const on=pricing(p,350,50000)
+ assert.equal(reach(on),31)
+ assert(on.every(x=>x.h>50000||x.boosted<=350))
+ // 打ち切り後はブースト数が増えず、かけらだけ通常分が増える。
+ const cut=on.find(x=>x.l===31), next=on.find(x=>x.l===32)
+ assert(cut.h<=50000&&next.h>50000&&next.boosted===cut.boosted)
+ assert(cut.boosted<350)
+ // 予算到達前はオフ時と一致し、到達後はアメが増えてかけらが減る。
+ assert.deepEqual(on.filter(x=>x.l<=29),off.filter(x=>x.l<=29))
+ assert(on.find(x=>x.l===31).c>off.find(x=>x.l===31).c)
+ assert(on.find(x=>x.l===31).h<off.find(x=>x.l===31).h)
+ // 空欄（無制限）ではオン／オフ同一。0（予算なし）ではブースト数0。
+ const unlimited=pricing(p,350,Infinity)
+ cfg.strict=false
+ assert.deepEqual(pricing(p,350,Infinity),unlimited)
+ cfg.strict=true
+ const zero=pricing(p,350,0)
+ assert(zero.every(x=>x.boosted===0))
+ assert.deepEqual(zero.map(x=>[x.c,x.h]),pricing(p,0,0).map(x=>[x.c,x.h]))
+ Object.assign(cfg,saved)
+}
 // 供給力評価を固定。v0.12.0（#28）で進化分アメを進化可能レベル到達行から
 // コストに含めたため、進化前個体のアメ累計と短期点・総合点のみが変わる。
 // 長期点・目標Lv・かけらは不変を確認済み。

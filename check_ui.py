@@ -92,6 +92,20 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#x")
         p.evaluate("inventory[all[0].fam]=1000; document.getElementById('shards').value=''; refresh(); allocate()")
         assert "うち進化 120" in p.text_content("#plan")
+        # #29 かけら予算厳守は既定オン。ポッチャマLv.15・ミニアメブースト7日・
+        # 予算30,000では到達Lvがオンで28、オフで27になる。配分案も予算内。
+        assert p.is_checked("#strictShards")
+        p.evaluate("()=>{$('mode').value='4';$('days').value='7';$('shards').value='30000';refresh()}")
+        assert p.evaluate("all[0].choices.filter(x=>x.h<=30000).at(-1).l") == 28
+        p.evaluate("allocate()")
+        plan = p.text_content("#plan")
+        assert "15 → 28" in plan, plan
+        p.evaluate("$('strictShards').click()")
+        assert not p.is_checked("#strictShards")
+        assert p.evaluate("all[0].choices.filter(x=>x.h<=30000).at(-1).l") == 27
+        p.evaluate("()=>{$('strictShards').click();$('mode').value='1';$('shards').value='';refresh()}")
+        assert p.is_checked("#strictShards")
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
         # サブスキル解放（Lv.25）と進化可能レベルが重なるコダックは複数行表記になる。
         p.get_by_text("ボックス管理・読込", exact=True).click()
         p.once("dialog", lambda d: d.accept())
@@ -142,12 +156,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.11.0までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0']))")
+        # v0.12.0までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.12.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.13.0" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -162,7 +176,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.12.0" in p.locator("#newsList article").first.inner_text()
+                assert "v0.13.0" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
