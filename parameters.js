@@ -51,6 +51,7 @@ function saveSettings() {
   }
 }
 function initSettings() {
+  initFieldUnlock()
   const cancelTransfer = textFileInput('transferFile','transferMsg',loadTransfer,() => {
     $('transferText').value = ''
   })
@@ -102,6 +103,63 @@ function resetParameters(group) {
     '設定と編成を初期化しました。' : '初期化した内容を保存できませんでした。'
 }
 
+// フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
+// 未設定（null）と未解放を区別し、パラメーター初期化では消さない。
+const fieldUnlockIds = ['wakakusa','cyan','taupe','snowdrop','lapis','old-gold','amber','wakakusa-ex','cyan-ex']
+let fieldUnlocked = null
+function validFieldUnlock(data) {
+  return !!data && typeof data === 'object' && !Array.isArray(data) &&
+    Object.keys(data).length === 2 && data.version === 1 &&
+    Array.isArray(data.unlocked) &&
+    data.unlocked.every(id => fieldUnlockIds.includes(id)) &&
+    new Set(data.unlocked).size === data.unlocked.length
+}
+function fieldUnlockData() {
+  return fieldUnlocked &&
+    {version:1, unlocked:fieldUnlockIds.filter(id => fieldUnlocked.includes(id))}
+}
+function renderFieldUnlock() {
+  for (const box of document.querySelectorAll('.fieldUnlockBox'))
+    box.checked = !!fieldUnlocked?.includes(box.value)
+  $('fieldUnlockState').textContent = fieldUnlocked
+    ? '解放済み ' + fieldUnlockData().unlocked.length + ' / ' + fieldUnlockIds.length +
+      ' フィールド（ワカクサ含む）'
+    : '未設定です。チェックすると解放状況として保存されます。'
+}
+function saveFieldUnlock() {
+  try {
+    localStorage.setItem(store5 + ':fields', JSON.stringify(fieldUnlockData()))
+    return true
+  } catch {
+    $('fieldUnlockState').textContent = '解放状況をブラウザに保存できません。'
+    return false
+  }
+}
+function applyFieldUnlock(data) {
+  fieldUnlocked = [...new Set(['wakakusa', ...data.unlocked])]
+  renderFieldUnlock()
+  return saveFieldUnlock()
+}
+function initFieldUnlock() {
+  try {
+    const data = JSON.parse(localStorage.getItem(store5 + ':fields'))
+    if (validFieldUnlock(data))
+      fieldUnlocked = [...new Set(['wakakusa', ...data.unlocked])]
+  } catch {}
+  renderFieldUnlock()
+  for (const box of document.querySelectorAll('.fieldUnlockBox'))
+    box.addEventListener('change', () => {
+      fieldUnlocked = ['wakakusa',
+        ...[...document.querySelectorAll('.fieldUnlockBox')]
+          .filter(b => b.checked).map(b => b.value)]
+      if (saveFieldUnlock()) renderFieldUnlock()
+    })
+  $('allFieldsUnlocked').addEventListener('click', () => {
+    fieldUnlocked = [...fieldUnlockIds]
+    if (saveFieldUnlock()) renderFieldUnlock()
+  })
+}
+
 // 外部保存は許可した項目だけを組み立てる。ボックスのレコードや個体の番号は含めない。
 function localTimestamp(date) {
   const pad = n => String(n).padStart(2,'0')
@@ -122,6 +180,7 @@ function exportSettings(date = new Date()) {
     values:settingValues(), policies:readPolicies(),
     roles:roleDefaults.map((_,i) => chosenRole(i)),
   }
+  if (fieldUnlocked) data.fields = fieldUnlockData()
   if ($('includeResources').checked) data.resources = resourceSnapshot()
   return data
 }
@@ -148,6 +207,7 @@ function validTransfer(data) {
   const options = [...roles,...foodList.map(k=>'食材・'+k)]
   if (!Array.isArray(data.roles) || data.roles.length !== roleDefaults.length ||
       !data.roles.every(role => options.includes(role))) return false
+  if (Object.hasOwn(data,'fields') && !validFieldUnlock(data.fields)) return false
   if (!Object.hasOwn(data,'resources')) return true
   const r = data.resources
   return matches(r,['counts','items','confirmedCounts']) &&
@@ -206,8 +266,9 @@ function restoreTransfer() {
     return
   }
   const r = data.resources
-  const note = r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
-    '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。'
+  const note = (r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
+    '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。') +
+    (data.fields ? 'フィールドの解放状況も上書きします。' : 'フィールドの解放状況は変更しません。')
   if (!confirm(transferSummary(data) + '設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
     note + '\nボックスと個体別の指定は残ります。役割に合わない編成枠は自動選出に戻ります。')) {
     msg.textContent = '復元をキャンセルしました。'
@@ -220,8 +281,9 @@ function restoreTransfer() {
     restoreResources(r)
     $('stockRows').replaceChildren()
   }
+  const fieldsSaved = !data.fields || applyFieldUnlock(data.fields)
   refresh()
   persist5()
-  msg.textContent = saveSettings() && !$('storeMsg').textContent ?
+  msg.textContent = saveSettings() && fieldsSaved && !$('storeMsg').textContent ?
     '復元しました。' : '画面に反映しましたが、ブラウザに保存できませんでした。'
 }
