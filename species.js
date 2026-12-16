@@ -320,8 +320,8 @@ for (const path of evolutionPaths) {
   path.slice(0,-1).forEach((key,i) => evolutionTargets.set(key, {
     final: path.at(-1), steps: path.length - 1 - i,
     candy: path.slice(i,-1).reduce((sum,k) => sum + evolutionCandy[k], 0),
-    // 残り進化ごとの [進化可能レベル, アメ数]。レベル0は条件なし。
-    evo: path.slice(i,-1).map(k => [evolutionLevel[k], evolutionCandy[k]]),
+    // 残り進化ごとの [進化可能レベル, アメ数, 進化先キー]。レベル0は条件なし。
+    evo: path.slice(i,-1).map((k,j) => [evolutionLevel[k], evolutionCandy[k], path[i+j+1]]),
   }))
 }
 // 在庫の項目は図鑑と進化系統から作成する。

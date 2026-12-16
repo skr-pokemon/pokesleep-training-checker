@@ -76,9 +76,51 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         info = p.inner_text("#info")
         assert "うち進化 120個" in info and "進化分（最大120個）は進化可能レベル到達行から加算します" in info
         assert "進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です" in info
+        # 育成表の「解放・節目」に進化可能レベルを併記する。ポッチャマLv.15は
+        # 1回目（Lv.12）到達済みのため注記に出し、2回目（Lv.27）の行に併記する。
+        assert "ポッタイシへは既に進化可能です（アメ40個）" in info
+        cells = dict(p.evaluate(
+            "[...document.querySelectorAll('#cost tr')].map(tr=>[tr.cells[0].textContent.replace(' ★',''),tr.cells[4].innerHTML])"
+        ))
+        assert cells["27"] == "エンペルトへ進化可能（アメ80個）", cells["27"]
+        assert not any("ポッタイシへ進化可能" in v for v in cells.values())
+        # 表がダイアログ幅に収まり、横スクロールを起こさない。
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        assert p.evaluate(
+            "(()=>{const t=document.querySelector('#cost').closest('table');return t.scrollWidth<=t.parentElement.clientWidth})()"
+        )
         p.click("#x")
         p.evaluate("inventory[all[0].fam]=1000; document.getElementById('shards').value=''; refresh(); allocate()")
         assert "うち進化 120" in p.text_content("#plan")
+        # サブスキル解放（Lv.25）と進化可能レベルが重なるコダックは複数行表記になる。
+        p.get_by_text("ボックス管理・読込", exact=True).click()
+        p.once("dialog", lambda d: d.accept())
+        p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nコダック,15,1,てれや,リラックスカカオ,とくせんリンゴ,マメミート")
+        p.click("#importer button.primary")
+        p.evaluate("show(all.find(x=>x.orig==='コダック').i,true)")
+        cells = dict(p.evaluate(
+            "[...document.querySelectorAll('#cost tr')].map(tr=>[tr.cells[0].textContent.replace(' ★',''),tr.cells[4].innerHTML])"
+        ))
+        assert cells["25"].endswith("<br>ゴルダックへ進化可能（アメ40個）"), cells["25"]
+        assert len(cells["25"].split("<br>")) == 2
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # 「進化させない」指定では併記しない。
+        p.click("#editBtn")
+        p.locator("#mKeep").set_checked(True)
+        p.click("#mSubmit")
+        p.evaluate("show(all.find(x=>x.orig==='コダック').i,true)")
+        info = p.inner_text("#info")
+        assert "進化分のアメはありません" in info and "へ進化可能" not in info
+        p.click("#x")
+        # 最終進化形でも併記しない。
+        p.get_by_text("ボックス管理・読込", exact=True).click()
+        p.once("dialog", lambda d: d.accept())
+        p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nエンペルト,15,1,てれや,とくせんエッグ,とくせんエッグ,あまいミツ")
+        p.click("#importer button.primary")
+        p.evaluate("show(all.find(x=>x.orig==='エンペルト').i,true)")
+        info = p.inner_text("#info")
+        assert "進化分のアメはありません" in info and "へ進化可能" not in info
+        p.click("#x")
         p.evaluate("localStorage.clear()")
         p.reload()
         for budget in ("", "0", "720"):

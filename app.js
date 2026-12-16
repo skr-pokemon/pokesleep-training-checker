@@ -1197,9 +1197,13 @@ function show(i, full = false) {
         [600, 900, 1080, 1320][p.type] +
         ' ／ 現在Lv内のEXPは0。' +
         (p.evoCandy
-          ? 'アメ累計の進化分（最大' + p.evoCandy + '個）は進化可能レベル到達行から加算します（レベル条件のない進化は全行に含みます）。進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です。'
+          ? 'アメ累計の進化分（最大' + p.evoCandy + '個）は進化可能レベル到達行から加算します（レベル条件のない進化は全行に含みます）。進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です。' +
+            (p.evoSteps || [])
+              .filter(([level]) => level > 0 && level <= p.L)
+              .map(([, candy, next]) => db[next][0] + 'へは既に進化可能です（アメ' + candy + '個）。')
+              .join('')
           : '進化分のアメはありません。') +
-        '</small><div style="max-height:32vh;overflow:auto"><table><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
+        '</small><div style="max-height:32vh;overflow:auto"><table class="costTable"><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
       : '')
   if (p.choices.length) calc(i)
   if (!$('detail').open) $('detail').showModal()
@@ -1223,8 +1227,16 @@ function calc(i) {
       '個 ／ ゆめのかけら不足 ' +
       Math.max(0, p.choices[0].h - cfg.shards)
   $('cost').innerHTML = p.choices
-    .map(
-      (x) =>
+    .map((x) => {
+      // 解放・節目：サブスキル解放・食材枠と、そのLvで可能になる進化を併記する。
+      // 重なる場合はセル内で複数行にする。
+      let notes = []
+      let sub = subs[p.ss[levels.indexOf(x.l)]]
+      if (sub) notes.push(sub)
+      else if ([30, 60].includes(x.l)) notes.push('食材枠')
+      for (let [level, candy, next] of p.evoSteps || [])
+        if (level === x.l) notes.push(db[next][0] + 'へ進化可能（アメ' + candy + '個）')
+      return (
         '<tr class="' +
         (x === best ? 'tag' : x.c > c ? 'muted' : '') +
         '"><td>' +
@@ -1237,9 +1249,10 @@ function calc(i) {
         '</td><td>' +
         fmt(x.h) +
         '</td><td>' +
-        (subs[p.ss[levels.indexOf(x.l)]] || ([30, 60].includes(x.l) ? '食材枠' : '―')) +
-        '</td></tr>',
-    )
+        (notes.join('<br>') || '―') +
+        '</td></tr>'
+      )
+    })
     .join('')
 }
 

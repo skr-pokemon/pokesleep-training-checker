@@ -122,6 +122,21 @@ th {
 th[data-k] {
   cursor: pointer;
 }
+/* 個体詳細の育成表はスマホ幅でも横スクロールせず収める。 */
+.costTable {
+  table-layout: fixed;
+  white-space: normal;
+}
+.costTable th,
+.costTable td {
+  padding: 8px 6px;
+  overflow-wrap: anywhere;
+}
+.costTable th:nth-child(1) { width: 13%; }
+.costTable th:nth-child(2) { width: 17%; }
+.costTable th:nth-child(3) { width: 17%; }
+.costTable th:nth-child(4) { width: 23%; }
+.costTable th:nth-child(5) { width: 30%; }
 td small {
   display: block;
 }
