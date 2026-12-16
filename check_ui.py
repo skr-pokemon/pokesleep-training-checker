@@ -280,7 +280,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.set_viewport_size(dict(width=width,height=900))
             assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth")
             assert p.locator('#list tr').first.locator('td').nth(1).inner_text()==str(max(before))
-        p.check('#allColumns')
+        for mode in ('compact','full'):
+            p.set_checked('#allColumns', mode == 'full')
+            assert p.evaluate("""[...document.querySelectorAll('#list tr')].every(row => {
+                const mon = all.find(x => x.i === Number(row.dataset.i))
+                const dot = row.querySelector('button .itemDot')
+                return dot && dot.outerHTML === candyDot(mon.fam)
+            })""")
         assert p.locator('#head th').count()==12
         p.uncheck('#allColumns')
         assert p.evaluate("all.map(x=>x.lv)")==before
@@ -309,6 +315,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert add.is_visible() and p.input_value("#sort") == "long"
         assert "鍋 42" in p.inner_text("#boxConditions")
         p.locator('tr[data-i="0"] button').first.click()
+        color = p.locator('#list tr[data-i="0"] button .itemDot').evaluate('el => el.outerHTML')
+        assert p.locator('#info h2 .itemDot').evaluate('el => el.outerHTML') == color
         assert p.inner_text('#info .reason')
         for hint in p.locator('#info .scale .hint').all():
             hint.click()
@@ -316,6 +324,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.keyboard.press('Escape')
             assert p.is_hidden('#bubble') and p.is_visible('#detail')
         p.get_by_text("詳しい計算を見る", exact=True).click()
+        assert p.locator("#info h2 .itemDot").evaluate("el => el.outerHTML") == color
         p.once("dialog", lambda d: d.dismiss())
         p.click("#deleteBtn")
         assert p.evaluate("all.length") == 2

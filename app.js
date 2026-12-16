@@ -734,6 +734,7 @@ let raw = '',
   titles = ['総合', 'メイン種', 'サブ種'],
   colors = ['#168579', '#c38a19', '#6285bd']
 let name = (p) => esc(p.nick || p.orig),
+  familyName = (p) => '<span class="familyName">' + candyDot(p.fam) + '<span>' + name(p) + '</span></span>',
   dest = (p) => p.orig + (p.steps ? ' → ' + p.name : p.keepForm ? '（進化なし）' : ''),
   job = (p) => (p.food ? p.target : p.berry ? p.b : p.r)
 groups.forEach((x, i) => $('field').add(new Option(x + '重視', i)))
@@ -956,7 +957,7 @@ function draw() {
       if (compact) {
         const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
         const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d,limitText(p)].filter(Boolean)
-        return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + name(p) +
+        return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + familyName(p) +
           '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + extra + '</tr>'
       }
       return (
@@ -965,7 +966,7 @@ function draw() {
         '" onclick="show(' +
         p.i +
         ')"><td><button>' +
-        name(p) +
+        familyName(p) +
         '</button><small>' +
         dest(p) + limitBadge(p) +
         '</small></td><td>Lv.' +
@@ -1020,7 +1021,7 @@ function show(i, full = false) {
   let p = all.find((x) => x.i === i)
   $('info').innerHTML =
     '<h2>' +
-    name(p) +
+    familyName(p) +
     '　Lv.' +
     p.L +
     '</h2><p>' +
@@ -1677,7 +1678,7 @@ function col(title, i, key, k) {
 function showOverview(p) {
   $('info').innerHTML =
     '<h2>' +
-    name(p) +
+    familyName(p) +
     '　Lv.' +
     p.L +
     '</h2><p>' +

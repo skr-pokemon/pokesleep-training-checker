@@ -929,3 +929,6 @@ footer { margin-top: 20px }
   #sortCandyLabel {grid-column:1/-1;justify-content:space-between}
   #sortCandy {flex:1;min-width:0}
 }
+
+.familyName { display:inline-flex; align-items:baseline; max-width:100%; overflow-wrap:anywhere }
+.familyName .itemDot { flex:none; width:.8em; height:.8em; align-self:flex-start; margin-top:.32em }
