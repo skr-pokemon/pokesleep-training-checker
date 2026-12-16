@@ -25,7 +25,7 @@
 |species.js|種族・進化系統・フォーム・性格・サブスキル|
 |rates.js|非公式の確率推定値と食材個数など。出典は SOURCES.md を参照|
 |game-data.js / recipes.js|育成費用、きのみ、ブースト、料理|
-|item-colors.js|食材・きのみの表示用の2色。新しい種類の追加時は名前と配色を登録する。|
+|item-colors.js|食材・きのみ・アメの表示用の2色。新しい種類の追加時は名前と配色を登録する。|
 |food-priority.js / selection.js|主食材の供給力評価・厳選条件の判定|
 |scoring.js|個体の復号・素質、育成費用計算、日産、編成、独自の優先度評価|
 |import.js|TXT・CSV・TSV の変換、同名候補の判定|

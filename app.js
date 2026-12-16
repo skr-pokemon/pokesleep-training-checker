@@ -1109,7 +1109,7 @@ function show(i, full = false) {
     '　' +
     (p.end ? fmt(p.end.c) + '個 / ゆめのかけら ' + fmt(p.end.h) : '維持') +
     '</h3><p>' +
-    p.fam +
+    candyDot(p.fam) + p.fam +
     ' ' +
     (p.have ?? '不明') +
     '個 ＋ ' +
@@ -1392,13 +1392,14 @@ function save(tsv = false) {
 }
 let itemKeys = Object.keys(inventory)
 function openStock() {
+  $('unknownOnly').checked = false
   $('stockRows').innerHTML = itemKeys
     .map(
       (k, i) =>
         '<label class="' +
         (inventory[k] == null ? 'warn' : '') +
         '">' +
-        k +
+        '<span class="candyName">' + candyDot(k) + esc(candyName(k)) + '</span>' +
         '<input id="inv' +
         i +
         '" type="number" min="0" placeholder="不明" value="' +
@@ -1687,7 +1688,7 @@ function showOverview(p) {
     p.lv +
     '点</b><br>' +
     (p.best
-      ? '次の目標　Lv.' + p.best.l + ' ／ アメ ' + fmt(p.best.c) + '個・ゆめのかけら ' + fmt(p.best.h)
+      ? '次の目標　Lv.' + p.best.l + ' ／ ' + candyDot(p.fam) + 'アメ ' + fmt(p.best.c) + '個・ゆめのかけら ' + fmt(p.best.h)
       : '今は現在のレベルを維持') +
     '<br>長期目標　Lv.' +
     p.goal +

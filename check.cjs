@@ -407,6 +407,7 @@ for (const key of [...foodList,...berries]) {
   assert(itemColors.get(key).every(color=>/^#[0-9a-f]{6}$/i.test(color)))
   assert(itemLabel(key).includes('aria-hidden="true"') && itemLabel(key).includes(key))
 }
+for (const key of Object.keys(inventory)) assert(candyDot(key).includes('aria-hidden="true"'),key)
 assert.equal(itemLabel('未解放・不明'),'未解放・不明')
 const supplyFixture = {
  sources: Object.fromEntries(foodList.map(key=>[key,[]])),

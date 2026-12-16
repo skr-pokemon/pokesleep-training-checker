@@ -418,6 +418,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate(upload, 'pokemon')
         p.wait_for_selector("#candyReview[open]")
         assert p.locator(".scanRow").count() == 6
+        assert p.locator(".scanName .itemDot").count() == 6
         assert p.locator(".needsCheck").count() == 3
         assert p.locator(".scanRow:nth-child(-n+3).needsCheck").count() == 3
         assert p.evaluate("inventory.リオル===null")
@@ -442,7 +443,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.locator(".scanRow").count() == 11
         assert p.locator(".scanRow:nth-child(-n+4).needsCheck").count() == 4
         p.locator(".scanRow select").evaluate_all("""selects=>{
-            const row=selects.find(s=>s.value==='ピカチュウ').parentNode
+            const row=selects.find(s=>s.value==='ピカチュウ').closest('.scanRow')
             const count=row.querySelector('input[type=text]')
             count.value='1200'
             count.dispatchEvent(new Event('input'))
@@ -465,6 +466,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate("openStock()")
         order = """Array.from(document.querySelectorAll('#stockRows label:not([hidden])'),r=>r.firstChild.textContent)"""
         assert p.evaluate(order)[:3] == ['フシギダネ','ヒトカゲ','ゼニガメ']
+        assert p.locator('#stockRows .itemDot').count() == 148
+        assert p.inner_text('#stockTotal') == '5 / 109種類 入力済み'
+        p.check('#unknownOnly')
+        assert p.locator('#stockRows label:visible').count() == 104
+        blank = p.locator('#stockRows label:visible input').first
+        blank.fill('0')
+        blank.press('Tab')
+        assert '未所持 1' in p.inner_text('#stockBreakdown')
+        assert p.locator('#stockRows label:visible').count() == 103
+        p.uncheck('#unknownOnly')
+        p.locator('#stockRows label:visible input').first.fill('')
+        p.click('#stockTitle')
         p.select_option('#sortCandy','kana')
         assert p.evaluate(order)[0] == 'アーボ'
         p.select_option('#sortCandy','desc')

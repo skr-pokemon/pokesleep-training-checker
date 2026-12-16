@@ -11,11 +11,32 @@ const specialCandies = ['ばんのうS', 'ばんのうM', 'ばんのうL',
     const type = types[berries.indexOf(berry)]
     return [type + 'S', type + 'M']
   })]
+function candyName(key) {
+  const name = CandyReader.label(key)
+  return name === key ? key : name + '（' + key + '）'
+}
 function updateCandyTools(manual = false) {
   $('fillZero').disabled = !itemKeys.some(k => inventory[k] == null)
-  // 手入力中に次の入力欄が動かないよう、タブ・並び順変更と一括更新で並べ直す。
-  if (manual || !$('csvPanel').hidden) return
+  $('stockEmpty').hidden = true
+  if (!$('csvPanel').hidden) return
   const other = $('otherTab').getAttribute('aria-pressed') === 'true'
+  const group = other ? specialCandies : families
+  const total = group.length
+  const unknown = group.filter(k => inventory[k] == null).length
+  const zero = group.filter(k => inventory[k] === 0).length
+  const done = total - unknown
+  $('stockTotal').textContent = done + ' / ' + total + '種類 入力済み'
+  $('stockPercent').textContent = Math.round(done / total * 100) + '%'
+  $('stockBar').max = total
+  $('stockBar').value = done
+  $('stockBreakdown').textContent = '所持あり ' + (done - zero) + '　未所持 ' + zero + '　不明 ' + unknown
+  const only = $('unknownOnly').checked
+  $('stockEmpty').hidden = !only || unknown > 0
+  itemKeys.forEach((key, i) => {
+    $('inv' + i).parentElement.hidden = !group.includes(key) || (only && inventory[key] != null)
+  })
+  // 手入力のたびにDOMを並べ替えると次の欄からフォーカスが外れる。
+  if (manual) return
   const sort = $('sortCandy').value
   const keys = other ? specialCandies : [...families].sort((a, b) => {
     const x = CandyReader.label(a), y = CandyReader.label(b)
@@ -30,23 +51,15 @@ function updateCandyTools(manual = false) {
   })
   $('stockRows').append(...keys.map(k => $('inv' + itemKeys.indexOf(k)).parentElement))
 }
-$('sortCandy').onchange = () => updateCandyTools()
+$('sortCandy').onchange = $('unknownOnly').onchange = () => updateCandyTools()
 
 function stockTab(tab) {
   const other = tab === 'other',
     csv = tab === 'csv'
-  $('stockTools').hidden = $('manualHint').hidden = $('stockRows').hidden = csv
+  $('stockProgress').hidden = $('stockTools').hidden = $('manualHint').hidden = $('stockRows').hidden = csv
   $('csvPanel').hidden = !csv
   $('sortCandyLabel').hidden = other || csv
   for (const id of ['pokemon', 'other', 'csv']) $(id + 'Tab').setAttribute('aria-pressed', id === tab)
-  itemKeys.forEach((key, i) => {
-    const row = $('inv' + i).parentElement
-    row.hidden = other === families.includes(key)
-    if (!other) {
-      const name = CandyReader.label(key)
-      row.firstChild.textContent = name === key ? key : name + '（' + key + '）'
-    }
-  })
   updateCandyTools()
 }
 
@@ -129,20 +142,22 @@ function stockTab(tab) {
     const row = document.createElement('div')
     row.className = 'scanRow'
     row.innerHTML =
-      '<input type="checkbox" aria-label="取り込む"><div></div><select aria-label="アメの種類"></select><input type="text" inputmode="numeric" maxlength="6" placeholder="不明" aria-label="所持数"><small></small>'
-    const [check, crop, key, count, info] = row.children
+      '<input type="checkbox" aria-label="取り込む"><div></div><span class="scanName"><span></span><select aria-label="アメの種類"></select></span><input type="text" inputmode="numeric" maxlength="6" placeholder="不明" aria-label="所持数"><small></small>'
+    const [check, crop, name, count, info] = row.children
+    const [mark, key] = name.children
     crop.append(result.clip)
     key.add(new Option('名前を選択', ''))
     for (const k of other ? specialCandies : names) {
-      const n = CandyReader.label(k)
-      key.add(new Option(n === k ? n : n + '（' + k + '）', k))
+      key.add(new Option(candyName(k), k))
     }
     key.value = result.key
+    mark.innerHTML = candyDot(key.value)
     count.value = result.count
     const e = { row, check, key, count, info, uncertain: result.uncertain }
     check.checked = !!(key.value && count.value && !e.uncertain)
     entries.push(e)
     key.onchange = () => {
+      mark.innerHTML = candyDot(key.value)
       e.uncertain = false
       check.checked = !!count.value
       update()
