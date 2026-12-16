@@ -466,6 +466,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert warning in page.inner_text('#message')
     page.set_default_timeout(6000)
     page.set_viewport_size(dict(width=390,height=844))
+    page.reload()
     for index,key in enumerate([23,151,491]):
         if index:
             page.click('#addMon')
