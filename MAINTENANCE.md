@@ -30,12 +30,19 @@
 |import.js|TXT・CSV・TSV の変換、同名候補の判定|
 |box-record.js|本体とスクショ登録で共有する保存先と個体情報の読み取り|
 |announcements.js|お知らせ、更新履歴、ブラウザ別の既読管理|
+|parameters.js|パラメーターの自動保存・初期化、設定の移行、出力日時|
 |app.js|入力設定、表示、編成操作、保存・移行|
-|check.cjs / check_ui.py|Node.js 回帰テストと任意の Chromium 操作試験|
+|check.cjs / check_ui.py / check_parameters.py|Node.js 回帰テストと任意の Chromium 操作試験|
 
 ローカルでも開けるよう、通常の script タグでデータ、計算、変換、画面の順に読み込む。ファイル追加時は .gitignore の許可リストも更新する。実行時に外部サービスやビルドは不要。
 
 ブラウザ操作試験は Python 3、Playwright、Chromium を用意した開発環境で `python3 check_ui.py` を実行する。一時的なローカル配信と空のブラウザプロファイルを使い、390px と 1440px の両方で操作する。実機試験は別途行う。
+
+## v0.8.0　設定の保存と移行
+
+- パラメーターは既存の保存キーに `:parameters` を付けた別キーに保存。編成はボックスと同じレコードに保存し、個体を削除したら登録順の指定も更新する。
+- `python check_parameters.py` で旧版からの復元、編成、個別初期化、JSON・コピー、ドロップと出力名を確認する。設定の外部保存にボックスや個体の指定は含めない。
+- ファイル入力を追加するときは原則として選択とドロップに共通の `bindFileInput` を使い、書き出しには `datedFile` で端末の現地日時を付ける。
 
 ## v0.7.0　食材得意のレベル育成
 

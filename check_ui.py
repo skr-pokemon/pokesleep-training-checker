@@ -85,6 +85,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
+        # v0.7.0を既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0']))")
+        p.reload()
+        assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
+        p.click("#newsBell")
+        assert "v0.8.0" in p.locator("#newsList article").first.inner_text()
+        assert p.locator("#newsList article span").count() == 1
+        p.keyboard.press("Escape")
+        p.reload()
+        assert not p.locator("#newsBell.unread").count()
         for action in ("newsDismiss", "newsMore", "newsBell"):
             p.evaluate("localStorage.removeItem(store5+':news')")
             p.reload()
@@ -92,7 +102,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert not p.is_visible("#newsDialog")
             assert p.evaluate("document.documentElement.scrollWidth") <= w
             p.click("#"+action)
-            if action != "newsDismiss":
+            if action == "newsDismiss":
+                assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
+                p.click("#newsBell")
+                assert "v0.8.0" in p.locator("#newsList article").first.inner_text()
+                p.keyboard.press("Escape")
+            else:
                 assert "新着" in p.inner_text("#newsList")
                 p.keyboard.press("Escape")
             assert not p.is_visible("#newsBanner") and not p.is_visible("#newsDialog")
