@@ -45,6 +45,27 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert not issues, issues
             session.detach()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        assert p.input_value("#berryPreset") == "1"
+        assert p.input_value("#berryNature") == "3"
+        assert p.input_value("#berryDeadline") == "70"
+        p.get_by_text("ボックス管理・読込", exact=True).click()
+        p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ")
+        p.click("#importer button.primary")
+        assert p.evaluate("[all[0].name,all[0].kind,all[0].current.b]") == ["エンペルト","はがね","オレンのみ"]
+        for keep in (True, False):
+            p.locator('#list button').first.click()
+            p.click("#editBtn")
+            assert p.is_checked("#mKeep") != keep
+            p.check("#mPick")
+            p.locator("#mKeep").set_checked(keep)
+            berry = "オレンのみ" if keep else "ベリブのみ"
+            assert berry in p.inner_text("#mKeepNote")
+            p.click("#mSubmit")
+            p.reload()
+            assert p.evaluate("[all[0].keepForm,all[0].b,all[0].pick]") == [keep,berry,berry]
+            assert p.evaluate("roleGroups(all,true).get(all[0].b).length") == 1
+        p.evaluate("localStorage.clear()")
+        p.reload()
         for budget in ("", "0", "720"):
             p.evaluate(
                 """value => {

@@ -59,6 +59,18 @@ for(const key of dex5){
 assert(readBox(testBox.join('\n'),'TEST','txt',true))
 assert.equal(all.length,dex5.length)
 assert(all.every(p=>Number.isFinite(p.lv)))
+for(const path of evolutionPaths) for(const [i,key] of path.entries()){
+ const p=all.find(x=>x.id+4096*x.f===key)
+ assert(p,String(key))
+ assert.equal(p.name,db[path.at(-1)][0])
+ assert.equal(p.steps,path.length-1-i)
+ assert.equal(p.steps,remaining[db[key][0]]||0,p.orig)
+}
+assert.equal(all.find(x=>x.id===393).kind,'はがね')
+assert.equal(all.find(x=>x.id===133&&!x.f).steps,0)
+// 旧版と同じ進化条件で既存の回帰テストを実行する。
+const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
+assert(readBox(testBox.join('\n'),'TEST','txt',true,[],keepOld))
 // 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
 assert.equal($('foodMode').value,'supply')
 $('foodMode').value='legacy';$('quickW').value=44

@@ -492,7 +492,7 @@ function roleRow(x,berry) {
     '</span>' + (p.selection.route ? '<small class="routeLabel">'+p.selection.route+'</small>' : '') +
     '<button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
     '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
-    '<td>' + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
+    '<td>' + (berry && p.current && p.current.b !== p.b ? '<small>'+p.current.b+'</small>' : '') + dec(now) + '</td><td>' + dec(future) + '</td></tr>'
 }
 
 function renderRoles(berry) {
@@ -683,7 +683,7 @@ let raw = '',
   titles = ['総合', '金種', '銀種'],
   colors = ['#168579', '#c38a19', '#6285bd']
 let name = (p) => esc(p.nick || p.orig),
-  dest = (p) => p.orig + (p.steps ? ' → ' + p.name : ''),
+  dest = (p) => p.orig + (p.steps ? ' → ' + p.name : p.keepForm ? '（進化なし）' : ''),
   job = (p) => (p.food ? p.target : p.berry ? p.b : p.r)
 groups.forEach((x, i) => $('field').add(new Option(x + '重視', i)))
 
@@ -735,14 +735,14 @@ $('paste').oninput = () => {
   ext = ''
   $('formChoices').replaceChildren()
 }
-function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = []) {
+function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = []) {
   let rows, bad, pending
   const choices = {}
   if (!internal)
     for (const el of document.querySelectorAll('#formChoices select'))
       choices[el.dataset.row] = Number(el.value)
   try {
-    ;({ rows, bad, pending } = unpack(txt, $('evo').checked, format, choices))
+    ;({ rows, bad, pending } = unpack(txt, $('evo').checked, format, choices, keepForms))
   } catch (e) {
     $('err').textContent = e.message
     return
@@ -805,7 +805,8 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   raw = txt
   label = title
   if (!bad.length) rows.forEach((p,i) => {
-    if (picks[i] && picks[i] === pickKey(p)) p.pick = picks[i]
+    if (picks[i] === pickKey(p) && picks[i]) p.pick = picks[i]
+    else if (p.berry && berries.includes(picks[i])) p.pick = p.b
   })
   all = rank(rows, num('g'), num('z'), +$('field').value)
   const berryRule = readPolicies().berry
@@ -898,7 +899,7 @@ function draw() {
         (i === 0 && p.supply ? '<small class="oldScore">旧 ' + p.previous.lv + '</small>' : '') + '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
         const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
-        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : '','Lv.' + p.L,p.d].filter(Boolean)
+        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d].filter(Boolean)
         return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + name(p) +
           '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + extra + '</tr>'
       }
@@ -1442,7 +1443,7 @@ $('stockFile').onchange = async (e) => {
 }
 function refresh() {
   budgets = {}
-  readBox(raw, label, currentExt, true, picks5())
+  readBox(raw, label, currentExt, true, picks5(), keepForms5())
 }
 for (let k of ['q', 'd', 'sort','allColumns']) $(k).oninput = draw
 $('foodMode').oninput = () => {
@@ -1705,6 +1706,7 @@ function editMon(i = null) {
     N: p?.N ?? 0,
     ss: p ? [...p.ss] : Array(5).fill(31),
     source: p?.source,
+    keepForm: !!p?.keepForm,
     pick: p?.pick || null,
   }
   $('mTitle').textContent = p ? '個体を編集' : '手動登録'
@@ -1761,10 +1763,19 @@ function pickKey(p) {
   return p.food ? mainIngredient(p) : p.berry ? p.b : null
 }
 function renderDraftPick() {
+  const target = evolutionTargets.get(monDraft.key)
+  $('mKeepRow').hidden = !target
+  $('mKeep').checked = !!monDraft.keepForm
+  if (target) {
+    const d = db[monDraft.keepForm || !$('evo').checked ? monDraft.key : target.final]
+    $('mKeepNote').textContent = '評価対象　' + d[0] + ' ・ ' + d[2] +
+      (!$('evo').checked ? '（全体設定で進化をオフにしています）' : '')
+  }
   // レベル入力の途中でも、評価と同じ進化先・主食材で判定する。
   const p = monDraft.key && !SpecialFood.get(monDraft.key)
-    ? parse(encode5(1), 0, $('evo').checked) : null
+    ? parse(encode5(1), 0, $('evo').checked && !monDraft.keepForm) : null
   const key = p && pickKey(p)
+  if (p?.berry && berries.includes(monDraft.pick)) monDraft.pick = key
   if (monDraft.pick !== key) monDraft.pick = null
   $('mPickRow').hidden = !key
   $('mPick').checked = !!monDraft.pick
@@ -1775,6 +1786,10 @@ function renderDraftPick() {
     : other ? 'チェックして保存すると、' + (other.nick || other.orig) + ' Lv.' + other.L + ' の指定を解除します。'
     : '主食材ごとに1匹を指定できます。')
   $('mPick').onchange = () => { monDraft.pick = $('mPick').checked ? key : null }
+}
+$('mKeep').onchange = () => {
+  monDraft.keepForm = $('mKeep').checked
+  renderDraftPick()
 }
 $('mFood').onchange = renderDraftPick
 function renderTraits() {
@@ -1858,6 +1873,7 @@ function choose5(j) {
   if (whichPick === -2) {
     if (j !== monDraft.key) {
       if (family(j % 4096) !== family(monDraft.key % 4096)) monDraft.pick = null
+      monDraft.keepForm = false
       monDraft.key = j
       monDraft.source = null
       renderSpecies()
@@ -1891,6 +1907,9 @@ function encode5(level = num('mLv')) {
       .value.trim()
       .replace(/[\r\n]/g, ' ')
   )
+}
+function keepForms5(skip = null) {
+  return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => !!p.keepForm)
 }
 function picks5(skip = null) {
   return all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i).map(p => p.pick || null)
@@ -1931,7 +1950,7 @@ function deleteMon(i) {
     .filter((x) => x.i !== i)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.source)
-  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i))) return
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i))) return
   $('detail').close()
   $('info').replaceChildren()
   editIndex = null
@@ -1945,7 +1964,7 @@ function saveMon() {
   }
   let code = encode5(), draft
   try {
-    draft = parse(code, 0, $('evo').checked)
+    draft = parse(code, 0, $('evo').checked && !monDraft.keepForm)
   } catch {
     $('mErr').textContent = 'レベル・スキル・食材を確認してください。'
     return
@@ -1955,12 +1974,14 @@ function saveMon() {
   codes[pos < 0 ? codes.length : pos] = code
   const picks = picks5()
   const index = pos < 0 ? codes.length-1 : pos
+  const keepForms = keepForms5()
+  keepForms[index] = !!monDraft.keepForm
   const key = pickKey(draft)
   // 保存確定まで元のボックスや別個体の指定には触れない。
   picks[index] = key && monDraft.pick === key ? key : null
   if (draft.food && picks[index])
     picks.forEach((value,i) => { if (i !== index && value === key) picks[i] = null })
-  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks)) {
+  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms)) {
     $('manual').close()
     $('status').textContent =
       (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
@@ -2034,6 +2055,7 @@ function persist5() {
       JSON.stringify({
         box: records5(),
         foodPicks: picks5(),
+        keepForms: keepForms5(),
         policies: readPolicies(),
         berryPolicyVersion: 2,
         items: inventory,
@@ -2077,7 +2099,8 @@ function boot5() {
     restoreBerryPolicy(saved)
     setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
-    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks))
+    const keepForms = Array.isArray(saved.keepForms) && saved.keepForms.length === saved.box.length ? saved.keepForms : []
+    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
     return !$('storeMsg').textContent && all.length === saved.box.length
   }

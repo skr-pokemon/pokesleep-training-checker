@@ -85,7 +85,7 @@ function convert(row, header, index, choices, pending) {
     get('ニックネーム').replace(/[\r\n]+/g, ' ')
   )
 }
-function unpack(txt, evo, ext = '', choices = {}) {
+function unpack(txt, evo, ext = '', choices = {}, keepForms = []) {
   const pending = []
   let rows = [],
     bad = [],
@@ -108,7 +108,8 @@ function unpack(txt, evo, ext = '', choices = {}) {
     try {
       let code = sep ? convert(row, lines[0], i, choices, pending) : row[0]
       if (code === null) return
-      let p = parse(code, i, evo)
+      let p = parse(code, i, evo && keepForms[i] !== true)
+      p.keepForm = keepForms[i] === true && evolutionTargets.has(p.id + 4096 * p.f)
       p.source = code.trim()
       if (p.steps) p.current = parse(code, i, false)
       rows.push(p)

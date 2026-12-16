@@ -57,9 +57,9 @@ function parse(line, i, evo) {
     throw Error()
   const specialSlots = my ? SpecialFood.unpack(id,w(10)) : null
   const specialItems = specialSlots?.map(n=>SpecialFood.get(id).items[n-1])
-  let chain = evo && !f && chains.find((c) => c.includes(id)),
-    steps = chain ? chain.length - 1 - chain.indexOf(id) : 0
-  let [name, d, b, A, B, C, s, t] = steps ? db[chain.at(-1)] : orig
+  const evolution = evo ? evolutionTargets.get(id + 4096 * f) : null
+  const steps = evolution?.steps || 0
+  let [name, d, b, A, B, C, s, t] = evolution ? db[evolution.final] : orig
   let food = d === '食材',
     berry = d === 'きのみ',
     r = role(s),
