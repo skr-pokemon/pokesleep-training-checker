@@ -57,19 +57,22 @@ function setRole(i) {
   let x = member(i)
   if (x && !compatible(present(x), chosenRole(i))) $('who' + i).value = ''
   refresh()
+  persist5()
 }
 function setMember(i) {
   let x = member(i),
     role = chosenRole(i)
   if (x && (role === '自由' || !compatible(present(x), role))) $('role' + i).value = primary(present(x))
   refresh()
+  persist5()
 }
 function fromAll(i) {
   $('role' + i).value = '自由'
   refresh()
+  persist5()
   $('who' + i).focus()
 }
-function populate(reset) {
+function populate(reset, slots) {
   let rr = [...roles, ...foodList.map((k) => '食材・' + k)]
   if (!started) {
     $('slotUI').innerHTML = roleDefaults
@@ -112,6 +115,9 @@ function populate(reset) {
     started = true
     reset = true
   }
+  if (slots) slots.forEach((slot,i) => {
+    if (rr.includes(slot?.role)) $('role'+i).value = slot.role
+  })
   let used = new Set(),
     rs = roleDefaults.map((n, i) => chosenRole(i)),
     dex = all.slice().sort(dexOrder)
@@ -126,7 +132,8 @@ function populate(reset) {
     used.add(p.i)
     team[i] = { p: present(p), l: p.L, gold: 0 }
   }
-  if (!reset) for (let i = 0; i < 5; i++) put(member(i), i)
+  if (slots) slots.forEach((slot,i) => put(all.find(p => p.i === slot?.index),i))
+  else if (!reset) for (let i = 0; i < 5; i++) put(member(i), i)
   let pinned = team.slice()
   for (let i = 0; i < 5; i++) {
     let r = rs[i],
@@ -241,7 +248,7 @@ function teamDetails(p) {
     p.name +
     ' Lv.' +
     x.l +
-    '、金種＋' +
+    '、メインスキルのたね＋' +
     x.gold +
     '個で試算。' +
     (opt.level === 'short' ? '予算内の効率Lv' : '長期目標・資源制約なし') +
@@ -340,7 +347,7 @@ function silverDelta(p) {
   let x = p.current || p,
     ref = p.today
   return (
-    '<div class="scroll"><table><tr><th>銀種1個の結果</th><th>実エナジー差</th><th>通常食材差</th><th>発動差</th></tr>' +
+    '<div class="scroll"><table><tr><th>サブスキルのたね1個の結果</th><th>実エナジー差</th><th>通常食材差</th><th>発動差</th></tr>' +
     p.ss
       .flatMap((j, k) => {
         if (levels[k] > p.L || up[j] == null || p.ss.includes(up[j])) return []
@@ -432,7 +439,7 @@ function supplyBreakdown(p) {
     ' × 担当による調整 ' + dec(s.factor,2) +
     '。同じ姿のLv.' + p.L + 'で' + dec(s.base) + '個、Lv.70で' + dec(s.future) +
     '個。<br>短期は主食材の伸びと、今の鍋で作れる上位料理の材料を補う効果を育成費用で調整。' +
-    '金種・銀種の優先度は別に計算します。</p>' +
+    'メインスキルのたね・サブスキルのたねの優先度は別に計算します。</p>' +
     potComparison(p.target) +
     p.opts.map((x,i) => scoreBar(x,p.detail.weights[i],'#798ca9')).join('') + silverDelta(p)
 }
@@ -459,7 +466,7 @@ function roleGroups(rows, berry) {
       x.training = x.done ? '育成完了' : x.ready ? '育成済み' : '育成途中'
       x.status = x.manual ? '厳選終了（手動）' : x.qualified ?
         (x.ready ? '厳選条件達成' : covered ? '追加候補' : '厳選終了候補') :
-        x.upgrade.length ? '銀種で達成可能' : '条件未達'
+        x.upgrade.length ? 'サブスキルのたねで達成可能' : '条件未達'
       x.primary = x.ready || x.manual || x.qualified || x.upgrade.length || x === bestFuture || x === list[0]
     }
   }
@@ -474,8 +481,8 @@ function selectionPanel(p) {
     '<p>厳選条件' + (route?'（'+route+'）':'') + '　' + met + ' / ' + checks.length + ' 達成</p>' +
     checks.map(c=>'<small class="' + (c.ok?'pass':'miss') + '">' + (c.ok?'✓ ':'× ') + c.label + '</small>' +
       (c.note ? '<small>' + c.note + '</small>' : '')).join('') +
-    (upgrade.length ? '<p>銀種で達成可能' + (upgradeRoute?'（'+upgradeRoute+'）':'') + '　' + upgrade.join('、') +
-      '</p><small>対象枠の解放後に強化できます。銀種の在庫や抽選結果は考慮していません。</small>' : '') +
+    (upgrade.length ? '<p>サブスキルのたねで達成可能' + (upgradeRoute?'（'+upgradeRoute+'）':'') + '　' + upgrade.join('、') +
+      '</p><small>対象枠の解放後に強化できます。サブスキルのたねの在庫や抽選結果は考慮していません。</small>' : '') +
     '<label><input type="checkbox" id="' + id + '" onchange="chooseRole(' + p.i + ',this.checked)"' +
     (p.pick?' checked':'') + '>この個体で厳選終了</label>' +
     (p.berry ? '<small>同じきのみで複数匹を指定できます。</small>' : '') + '</section>'
@@ -616,7 +623,7 @@ function breakdown(p) {
     dec(d.low, 2) +
     '（成長が小さい時は減点）。長期 ＝ 基準点 × 役割補正 × ' +
     dec(d.end, 2) +
-    '（目標到達で減点）。各点は0～100に丸めます。</p><p>金種 ' +
+    '（目標到達で減点）。各点は0～100に丸めます。</p><p>メインスキルのたね ' +
     p.gold +
     '点 ＝ ' +
     (p.need && num('g')
@@ -627,7 +634,7 @@ function breakdown(p) {
       : p.need
         ? '在庫なし'
         : '目標達成見込み') +
-    '</p><p>銀種 ' +
+    '</p><p>サブスキルのたね ' +
     p.silver +
     '点　' +
     (p.opts.length
@@ -638,7 +645,7 @@ function breakdown(p) {
         ' を適用。60以上を当たりと仮定。'
       : '今は使用不可') +
     '</p></details>' +
-    '<p><b>銀種の抽選候補と価値</b></p>' +
+    '<p><b>サブスキルのたねの抽選候補と価値</b></p>' +
     (p.opts.map((x, i) => scoreBar(x, d.weights[i], '#798ca9')).join('') || '対象なし') +
     silverDelta(p) +
     (p.berry
@@ -667,7 +674,7 @@ let raw = '',
   view = [],
   budgets = {},
   keys = ['lv', 'gold', 'silver'],
-  titles = ['総合', '金種', '銀種'],
+  titles = ['総合', 'メイン種', 'サブ種'],
   colors = ['#168579', '#c38a19', '#6285bd']
 let name = (p) => esc(p.nick || p.orig),
   dest = (p) => p.orig + (p.steps ? ' → ' + p.name : p.keepForm ? '（進化なし）' : ''),
@@ -722,7 +729,7 @@ $('paste').oninput = () => {
   ext = ''
   $('formChoices').replaceChildren()
 }
-function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = []) {
+function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = [], slots = null) {
   let rows, bad, pending
   const choices = {}
   if (!internal)
@@ -798,10 +805,10 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   all = rank(rows, num('g'), num('z'), +$('field').value)
   const berryRule = readPolicies().berry
   for (const p of all) if (p.berry) p.selection = selectionResult(p,berryRule)
-  populate(changed)
+  populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
-  $('boxConditions').textContent = cfg.warn || ('金種 ' + num('g') + '　銀種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%')
+  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : '') + (cfg.limit ? '　'+(num('mode') === 4 ? 'ミニアメブ' : 'ホリデー') : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
@@ -855,7 +862,7 @@ function draw() {
     })
     .join('')
   const compact = !$('allColumns').checked
-  const metric = {short:'短期',long:'長期',gold:'金種',silver:'銀種',gap:'代替不足',q:'適性',delta:'編成差'}[k]
+  const metric = {short:'短期',long:'長期',gold:'メイン種',silver:'サブ種',gap:'代替不足',q:'適性',delta:'編成差'}[k]
   $('head').innerHTML =
     '<tr>' +
     (compact ? col('個体',0,'i',k) + col('総合',3,'lv',k) +
@@ -868,8 +875,8 @@ function draw() {
       '短期 / 効率Lv',
       '長期 / 目標Lv',
       '系統アメ / 到達Lv',
-      '金種',
-      '銀種',
+      'メイン種',
+      'サブ種',
       '代替不足',
       '適性',
     ]
@@ -1005,7 +1012,7 @@ function show(i, full = false) {
       .join('、') || 'なし') +
 
     '</p>' +
-    '<p><b>金種 ' +
+    '<p><b>メインスキルのたね ' +
     p.gold +
     ' 点</b>　' +
     p.s +
@@ -1021,7 +1028,7 @@ function show(i, full = false) {
     p.need +
     ' 個</strong>' +
     (p.alt ? '<br>同じ役割の比較候補　' + name(p.alt) + '（' + p.alt.name + '）' : '') +
-    '</p><p><b>銀種 ' +
+    '</p><p><b>サブスキルのたね ' +
     p.silver +
     ' 点</b>　' +
     (p.opts.join('、') || '現在の対象なし') +
@@ -1589,9 +1596,9 @@ function showOverview(p) {
       : '今は現在のレベルを維持') +
     '<br>長期目標　Lv.' +
     p.goal +
-    '</div><p>金種 ' +
+    '</div><p>メインスキルのたね ' +
     p.gold +
-    '点　銀種 ' +
+    '点　サブスキルのたね ' +
     p.silver +
     '点</p>' + rankGraph(p) +
     '<button onclick="show(' +
@@ -1603,14 +1610,11 @@ function showOverview(p) {
 wireHelp()
 $('detail').addEventListener('close',closeHelp)
 function resetSlots() {
-  started = false
-  $('compareSlot').value = ''
-  refresh()
+  resetParameters('team')
 }
 const adv = { qualityW: 57, quickW: 30, stackW: 35, varieties: 3, limitFood: 49, weakW: 63 }
 function resetWeights() {
-  for (let [k, v] of Object.entries(adv)) $(k).value = v
-  refresh()
+  resetParameters('weights')
 }
 for (let id of [
   ...Object.keys(adv),
@@ -1903,7 +1907,7 @@ function deleteMon(i) {
     .filter((x) => x.i !== i)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.source)
-  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i))) return
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i), teamSettings(i))) return
   $('detail').close()
   $('info').replaceChildren()
   editIndex = null
@@ -1934,7 +1938,7 @@ function saveMon() {
   picks[index] = key && monDraft.pick === key ? key : null
   if (draft.food && picks[index])
     picks.forEach((value,i) => { if (i !== index && value === key) picks[i] = null })
-  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms)) {
+  if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, teamSettings())) {
     $('manual').close()
     $('status').textContent =
       (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
@@ -1945,7 +1949,7 @@ function saveMon() {
 
 // 初期表示の 0 と、手持ちが 0 だと確認した項目を区別する。
 const confirmedCounts = new Set()
-const resourceNames = ['金種', '銀種', 'ゆめのかけら', 'ゆめのかたまりS', 'ゆめのかたまりM', 'ゆめのかたまりL']
+const resourceNames = ['メイン種', 'サブ種', 'ゆめのかけら', 'ゆめのかたまりS', 'ゆめのかたまりM', 'ゆめのかたまりL']
 function activeCounts() {
   return $('usePile').checked ? stock5 : stock5.slice(0, 3)
 }
@@ -2007,6 +2011,7 @@ function persist5() {
       store5,
       JSON.stringify({
         box: records5(),
+        team: teamSettings(),
         foodPicks: picks5(),
         keepForms: keepForms5(),
         policies: readPolicies(),
@@ -2053,7 +2058,7 @@ function boot5() {
     setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
     const keepForms = Array.isArray(saved.keepForms) && saved.keepForms.length === saved.box.length ? saved.keepForms : []
-    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms))
+    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, saved.team))
       $('storeMsg').textContent = '保存データの復元に失敗しました。'
     return !$('storeMsg').textContent && all.length === saved.box.length
   }
@@ -2073,13 +2078,14 @@ function import5() {
 const deleteGroups = {
   wipeBoxData: '手持ちポケモン・編成',
   wipeCandy: 'すべてのアメ在庫',
-  wipeResources: '金種・銀種・ゆめのかけら・ゆめのかたまり',
+  wipeResources: 'メインスキルのたね・サブスキルのたね・ゆめのかけら・ゆめのかたまり',
 }
 function selectedGroups() {
   return Object.keys(deleteGroups).filter(id => $(id).checked)
 }
 function openSettings() {
   for (const id of Object.keys(deleteGroups)) $(id).checked = false
+  $('resetMessage').textContent = ''
   $('deleteData').disabled = true
   $('deleteMsg').textContent = ''
   $('settings').showModal()
@@ -2101,7 +2107,7 @@ function deleteSelected() {
     confirmedCounts.clear()
     for (const id of stock5) $(id).value = 0
   }
-  if ($('wipeBoxData').checked) clearBox()
+  if ($('wipeBoxData').checked) { clearBox(); saveSettings() }
   else refresh()
   persist5()
   for (const id of ids) $(id).checked = false
@@ -2139,6 +2145,9 @@ for (const id of stock5) {
   })
   $(id).addEventListener('change', persist5)
 }
+const settingsKey = store5 + ':parameters'
+const defaultSettings = settingValues(), lastSettings = {...defaultSettings}
+initSettings()
 const boxRestored = boot5()
 
 // 登録ボタンからの同一タブの要求だけを一度消費する。再読み込みでは再登録しない。

@@ -245,7 +245,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.check("#usePile")
         assert p.text_content("#coverageValue") == "33%（4/12）"
         p.reload()
-        assert p.inner_text("#coverageValue") == "100%（4/4）"
+        assert p.inner_text("#coverageValue") == "33%（4/12）"
+        assert p.is_checked("#usePile") and p.input_value("#use") == "2"
         # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
         before = p.evaluate("all.map(x=>x.lv)")
         assert p.locator('#head th').count() == 2

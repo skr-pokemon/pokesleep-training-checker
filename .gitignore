@@ -39,3 +39,5 @@
 !/selection.js
 
 !/announcements.js
+!/parameters.js
+!/check_parameters.py

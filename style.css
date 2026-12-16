@@ -654,7 +654,7 @@ header main > div { margin-right: auto }
 }
 #stats,#paramsPanel h2 { font-size: 18px }
 #paramsPanel .muted { margin: 4px 0 16px }
-#baseSettings,#filters { justify-content: flex-start }
+#filters { justify-content: flex-start }
 #paramsPanel select,#paramsPanel input { max-width: 100% }
 #paramsPanel label { white-space: normal }
 #conditions label { display: inline-block }
@@ -684,7 +684,6 @@ footer { margin-top: 20px }
   #boxPanel :is(td,th) { padding: 8px }
   #boxPanel :is(td,th):first-child { min-width: min(128px, 36vw); max-width: 36vw; white-space: normal; overflow-wrap: anywhere }
   #boxPanel td:first-child button { max-width: 100%; padding: 6px }
-  #baseSettings { gap: 8px }
   #paramsPanel .weights { grid-template-columns: minmax(0,1fr) }
   #paramsPanel fieldset { padding: 8px }
   #paramsPanel .inputs > label { max-width: 100% }
@@ -827,3 +826,8 @@ footer { margin-top: 20px }
   header main { gap:5px }
   header main > button { font-size:12px }
 }
+
+#paramsPanel label, #paramsPanel select { max-width:100% }
+#boostDays[hidden], #exOptions[hidden] { display:none }
+#settingsError { color:#aa301b }
+#settingsError:empty, #resetMessage:empty { display:none }
