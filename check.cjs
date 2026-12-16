@@ -460,6 +460,3 @@ console.log('PASS',dex5.length,'species/forms',itemKeys.length,'inventory fields
     },
   },
 )
-
-// Temporary intentional failure to verify CI reports red. Reverted before completion.
-throw new Error("CI intentional failure verification");
