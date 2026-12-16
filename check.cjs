@@ -12,6 +12,7 @@ const map = {},
   data = new Map()
 const el = () => ({
   validity: { valid: true },
+  accept: '',
   value: '',
   textContent: '',
   checked: false,

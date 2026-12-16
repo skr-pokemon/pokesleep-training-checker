@@ -451,14 +451,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.once('dialog',lambda d:d.dismiss())
         p.click('#deleteData')
         assert p.evaluate("inventory.コイル===87")
-        for box in ['wipeCandy','wipeResources','wipeBoxData']:
+        for box in ['wipeCandy','wipeSpecialCandy','wipeSeeds','wipeBoxData']:
             p.check('#'+box)
             p.once('dialog',lambda d:d.accept())
             p.click('#deleteData')
             p.reload()
-            assert p.evaluate("inventory.コイル===null && inventory.ばんのうS===null")
+            assert p.evaluate("inventory.コイル===null")
+            assert p.evaluate("inventory.ばんのうS") == (1 if box=="wipeCandy" else None)
             assert p.evaluate("all.length") == (0 if box=='wipeBoxData' else 2)
-            assert p.input_value('#g') == ('7' if box=='wipeCandy' else '0')
+            assert p.input_value('#g') == ('7' if box in ('wipeCandy','wipeSpecialCandy') else '0')
             p.get_by_role("button",name="設定",exact=True).click()
         p.evaluate("localStorage.clear()")
         assert not errors, errors

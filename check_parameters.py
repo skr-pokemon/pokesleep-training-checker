@@ -2,6 +2,7 @@
 
 from functools import partial
 import json
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import which
@@ -73,7 +74,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     with p.expect_download() as download:
         p.get_by_text("JSONで保存",exact=True).click()
     path = download.value.path()
+    filename = download.value.suggested_filename
+    assert re.fullmatch(r'SleepSettings_Resources_\d{8}_\d{6}\.json', filename)
     data = json.loads(path.read_text())
+    assert data["appVersion"] == p.text_content("#appVersion") and data["exportedAt"]
     assert data["resources"]["counts"][:3] == [3,0,""]
     assert data["values"] == expected
     p.once("dialog", lambda d:d.accept())
@@ -93,7 +97,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     p.once("dialog",lambda d:d.accept())
     p.evaluate("restoreTransfer()")
     assert p.evaluate("settingValues()") == expected and p.input_value("#g") == "8"
-    p.set_input_files("#transferFile",path)
+    p.set_input_files("#transferFile",dict(name=filename,mimeType="application/json",buffer=path.read_bytes()))
     p.wait_for_function("$('transferMsg').textContent.includes('読み込みました')")
     p.once("dialog",lambda d:d.accept())
     p.get_by_text("内容を確認して復元…",exact=True).click()
@@ -103,6 +107,70 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert p.evaluate("all.length===1 && all[0].L===18")
     assert not errors, errors
     print("PASS reset, clipboard, invalid input, cancel, JSON restore")
+    def drop(zone, names, body):
+        p.evaluate("""([id,names,body])=>{
+            const dt = new DataTransfer()
+            for (const name of names) dt.items.add(new File([body],name))
+            const zone = $(id+'Drop')
+            for (const type of ['dragover','drop']) {
+                const e = new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true})
+                zone.dispatchEvent(e)
+                if (!e.defaultPrevented || zone.classList.contains('dragging') !== (type==='dragover'))
+                    throw Error(type)
+            }
+        }""",[zone,names,body])
+
+    p.evaluate("openSettings()")
+    p.click("#transfer summary")
+    for files in [["a.png"],["a.json","b.json"]]:
+        drop("transferFile",files,text)
+        assert "1つ" in p.inner_text("#transferMsg")
+    legacy = json.loads(text)
+    del legacy["exportedAt"], legacy["appVersion"]
+    drop("transferFile",["test.JSON"],json.dumps(legacy))
+    p.wait_for_function("$('transferMsg').textContent.includes('読み込みました')")
+    dialogs = []
+    p.once("dialog",lambda d:(dialogs.append(d.message),d.accept()))
+    p.evaluate("restoreTransfer()")
+    assert "不明" in dialogs[0] and "復元しました" in p.inner_text("#transferMsg")
+    p.evaluate("$('settings').close()")
+    p.evaluate("$('importer').showModal()")
+    drop("file",["box.csv"],csv)
+    p.wait_for_function("$('paste').value.includes('ポッチャマ')")
+    assert p.evaluate("all.length") == 1
+    p.evaluate("$('importer').close()")
+    p.evaluate("openStock()")
+    p.click("#csvTab")
+    p.once("dialog",lambda d:d.accept())
+    drop("stockFile",["stock.tsv"],"コイル\t42")
+    p.wait_for_function("inventory.コイル===42")
+    p.evaluate("$('stock').close()")
+    for fn,ext in [('backupBox()','txt'),('saveStock()','csv'),('save()','csv'),('save(true)','tsv')]:
+        with p.expect_download() as result:
+            p.evaluate(fn)
+        assert re.search(r'_\d{8}_\d{6}\.'+ext+'$', result.value.suggested_filename)
+    p.evaluate("""()=>{
+        stock5.forEach(id=>{$(id).value=9;confirmedCounts.add(id)})
+        $('rateM').value=777
+        $('usePile').checked=true
+        inventory.ばんのうS=12
+        inventory[types[0]+'M']=7
+        saveSettings()
+        persist5()
+    }""")
+    for ids,counts in [(['wipePieces'],[9,9,9,0,0,0]), (['wipeShards','wipeSpecialCandy'],[9,9,0,0,0,0])]:
+        p.evaluate('openSettings()')
+        for key in ids:
+            p.check('#'+key)
+        p.once('dialog',lambda d:d.accept())
+        p.click('#deleteData')
+        p.reload()
+        assert p.evaluate('resourceSnapshot().counts') == counts
+        assert p.evaluate('stock5.map(k=>confirmedCounts.has(k))') == list(map(bool,counts))
+        assert p.is_checked('#usePile') and p.input_value('#rateM') == "777"
+        assert p.evaluate("inventory.コイル") == 42
+    assert p.evaluate("inventory.ばんのうS===null && inventory[types[0]+'M']===null")
+    print("PASS drop, legacy JSON, dated exports and selective reset")
     # 旧版の保存内容に編成・パラメーターがなくても、手持ちと所持数は失わない。
     p.evaluate("""() => {
         const saved = JSON.parse(localStorage.getItem(store5))
@@ -112,7 +180,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     }""")
     p.reload()
     assert p.evaluate("settingValues()") == defaults
-    assert p.input_value("#berryPreset") == "2" and p.input_value("#g") == "3"
+    assert p.input_value("#berryPreset") == "2" and p.input_value("#g") == "9"
     assert p.evaluate("all.length===1 && all[0].L===18")
     p.click("#paramsTab")
     p.evaluate("document.querySelectorAll('#paramsPanel details').forEach(d=>d.open=true)")

@@ -717,16 +717,20 @@ async function decodeFile(f) {
     return new TextDecoder('shift_jis').decode(buf)
   }
 }
-$('file').onchange = async (e) => {
-  let f = e.target.files[0]
-  if (f) {
-    $('formChoices').replaceChildren()
-    ext = f.name.split('.').pop().toLowerCase()
-    $('paste').value = await decodeFile(f)
-  }
-}
+const cancelBoxFile = textFileInput('file','err',async (file,active) => {
+  const text = await decodeFile(file)
+  if (!active()) return
+  ext = file.name.split('.').pop().toLowerCase()
+  $('paste').value = text
+  $('err').textContent = ''
+}, () => {
+  $('paste').value = ext = ''
+  $('formChoices').replaceChildren()
+})
+$('importer').addEventListener('close',cancelBoxFile)
 $('paste').oninput = () => {
-  ext = ''
+  cancelBoxFile()
+  $('err').textContent = ext = ''
   $('formChoices').replaceChildren()
 }
 function readBox(txt, title, format = title === '入力データ' ? ext : currentExt, internal = false, picks = [], keepForms = [], slots = null) {
@@ -1254,7 +1258,7 @@ function download(a, title, tsv = false) {
       { type: 'text/plain' },
     ),
   )
-  link.download = title + (tsv ? '.tsv' : '.csv')
+  link.download = datedFile(title,tsv ? 'tsv' : 'csv')
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
@@ -1375,17 +1379,14 @@ function saveStock() {
 }
 let stockSession = 0
 $('stock').addEventListener('close', () => stockSession++)
-$('stockFile').onchange = async (e) => {
-  const f = e.target.files[0]
-  if (!f) return
-  e.target.value = ''
+textFileInput('stockFile','stockMsg',async (f,active) => {
   const session = ++stockSession
   const msg = $('stockMsg')
   const changes = new Map()
   let skipped = 0
   try {
     const rows = table(await decodeFile(f), /tsv$/i.test(f.name) ? '\t' : ',')
-    if (session !== stockSession || !$('stock').open || $('csvPanel').hidden) return
+    if (!active() || session !== stockSession || !$('stock').open || $('csvPanel').hidden) return
     for (const [k, v] of rows) {
       if (!k || k === '系統') continue
       if (itemKeys.includes(k) && v != null && /^\d*$/.test(v) && Number.isSafeInteger(Number(v)))
@@ -1393,6 +1394,7 @@ $('stockFile').onchange = async (e) => {
       else skipped++
     }
   } catch {
+    if (!active() || session !== stockSession) return
     msg.textContent = '読み込めません。ファイルの形式を確認してください。'
     return
   }
@@ -1407,7 +1409,7 @@ $('stockFile').onchange = async (e) => {
   }
   updateStock(changes)
   msg.textContent = $('storeMsg').textContent || changes.size + '件を保存しました。'
-}
+})
 function refresh() {
   budgets = {}
   readBox(raw, label, currentExt, true, picks5(), keepForms5())
@@ -2001,7 +2003,7 @@ function exportLegacy(json = false) {
   const body = json ? legacyRecord : JSON.parse(legacyRecord).box.join('\n')
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
-  link.download = json ? 'LegacyStockAndBox.json' : 'LegacyBox.txt'
+  link.download = json ? datedFile('LegacyStockAndBox','json') : datedFile('LegacyBox','txt')
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
@@ -2079,8 +2081,11 @@ function import5() {
 }
 const deleteGroups = {
   wipeBoxData: '手持ちポケモン・編成',
-  wipeCandy: 'すべてのアメ在庫',
-  wipeResources: 'メインスキルのたね・サブスキルのたね・ゆめのかけら・ゆめのかたまり',
+  wipeCandy: 'ポケモンのアメ',
+  wipeSpecialCandy: 'ばんのうアメ・タイプアメ',
+  wipeSeeds: 'メインスキルのたね・サブスキルのたね',
+  wipeShards: 'ゆめのかけら',
+  wipePieces: 'ゆめのかたまり',
 }
 function selectedGroups() {
   return Object.keys(deleteGroups).filter(id => $(id).checked)
@@ -2101,22 +2106,27 @@ $('settings').onchange = () => {
 function deleteSelected() {
   const ids = selectedGroups()
   const names = ids.map(id => deleteGroups[id]).join('、')
-  if (!ids.length || !confirm(names + 'を削除しますか？\nこの操作は取り消せません。')) return
-  if ($('wipeCandy').checked) {
-    for (const k of itemKeys) inventory[k] = null
+  if (!ids.length || !confirm(names + 'を初期化しますか？\nこの操作は取り消せません。')) return
+  if (ids.includes('wipeCandy') || ids.includes('wipeSpecialCandy')) {
+    for (const k of itemKeys) {
+      if (ids.includes(families.includes(k) ? 'wipeCandy' : 'wipeSpecialCandy')) inventory[k] = null
+    }
     $('stockRows').replaceChildren()
     $('stockMsg').textContent = $('stockFile').value = ''
   }
-  if ($('wipeResources').checked) {
-    confirmedCounts.clear()
-    for (const id of stock5) $(id).value = 0
+  const counts = {wipeSeeds:['g','z'], wipeShards:['shards'], wipePieces:['pieceS','pieceM','pieceL']}
+  for (const group of ids) {
+    for (const id of counts[group] || []) {
+      confirmedCounts.delete(id)
+      $(id).value = 0
+    }
   }
   if ($('wipeBoxData').checked) { clearBox(); saveSettings() }
   else refresh()
   persist5()
   for (const id of ids) $(id).checked = false
   $('deleteData').disabled = true
-  $('deleteMsg').textContent = $('storeMsg').textContent || names + 'を削除しました。'
+  $('deleteMsg').textContent = $('storeMsg').textContent || names + 'を初期化しました。'
 }
 function clearBox() {
   budgets = {}
@@ -2137,7 +2147,7 @@ function backupBox() {
   }
   let a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([records5().join('\n')], { type: 'text/plain;charset=utf-8' }))
-  a.download = 'SleepBox.txt'
+  a.download = datedFile('SleepBox','txt')
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }

@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=params1">
+<link rel="stylesheet" href="./style.css?v=files1">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v0.8.0 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.8.0</span> 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -212,7 +212,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <p id="mErr" role="alert"></p><button class="primary wide" id="mSubmit">追加する</button></form></dialog>
 <dialog id="picker"><div class="line"><h2 id="pickTitle"></h2><button onclick="$('picker').close()">戻る</button></div>
 <input id="mFind" placeholder="名前・図鑑番号・得意・スキルで検索" aria-label="候補を検索" oninput="listChoices()"><div id="mChoices"></div></dialog><dialog id="importer"><button style="float:right" onclick="$('importer').close()">閉じる</button><h2>ボックス管理</h2><p><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">個体値計算機 for ポケモンスリープ</a>（nitoyon 氏）から書き出したボックスデータ（TXT・CSV・TSV）または本チェッカーで保存した個体の TXT を選ぶか、内容を貼り付けてください。</p>
-<p><strong>読み込むと現在の一覧が置き換わります。</strong>データはブラウザ内で処理し、外部に送信しません。</p><input type="file" id="file" accept=".txt,.csv,.tsv,text/plain"><textarea id="paste" rows="7" placeholder="ここに貼り付け"></textarea><div id="formChoices"></div><p id="err" role="alert"></p><button class="primary" onclick="import5()">読み込む</button>
+<p><strong>読み込むと現在の一覧が置き換わります。</strong>データはブラウザ内で処理し、外部に送信しません。</p><div class="fileDrop" id="fileDrop"><span class="dropHint">TXT・CSV・TSVをここにドロップ、または</span><input type="file" id="file" aria-label="ボックスファイル" accept=".txt,.csv,.tsv,text/plain"></div><textarea id="paste" rows="7" placeholder="ここに貼り付け"></textarea><div id="formChoices"></div><p id="err" role="alert"></p><button class="primary" onclick="import5()">読み込む</button>
 <button onclick="backupBox()">一覧をTXT保存</button>
 <p>ボックスと在庫はこのブラウザに保存します。ファイルの移動やブラウザの変更に備え、一覧を保存できます（個体のみ、このツール用）。</p>
 <p>お問い合わせ・ご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> へ。公開の投稿には個人情報やボックスデータを載せないでください。</p>
@@ -226,7 +226,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <label><input type="checkbox" id="includeResources"> 育成資源・アメ在庫も含める</label>
 <div class="line"><button onclick="writeTransfer(false)">JSONで保存</button><button onclick="writeTransfer(true)">コピー</button></div>
 <h3>読み込む</h3>
-<input type="file" accept=".json,application/json" id="transferFile" aria-label="設定ファイル" onchange="loadTransfer(this.files[0])">
+<div class="fileDrop" id="transferFileDrop"><span class="dropHint">JSONをここにドロップ、または</span><input type="file" accept=".json,application/json" id="transferFile" aria-label="設定ファイル"></div>
 <textarea id="transferText" rows="3" aria-label="設定データ" placeholder="またはコピーした設定を貼り付け" oninput="$('transferMsg').textContent=''"></textarea>
 <button onclick="restoreTransfer()">内容を確認して復元…</button>
 <p id="transferMsg" role="status"></p>
@@ -235,12 +235,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <button onclick="resetParameters()">全設定と編成を初期化…</button>
 <p id="resetMessage" role="status"></p>
 <h3>データ管理</h3>
-<p>このブラウザから削除するデータを選んでください。選択しない項目と書き出したファイルは残ります。</p>
+<p>このブラウザで初期化するデータを選んでください。選択しない項目と書き出したファイルは残ります。</p>
 <label><input type="checkbox" id="wipeBoxData"> 手持ちポケモン・編成</label>
-<label><input type="checkbox" id="wipeCandy"> アメ在庫（ポケモン・ばんのう・タイプ）</label>
-<label><input type="checkbox" id="wipeResources"> メインスキルのたね・サブスキルのたね・ゆめのかけら・ゆめのかたまり</label>
-<p>削除後はアメが「不明」、たね・ゆめのかけら・ゆめのかたまりが0に戻ります。</p>
-<button class="danger" id="deleteData" disabled onclick="deleteSelected()">選択したデータを削除…</button>
+<label><input type="checkbox" id="wipeCandy"> ポケモンのアメ</label>
+<label><input type="checkbox" id="wipeSpecialCandy"> ばんのうアメ・タイプアメ</label>
+<label><input type="checkbox" id="wipeSeeds"> メインスキルのたね・サブスキルのたね</label>
+<label><input type="checkbox" id="wipeShards"> ゆめのかけら</label>
+<label><input type="checkbox" id="wipePieces"> ゆめのかたまり（S・M・L）</label>
+<p>初期化後はアメが「不明」、たね・ゆめのかけら・ゆめのかたまりが0に戻ります。交換レートや使用条件は変わりません。</p>
+<button class="danger" id="deleteData" disabled onclick="deleteSelected()">選択したデータを初期化…</button>
 <p role="status" id="deleteMsg"></p>
 </dialog>
 <dialog id="detail"><button id="x" onclick="$('detail').close()">閉じる</button><button id="editBtn" onclick="editMon(editIndex)">個体を編集</button><button class="danger" id="deleteBtn" onclick="deleteMon(editIndex)">この個体を削除</button><div id="info"></div></dialog>
@@ -264,7 +267,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <div id="csvPanel" hidden>
 <b>在庫ファイルを読み込む</b>
 <p>すべての種類のアメが対象です。確認後、ファイルにある項目だけを上書きします。空欄は「不明」に戻ります。</p>
-<input type="file" aria-label="在庫CSV・TSV" id="stockFile" accept=".csv,.tsv">
+<div class="fileDrop" id="stockFileDrop"><span class="dropHint">CSV・TSVをここにドロップ、または</span><input type="file" aria-label="在庫CSV・TSV" id="stockFile" accept=".csv,.tsv"></div>
 <p id="stockMsg" role="status"></p>
 <hr>
 <p>すべてのアメの現在の在庫を保存します。</p>
@@ -290,10 +293,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./import.js?v=evo1"></script>
 <script src="./selection.js?v=timing2"></script>
 <script src="./food-priority.js?v=070"></script>
-<script src="./parameters.js?v=params1"></script>
-<script src="./app.js?v=params1"></script>
+<script src="./parameters.js?v=files1"></script>
+<script src="./image-input.js?v=files1"></script>
+<script src="./app.js?v=files1"></script>
 <script src="./announcements.js?v=070news"></script>
 <script src="./candy-reader.js?v=food2"></script>
-<script src="./image-input.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>
 </html>

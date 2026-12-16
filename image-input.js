@@ -1,4 +1,4 @@
-// ファイルを枠外に落としても、ブラウザが画像を開いて入力内容を失わないようにする。
+// ファイルを枠外に落としても、ブラウザがファイルを開いて入力内容を失わないようにする。
 for (const type of ['dragover', 'drop']) {
   document.addEventListener(type, event => {
     if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
@@ -20,6 +20,11 @@ function imageInput(input, zone, error, read) {
     error.textContent = ''
     read(files)
   }
+  bindFileInput(input, zone, accept)
+}
+
+// ファイル選択とドロップは、同じ検証と確認手順を通す。
+function bindFileInput(input, zone, accept) {
   input.onchange = () => {
     const files = Array.from(input.files)
     input.value = ''
@@ -39,4 +44,27 @@ function imageInput(input, zone, error, read) {
     event.preventDefault()
     accept(Array.from(event.dataTransfer.files))
   })
+}
+
+function textFileInput(id, messageId, read, clear) {
+  const input = $(id), message = $(messageId)
+  const extensions = input.accept.split(',').filter(ext => ext.startsWith('.'))
+  let request = 0
+  const cancel = () => { request++ }
+  bindFileInput(input, $(id+'Drop'), async files => {
+    if (!files.length) return
+    const current = ++request
+    clear?.()
+    if (files.length !== 1 || !extensions.some(ext => files[0].name.toLowerCase().endsWith(ext))) {
+      message.textContent = extensions.join(' / ') + ' のファイルを1つ選んでください。'
+      return
+    }
+    message.textContent = '読み込み中…'
+    try {
+      await read(files[0], () => current === request)
+    } catch {
+      if (current === request) message.textContent = 'ファイルを読み込めませんでした。形式を確認してください。'
+    }
+  })
+  return cancel
 }

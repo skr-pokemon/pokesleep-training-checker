@@ -51,6 +51,11 @@ function saveSettings() {
   }
 }
 function initSettings() {
+  const cancelTransfer = textFileInput('transferFile','transferMsg',loadTransfer,() => {
+    $('transferText').value = ''
+  })
+  $('transferText').addEventListener('input',cancelTransfer)
+  $('settings').addEventListener('close',cancelTransfer)
   try {
     const data = JSON.parse(localStorage.getItem(settingsKey))
     if (data?.version === 1 && data.values) applySettings(data.values)
@@ -98,9 +103,22 @@ function resetParameters(group) {
 }
 
 // 外部保存は許可した項目だけを組み立てる。ボックスのレコードや個体の番号は含めない。
-function exportSettings() {
+function localTimestamp(date) {
+  const pad = n => String(n).padStart(2,'0')
+  const day = [date.getFullYear(),date.getMonth()+1,date.getDate()].map(pad).join('-')
+  const time = [date.getHours(),date.getMinutes(),date.getSeconds()].map(pad).join(':')
+  const offset = -date.getTimezoneOffset(), mins = Math.abs(offset)
+  const zone = (offset >= 0 ? '+' : '-') + pad(Math.floor(mins/60)) + ':' + pad(mins%60)
+  return day + 'T' + time + zone
+}
+function datedFile(title,ext,date = new Date()) {
+  const stamp = localTimestamp(date).slice(0,19).replace(/[-:]/g,'').replace('T','_')
+  return title + '_' + stamp + '.' + ext
+}
+function exportSettings(date = new Date()) {
   const data = {
     format:'sleep-checker-settings', version:1,
+    exportedAt:localTimestamp(date), appVersion:$('appVersion').textContent,
     values:settingValues(), policies:readPolicies(),
     roles:roleDefaults.map((_,i) => chosenRole(i)),
   }
@@ -139,7 +157,7 @@ function validTransfer(data) {
     matches(r.items,itemKeys) && itemKeys.every(k => r.items[k] === null || count(r.items[k]))
 }
 async function writeTransfer(copy) {
-  const data = exportSettings(), msg = $('transferMsg')
+  const now = new Date(), data = exportSettings(now), msg = $('transferMsg')
   if (!validTransfer(data)) {
     msg.textContent = '設定値と所持数を確認してください。書き出せませんでした。'
     return
@@ -157,24 +175,25 @@ async function writeTransfer(copy) {
   } else {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([text],{type:'application/json'}))
-    a.download = data.resources ? 'SleepSettings-with-resources.json' : 'SleepSettings.json'
+    a.download = datedFile(data.resources ? 'SleepSettings_Resources' : 'SleepSettings','json',now)
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),5000)
     msg.textContent = '保存を開始しました。'
   }
 }
-async function loadTransfer(file) {
-  if (!file) return
-  $('transferText').value = ''
-  $('transferMsg').textContent = ''
-  try {
-    if (file.size > 500000) throw new Error()
-    $('transferText').value = await file.text()
-    $('transferMsg').textContent = 'ファイルを読み込みました。まだ設定は変わっていません。'
-  } catch {
-    $('transferMsg').textContent = 'ファイルを読み込めませんでした。'
-  }
-  $('transferFile').value = ''
+async function loadTransfer(file,active) {
+  if (file.size > 500000) throw new Error()
+  const text = await file.text()
+  if (!active()) return
+  $('transferText').value = text
+  $('transferMsg').textContent = 'ファイルを読み込みました。まだ設定は変わっていません。'
+}
+function transferSummary(data) {
+  const date = typeof data.exportedAt === 'string' ? new Date(data.exportedAt) : null
+  const time = date && Number.isFinite(date.getTime()) ? date.toLocaleString('ja-JP') : '不明'
+  const version = typeof data.appVersion === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(data.appVersion)
+    ? 'v' + data.appVersion : '不明'
+  return '保存日時（端末時間）　' + time + '\n保存時のバージョン　' + version + '\n\n'
 }
 function restoreTransfer() {
   const msg = $('transferMsg')
@@ -189,7 +208,7 @@ function restoreTransfer() {
   const r = data.resources
   const note = r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
     '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。'
-  if (!confirm('設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
+  if (!confirm(transferSummary(data) + '設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
     note + '\nボックスと個体別の指定は残ります。役割に合わない編成枠は自動選出に戻ります。')) {
     msg.textContent = '復元をキャンセルしました。'
     return
