@@ -146,7 +146,10 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
 def test(page, args, expected, numeric=None):
     import base64
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
-    page.evaluate("document.querySelector('#message').textContent='待機中'")
+    page.evaluate(
+        "document.querySelector('#message').textContent='待機中';"
+        "document.querySelector('#file').value=''"
+    )
     if page.viewport_size['width']==1024:
         page.evaluate("""async jpg=>{
             const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
