@@ -887,3 +887,15 @@ footer { margin-top: 20px }
 @media (max-width:360px) {
   .roleTables th:first-child .itemLabel { font-size:12px }
 }
+
+.supplyOrder { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; font-size:14px }
+.supplyOrder select { min-height:42px; max-width:100% }
+#foods :is(th,td) { white-space:normal; overflow-wrap:anywhere; padding:9px 6px }
+#foods :is(th,td):last-child { width:6em; text-align:right; white-space:nowrap }
+@media (max-width:520px) {
+  #foods table { font-size:13px }
+  #foods th { word-break:keep-all; overflow-wrap:normal }
+  #foods :is(th,td):first-child { width:46% }
+  #foods .itemLabel { white-space:normal; padding-left:18px; text-indent:-18px }
+  #foods :is(th,td):last-child { width:4.5em; white-space:normal }
+}

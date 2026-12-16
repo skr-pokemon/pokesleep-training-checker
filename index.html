@@ -6,7 +6,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=090dev3">
+<link rel="stylesheet" href="./style.css?v=090dev4">
 <div id="bubble" hidden role="tooltip"></div>
 <header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.9.0</span> 開発版</small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
@@ -95,7 +95,14 @@
 <details><summary>担当の見方</summary><p>食材・きのみ単位で絞り込みます。「育成済みなし」は担当がいて全員が育成途中の場合です。「厳選終了」は手動指定または条件達成の個体がいる場合で、それ以外は担当なしも含め「厳選継続中」です。上限到達と育成完了は別に判定します。</p><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
 <div id="roleList"></div>
 </section>
-<details id="mealReport"><summary id="foodTitle"></summary><div id="foods"></div></details>
+<details id="mealReport"><summary>現在の供給力と上位料理</summary>
+<label class="supplyOrder">食材の並び順
+<select id="supplySort">
+<option value="dex">図鑑順</option><option value="kana">五十音順</option>
+<option value="asc">エナジー昇順</option><option value="desc">エナジー降順</option>
+<option value="least">供給量が少ない順</option><option value="most">供給量が多い順</option>
+</select></label>
+<div id="foods"></div></details>
 </div>
 <div id="paramsPanel" role="tabpanel" aria-labelledby="paramsTab" hidden>
 <section id="playStyle"><h2>プレイスタイル</h2>
@@ -329,8 +336,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=080"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=090dev3"></script>
-<script src="./app.js?v=090dev3"></script>
-<script src="./announcements.js?v=090dev3"></script>
+<script src="./app.js?v=090dev4"></script>
+<script src="./announcements.js?v=090dev4"></script>
 <script src="./candy-reader.js?v=food2"></script>
 <script src="./candy-ui.js?v=food2"></script>
 </html>

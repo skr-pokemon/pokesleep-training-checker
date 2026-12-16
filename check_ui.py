@@ -124,6 +124,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.locator("#roleList th .itemDot").count() == 1
         assert p.locator("#roleList .roleMissing .itemDot").count() == 19
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        p.click("#mealReport summary")
+        for order,first in [('most','ワカクサコーン'),('asc','とくせんリンゴ'),('desc','おいしいシッポ'),('dex','ふといながねぎ')]:
+            p.select_option('#supplySort',order)
+            assert p.locator('#foods td .itemLabel').first.inner_text() == first
+            assert p.input_value('#roleSort') == 'dex'
+        p.click("#mealReport summary")
         p.click("#roleBerry")
         assert "担当なし" in p.inner_text("#roleList")
         assert p.locator("#roleList .roleMissing .itemDot").count() == 18

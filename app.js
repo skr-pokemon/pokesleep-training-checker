@@ -514,22 +514,26 @@ function roleRow(x,berry) {
 // 表示専用。計算で使う食材・きのみの配列は並べ替えない。
 const foodDex = 'ふといながねぎ あじわいキノコ とくせんエッグ ほっこりポテト とくせんリンゴ げきからハーブ マメミート モーモーミルク あまいミツ ピュアなオイル あったかジンジャー あんみんトマト リラックスカカオ おいしいシッポ ワカクサ大豆 ワカクサコーン めざましコーヒー ずっしりカボチャ つやつやアボカド ひとくちナッツ'.split(' ')
 const berryDex = 'ノーマル ほのお みず でんき くさ こおり かくとう どく じめん ひこう エスパー むし いわ ゴースト ドラゴン あく はがね フェアリー'.split(' ').map(t=>berries[types.indexOf(t)])
-function visibleRoles(groups,berry,sort,filters) {
+function itemOrder(berry,sort) {
   const dex = berry ? berryDex : foodDex
   const energy = berry ? berryBase : ingredientBase
   const order = key => dex.includes(key) ? dex.indexOf(key) : dex.length
   const kana = new Intl.Collator('ja')
+  return (a,b) => {
+    if (sort === 'kana') return kana.compare(a,b)
+    const diff = sort === 'asc' ? energy[a]-energy[b] : sort === 'desc' ? energy[b]-energy[a] : 0
+    return diff || order(a)-order(b) || kana.compare(a,b)
+  }
+}
+function visibleRoles(groups,berry,sort,filters) {
+  const compare = itemOrder(berry,sort)
   const training = filters.filter(v=>['empty','trained','untrained'].includes(v))
   const selection = filters.filter(v=>['open','selected'].includes(v))
   return [...groups].filter(([,list])=>{
     const stage = !list.length ? 'empty' : list.some(x=>x.ready) ? 'trained' : 'untrained'
     const status = list.some(x=>x.manual || x.qualified) ? 'selected' : 'open'
     return (!training.length || training.includes(stage)) && (!selection.length || selection.includes(status))
-  }).sort(([a],[b])=>{
-    if (sort === 'kana') return kana.compare(a,b)
-    const diff = sort === 'asc' ? energy[a]-energy[b] : sort === 'desc' ? energy[b]-energy[a] : 0
-    return diff || order(a)-order(b) || kana.compare(a,b)
-  })
+  }).sort(([a],[b])=>compare(a,b))
 }
 function renderRoles(berry) {
   $('roleFood').setAttribute('aria-pressed',String(!berry))
@@ -568,16 +572,29 @@ function renderRoles(berry) {
       missing.map(key=>'<li>'+itemLabel(key)+energyLabel(key)+'</li>').join('') + '</ul></div>' : '')
 }
 
+// 表示順だけを変更し、スコア計算や担当一覧の順序は維持する。
+function supplyRows({sources,fixed},sort) {
+  const compare = itemOrder(false,sort)
+  const direction = sort === 'least' ? 1 : sort === 'most' ? -1 : 0
+  return foodList.map(key=>{
+    const first = sources[key][0]
+    const amount = first?.today.food[key] ?? 0
+    const pinned = fixed[key] ?? 0
+    return {key,first,amount,pinned,total:amount+pinned}
+  }).sort((a,b)=>direction*(a.total-b.total) || compare(a.key,b.key))
+}
 function supplyReport() {
   const select = all.filter(p => present(p).s.includes('食材セレクト')).map(nicks)
-  const {sources,fixed} = summary.supply
-  $('foodTitle').textContent = '現在の供給力と上位料理'
-  $('foods').innerHTML = '<p>現在の食材得意のうち各食材の推定日量が最も多い1匹と、手動指定したきのみ担当の合計を別々に表示します。単位は個／日です。</p>' +
-    '<div class="scroll"><table><tr><th>食材</th><th>食材得意の首位</th><th>指定きのみ</th></tr>' +
-    foodList.map(k => {
-      const first = sources[k][0]
-      return '<tr><td>' + itemLabel(k) + '</td><td>' + (first ? name(first) + ' ' + dec(first.today.food[k]) : '―') +
-        '</td><td>' + dec(fixed[k]) + '</td></tr>'
+  const sort = $('supplySort').value
+  const byEnergy = sort === 'asc' || sort === 'desc'
+  $('foods').innerHTML = '<p>供給量は、その食材を最も多く集める食材得意1匹と、手動指定したきのみ担当の推定日量の合計です（個／日）。</p>' +
+    (byEnergy ? '<p>エナジーは料理に使う前の食材1個分です。</p>' : '') +
+    '<div class="scroll"><table><tr><th>食材</th><th>食材得意<wbr>の首位</th><th>指定<wbr>きのみ</th></tr>' +
+    supplyRows(summary.supply,sort).map(({key,first,amount,pinned,total})=>{
+      const detail = byEnergy ? 'エナジー ' + ingredientBase[key] : '合計 ' + dec(total)
+      return '<tr><td>' + itemLabel(key) + '<small class="unitEnergy">' + detail + '</small></td><td>' +
+        (first ? name(first) + '<small>' + dec(amount) + '</small>' : '―') +
+        '</td><td>' + dec(pinned) + '</td></tr>'
     }).join('') + '</table></div><p>鍋 ' + cfg.pot + ' の上位料理　' +
     (summary.menu.map(r=>r[1]).join(' ／ ') || '該当なし') + '</p>' +
     (select.length ? '<p>食材セレクトの候補　' + select.join(' ／ ') +
@@ -1573,6 +1590,7 @@ function wireHelp() {
 let roleBerryMode = false
 $('roleFood').onclick = () => renderRoles(roleBerryMode = false)
 $('roleBerry').onclick = () => renderRoles(roleBerryMode = true)
+$('supplySort').onchange = supplyReport
 $('roleSort').onchange = $('roleAll').onchange = () => renderRoles(roleBerryMode)
 function roleFilters() {
   return [...document.querySelectorAll('#filterMenu input:checked')]

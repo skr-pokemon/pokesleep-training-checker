@@ -408,6 +408,16 @@ for (const key of [...foodList,...berries]) {
   assert(itemLabel(key).includes('aria-hidden="true"') && itemLabel(key).includes(key))
 }
 assert.equal(itemLabel('未解放・不明'),'未解放・不明')
+const supplyFixture = {
+ sources: Object.fromEntries(foodList.map(key=>[key,[]])),
+ fixed: { [milk]:7, [potato]:9 }
+}
+supplyFixture.sources[milk] = [{today:{food:{[milk]:3}}},{today:{food:{[milk]:2}}}]
+assert.equal(supplyRows(supplyFixture,'most')[0].key,milk)
+assert.equal(supplyRows(supplyFixture,'least').at(-1).total,10)
+assert.equal(supplyRows(supplyFixture,'dex')[0].key,foodDex[0])
+assert.equal(supplyRows(supplyFixture,'asc')[0].key,'とくせんリンゴ')
+assert.equal(supplyRows(supplyFixture,'desc')[0].key,'おいしいシッポ')
 const roleSet = roleGroups(capped,false)
 assert.equal(visibleRoles(roleSet,false,'dex',['untrained']).length,3)
 assert.equal(visibleRoles(roleSet,false,'kana',['empty']).length,foodList.length-3)
