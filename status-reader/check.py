@@ -156,8 +156,11 @@ def test(page, args, expected, numeric=None):
         dt.items.add(file)
         const input = document.querySelector('#file')
         input.files = dt.files
+        let probe = 0
+        input.addEventListener('change', () => probe++, {once:true})
+        const onchange = typeof input.onchange
         const dispatched = input.dispatchEvent(new Event('change',{bubbles:true}))
-        return {files: dt.files.length, dispatched,
+        return {files: dt.files.length, dispatched, probe, onchange,
                 message: document.querySelector('#message').textContent}
     }""",base64.b64encode(data).decode())
     try:
