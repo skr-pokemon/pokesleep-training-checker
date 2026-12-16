@@ -266,6 +266,53 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     q.click("#paramsTab")
     assert "未設定" in q.inner_text("#fieldUnlockState")
     assert q.evaluate("exportSettings().fields === undefined")
+    # 累積チェック：未設定からの初回操作、チェックで以前が入り、外すと以降も外れる。
+    q.check("#unlock-lapis")
+    for fid in ("cyan", "taupe", "snowdrop", "lapis"):
+        assert q.is_checked(f"#unlock-{fid}"), fid
+    for fid in ("old-gold", "amber", "wakakusa-ex", "cyan-ex"):
+        assert not q.is_checked(f"#unlock-{fid}"), fid
+    assert "解放済み 5 / 9" in q.inner_text("#fieldUnlockState")
+    q.reload()
+    q.click("#paramsTab")
+    assert q.is_checked("#unlock-lapis") and q.is_checked("#unlock-cyan")
+    q.uncheck("#unlock-lapis")
+    assert not q.is_checked("#unlock-lapis") and q.is_checked("#unlock-snowdrop")
+    assert "解放済み 4 / 9" in q.inner_text("#fieldUnlockState")
+    # シアンEXの連動：チェックでシアン以前が入り、シアンを外すとシアンEXも外れる。
+    q.uncheck("#unlock-cyan")
+    assert not q.is_checked("#unlock-taupe") and not q.is_checked("#unlock-snowdrop")
+    assert "解放済み 1 / 9" in q.inner_text("#fieldUnlockState")
+    q.check("#unlock-cyan-ex")
+    assert q.is_checked("#unlock-cyan") and q.is_checked("#unlock-cyan-ex")
+    assert not q.is_checked("#unlock-taupe")
+    assert "解放済み 3 / 9" in q.inner_text("#fieldUnlockState")
+    q.uncheck("#unlock-cyan")
+    assert not q.is_checked("#unlock-cyan-ex")
+    assert "解放済み 1 / 9" in q.inner_text("#fieldUnlockState")
+    # 穴のある保存値は一番先の解放済みまで正規化して表示・保存する。
+    q.evaluate("localStorage.setItem(store5+':fields', JSON.stringify({version:1,unlocked:['lapis','cyan-ex']}))")
+    q.reload()
+    q.click("#paramsTab")
+    for fid in ("cyan", "taupe", "snowdrop", "lapis", "cyan-ex"):
+        assert q.is_checked(f"#unlock-{fid}"), fid
+    assert not q.is_checked("#unlock-old-gold")
+    assert "解放済み 6 / 9" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("JSON.parse(localStorage.getItem(store5+':fields')).unlocked") == [
+        "wakakusa", "cyan", "taupe", "snowdrop", "lapis", "cyan-ex"]
+    # 穴のある設定JSONも読み込み時に正規化する。
+    holed = json.loads(json.dumps(exported))
+    holed["fields"] = {"version":1, "unlocked":["cyan-ex"]}
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(holed))
+    q.evaluate("restoreTransfer()")
+    assert q.is_checked("#unlock-cyan") and q.is_checked("#unlock-cyan-ex")
+    assert not q.is_checked("#unlock-taupe")
+    assert "解放済み 3 / 9" in q.inner_text("#fieldUnlockState")
+    assert q.evaluate("exportSettings().fields.unlocked") == ["wakakusa", "cyan", "cyan-ex"]
     assert not qerrors, qerrors
     print("PASS field unlock storage, transfer and reset")
     ctx.close()

@@ -105,8 +105,18 @@ function resetParameters(group) {
 
 // フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
 // 未設定（null）と未解放を区別し、パラメーター初期化では消さない。
+// 通常フィールドは解放順序が固定なので累積で持ち、穴のある保存値は正規化する。
+// EXは個別。ただしシアンEXはシアン以前の解放を前提とする。
 const fieldUnlockIds = ['wakakusa','cyan','taupe','snowdrop','lapis','old-gold','amber','wakakusa-ex','cyan-ex']
+const normalFieldIds = fieldUnlockIds.slice(0, 7)
 let fieldUnlocked = null
+function normalizeFieldUnlock(unlocked) {
+  const set = new Set(unlocked)
+  let furthest = Math.max(0, ...normalFieldIds.map((id, i) => set.has(id) ? i : 0))
+  if (set.has('cyan-ex')) furthest = Math.max(furthest, normalFieldIds.indexOf('cyan'))
+  return fieldUnlockIds.filter((id, i) =>
+    i < normalFieldIds.length ? i <= furthest : set.has(id))
+}
 function validFieldUnlock(data) {
   return !!data && typeof data === 'object' && !Array.isArray(data) &&
     Object.keys(data).length === 2 && data.version === 1 &&
@@ -136,27 +146,46 @@ function saveFieldUnlock() {
   }
 }
 function applyFieldUnlock(data) {
-  fieldUnlocked = [...new Set(['wakakusa', ...data.unlocked])]
+  fieldUnlocked = normalizeFieldUnlock(data.unlocked)
   renderFieldUnlock()
   return saveFieldUnlock()
 }
 function initFieldUnlock() {
+  let normalized = false
   try {
     const data = JSON.parse(localStorage.getItem(store5 + ':fields'))
-    if (validFieldUnlock(data))
-      fieldUnlocked = [...new Set(['wakakusa', ...data.unlocked])]
+    if (validFieldUnlock(data)) {
+      fieldUnlocked = normalizeFieldUnlock(data.unlocked)
+      normalized = JSON.stringify(fieldUnlockData().unlocked) !==
+        JSON.stringify(fieldUnlockIds.filter(id => data.unlocked.includes(id)))
+    }
   } catch {}
   renderFieldUnlock()
+  if (normalized) saveFieldUnlock()
   for (const box of document.querySelectorAll('.fieldUnlockBox'))
     box.addEventListener('change', () => {
-      fieldUnlocked = ['wakakusa',
-        ...[...document.querySelectorAll('.fieldUnlockBox')]
-          .filter(b => b.checked).map(b => b.value)]
-      if (saveFieldUnlock()) renderFieldUnlock()
+      const set = new Set(fieldUnlocked ?? ['wakakusa'])
+      const index = normalFieldIds.indexOf(box.value)
+      if (index >= 0) {
+        if (box.checked) normalFieldIds.slice(0, index + 1).forEach(id => set.add(id))
+        else {
+          normalFieldIds.slice(index).forEach(id => set.delete(id))
+          if (index <= normalFieldIds.indexOf('cyan')) set.delete('cyan-ex')
+        }
+      } else if (box.checked) {
+        set.add(box.value)
+        if (box.value === 'cyan-ex')
+          normalFieldIds.slice(0, normalFieldIds.indexOf('cyan') + 1)
+            .forEach(id => set.add(id))
+      } else set.delete(box.value)
+      fieldUnlocked = normalizeFieldUnlock([...set])
+      renderFieldUnlock()
+      saveFieldUnlock()
     })
   $('allFieldsUnlocked').addEventListener('click', () => {
     fieldUnlocked = [...fieldUnlockIds]
-    if (saveFieldUnlock()) renderFieldUnlock()
+    renderFieldUnlock()
+    saveFieldUnlock()
   })
 }
 
