@@ -154,10 +154,11 @@ def test(page, args, expected, numeric=None):
         const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
         const dt=new DataTransfer()
         dt.items.add(file)
-        const event = new DragEvent('drop',{dataTransfer:dt,bubbles:true})
-        const dispatched = document.querySelector('.pick').dispatchEvent(event)
-        return {files: dt.files.length, eventFiles: event.dataTransfer?.files.length,
-                dispatched, message: document.querySelector('#message').textContent}
+        const input = document.querySelector('#file')
+        input.files = dt.files
+        const dispatched = input.dispatchEvent(new Event('change',{bubbles:true}))
+        return {files: dt.files.length, dispatched,
+                message: document.querySelector('#message').textContent}
     }""",base64.b64encode(data).decode())
     try:
         page.wait_for_function(
