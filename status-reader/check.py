@@ -1,6 +1,16 @@
 """実画像を含めず、端末ごとの余白・配置と日本語ラベルを再現して検査する。"""
 from functools import partial
 import os
+import sys
+import traceback
+
+def _ci_error(exc_type, exc, tb):
+    if os.getenv('CI'):
+        detail = ''.join(traceback.format_exception(exc_type, exc, tb)).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+        print(f'::error::{detail}', flush=True)
+    sys.__excepthook__(exc_type, exc, tb)
+
+sys.excepthook = _ci_error
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
