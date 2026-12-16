@@ -146,6 +146,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
 def test(page, args, expected, numeric=None):
     import base64
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
+    page.evaluate("document.querySelector('#message').textContent='待機中'")
     if page.viewport_size['width']==1024:
         page.evaluate("""async jpg=>{
             const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
@@ -155,7 +156,9 @@ def test(page, args, expected, numeric=None):
         }""",base64.b64encode(data).decode())
     else:
         page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
-    page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
+    page.wait_for_function(
+        "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)"
+    )
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
