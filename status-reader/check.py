@@ -150,11 +150,14 @@ def test(page, args, expected, numeric=None):
         "document.querySelector('#message').textContent='待機中';"
         "document.querySelector('#file').value=''"
     )
-    page.evaluate("""async jpg=>{
+    dispatch = page.evaluate("""async jpg=>{
         const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
         const dt=new DataTransfer()
         dt.items.add(file)
-        document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
+        const event = new DragEvent('drop',{dataTransfer:dt,bubbles:true})
+        const dispatched = document.querySelector('.pick').dispatchEvent(event)
+        return {files: dt.files.length, eventFiles: event.dataTransfer?.files.length,
+                dispatched, message: document.querySelector('#message').textContent}
     }""",base64.b64encode(data).decode())
     try:
         page.wait_for_function(
@@ -170,7 +173,7 @@ def test(page, args, expected, numeric=None):
             " picks: document.querySelectorAll('.pick').length,"
             " pickClass: document.querySelector('.pick')?.className})"
         )
-        print(f"::error::status-reader wait timeout state={state} args={args}", flush=True)
+        print(f"::error::status-reader wait timeout state={state} dispatch={dispatch} args={args}", flush=True)
         raise
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
