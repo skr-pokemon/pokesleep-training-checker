@@ -1,6 +1,7 @@
 """390px・1440pxでフォーム選択、編集、削除、保存先移行を検査。"""
 
 from functools import partial
+import os
 import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,7 +15,7 @@ handler = partial(
 )
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    b = pw.chromium.launch_persistent_context("", executable_path=which("chromium"))
+    b = pw.chromium.launch_persistent_context("", executable_path=None if os.getenv("CI") else which("chromium"))
     for w in (390, 1440):
         p = b.new_page()
         p.set_viewport_size(dict(width=w, height=900))

@@ -67,7 +67,7 @@ const StatusReader = (() => {
     canvas.height = 60
     const c = canvas.getContext('2d', {willReadFrequently:true})
     const forms = []
-    for (const font of ['bold 32px sans-serif','900 36px system-ui','700 28px Arial','bold 30px Verdana']) {
+    for (const font of ['bold 32px sans-serif','900 36px system-ui','700 28px Arial','bold 30px Verdana','800 32px "Noto Sans CJK JP", sans-serif']) {
       c.fillStyle = 'white'
       c.fillRect(0,0,canvas.width,60)
       c.fillStyle = '#333'

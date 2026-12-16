@@ -1,4 +1,5 @@
 """日本語バッグを模した文字・区切り線だけで読取範囲を検証。実画像は保存しない。"""
+import os
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -55,7 +56,7 @@ fixture = """async ([width,height,ratio,other,marker,format]) => {
   return rows.map(r=>[r.key,r.count])
 }"""
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=which("chromium"))
+    browser=pw.chromium.launch(executable_path=None if os.getenv("CI") else which("chromium"))
     page=browser.new_page()
     for script in ['species.js','game-data.js','recipes.js','scoring.js','candy-reader.js']:
         page.add_script_tag(path=str(Path(__file__).resolve().parent/script))

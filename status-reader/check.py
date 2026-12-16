@@ -1,5 +1,16 @@
 """実画像を含めず、端末ごとの余白・配置と日本語ラベルを再現して検査する。"""
 from functools import partial
+import os
+import sys
+import traceback
+
+def _ci_error(exc_type, exc, tb):
+    if os.getenv('CI'):
+        detail = ''.join(traceback.format_exception(exc_type, exc, tb)).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+        print(f'::error::{detail}', flush=True)
+    sys.__excepthook__(exc_type, exc, tb)
+
+sys.excepthook = _ci_error
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
@@ -36,7 +47,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
    write('SP',x+62,y-61,22,'#ff7855')
    if(level) number(sp,tablet?445:338,y-(tablet?61:65),42)
    write('Lv.',x+17,y,24,green)
-   g.font='bold 26px sans-serif'
+   g.font='bold 26px "Noto Sans CJK JP", sans-serif'
    g.textAlign='left'
    if(joined61) {
      // 幅の異なる2桁を空白列なしで描く。
@@ -45,8 +56,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      g.scale(1.32,1)
      g.fillText(level[0],0,0)
      g.restore()
-     g.fillRect(x+60,y-10,9,4)
-     g.fillRect(x+64,y-10,5,19)
+     g.fillText(level[1],x+60,y)
    } else g.fillText(level,x+43,y)
    if(level) {
      g.font='bold 32px "Noto Sans CJK JP", sans-serif'
@@ -136,16 +146,39 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
 def test(page, args, expected, numeric=None):
     import base64
     data = base64.b64decode(page.evaluate(DRAW, args).split(',')[1])
-    if page.viewport_size['width']==1024:
-        page.evaluate("""async jpg=>{
-            const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
-            const dt=new DataTransfer()
-            dt.items.add(file)
-            document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
-        }""",base64.b64encode(data).decode())
-    else:
-        page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
-    page.get_by_text("画像を読み取っています…",exact=True).wait_for(state="hidden")
+    page.evaluate(
+        "document.querySelector('#message').textContent='待機中';"
+        "document.querySelector('#file').value=''"
+    )
+    dispatch = page.evaluate("""async jpg=>{
+        const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
+        const dt=new DataTransfer()
+        dt.items.add(file)
+        const input = document.querySelector('#file')
+        input.files = dt.files
+        let probe = 0
+        input.addEventListener('change', () => probe++, {once:true})
+        const onchange = typeof input.onchange
+        const dispatched = input.dispatchEvent(new Event('change',{bubbles:true}))
+        return {files: dt.files.length, dispatched, probe, onchange,
+                message: document.querySelector('#message').textContent}
+    }""",base64.b64encode(data).decode())
+    try:
+        page.wait_for_function(
+            "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)",
+            timeout=30000,
+        )
+    except Exception:
+        state = page.evaluate(
+            "() => ({message: document.querySelector('#message').textContent,"
+            " file: document.querySelector('#file').value,"
+            " resultsHidden: document.querySelector('#results').hidden,"
+            " href: location.href, title: document.title,"
+            " picks: document.querySelectorAll('.pick').length,"
+            " pickClass: document.querySelector('.pick')?.className})"
+        )
+        print(f"::error::status-reader wait timeout state={state} dispatch={dispatch} args={args}", flush=True)
+        raise
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
@@ -161,6 +194,8 @@ def test(page, args, expected, numeric=None):
         nick = args[10] if len(args)>10 else 'AAA' if args[0] else 'ABA勇敢' if len(args)>7 and args[7] else ''
         value = page.get_by_label('ニックネーム',exact=True).input_value()
         assert value == nick, (nick,value,args[1])
+    if actual != expected:
+        print(f"::error::status-reader actual={actual} expected={expected} args={args}", flush=True)
     assert actual == expected, (args,actual)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if expected:
@@ -171,9 +206,28 @@ def test(page, args, expected, numeric=None):
         assert '見出し' in page.inner_text('#message')
 
 handler = partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parents[1]))
+
+def ci_browser_env():
+    # CIでは汎用フォント名の解決先を合成画像と同じ書体にそろえる。
+    if not os.getenv('CI'):
+        return None
+    import tempfile
+    aliases = ''.join(
+        f'<match target="pattern"><test qual="any" name="family"><string>{name}</string></test>'
+        '<edit name="family" mode="assign" binding="strong"><string>Noto Sans CJK JP</string></edit></match>'
+        for name in ('sans-serif', 'Arial', 'Verdana', 'system-ui')
+    )
+    config = ('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
+              '<include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
+              f'{aliases}</fontconfig>')
+    with tempfile.NamedTemporaryFile('w', suffix='.conf', delete=False) as f:
+        f.write(config)
+        path = f.name
+    return {**os.environ, 'FONTCONFIG_FILE': path}
+
 with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever,daemon=True).start()
-    browser = pw.chromium.launch(executable_path=which('chromium'))
+    browser = pw.chromium.launch(executable_path=None if os.getenv('CI') else which('chromium'), env=ci_browser_env())
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -412,6 +466,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert warning in page.inner_text('#message')
     page.set_default_timeout(6000)
     page.set_viewport_size(dict(width=390,height=844))
+    page.reload()
     for index,key in enumerate([23,151,491]):
         if index:
             page.click('#addMon')
