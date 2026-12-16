@@ -1,6 +1,7 @@
 """パラメーターの保存・初期化と移行を新しいプロファイルで検証する。"""
 
 from functools import partial
+import os
 import json
 import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +15,7 @@ handler = partial(
 )
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(executable_path=which("chromium"))
+    browser = pw.chromium.launch(executable_path=None if os.getenv("CI") else which("chromium"))
     p = browser.new_page(viewport=dict(width=390, height=844))
     p.set_default_timeout(5000)
     errors = []

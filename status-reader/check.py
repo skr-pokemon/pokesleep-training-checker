@@ -1,5 +1,6 @@
 """実画像を含めず、端末ごとの余白・配置と日本語ラベルを再現して検査する。"""
 from functools import partial
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
@@ -173,7 +174,7 @@ def test(page, args, expected, numeric=None):
 handler = partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parents[1]))
 with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever,daemon=True).start()
-    browser = pw.chromium.launch(executable_path=which('chromium'))
+    browser = pw.chromium.launch(executable_path=None if os.getenv('CI') else which('chromium'))
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
