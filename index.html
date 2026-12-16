@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
 <link rel="stylesheet" href="./style.css?v=091">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.9.1</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.10.0</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -46,7 +46,7 @@
 <button id="reviewResources">資源を確認する</button>
 </details>
 <details id="leaders"><summary>育成・メイン種・サブ種の優先候補</summary><div id="cards" class="line"></div></details>
-<div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option></select><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
+<div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option><option value="dex">図鑑番号順</option><option value="level">レベル順</option><option value="name">名前順</option></select><button id="sortDir" type="button" onclick="toggleSortDir()" aria-label="昇順／降順の切り替え（現在：降順）" title="昇順／降順の切り替え（現在：降順）">▼</button><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
 <div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
 <details><summary>一覧を出力</summary><button onclick="save()">CSV出力</button> <button onclick="save(true)">TSV出力</button></details>
 <details><summary>手持ち資源の配分案を試す</summary><p>表示順に同じ系統は1匹まで。長期目標まで届かなければ予算内の最高Lvまで。ブーストは低Lvから先に使い、残りは通常育成。絞り込みと並べ替えで候補を変更できます。</p><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
@@ -361,8 +361,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=080"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=091"></script>
-<script src="./announcements.js?v=091"></script>
+<script src="./app.js?v=0100"></script>
+<script src="./announcements.js?v=0100"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>

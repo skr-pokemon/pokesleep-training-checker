@@ -46,6 +46,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert not issues, issues
             session.detach()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # 初期状態は総合順・降順。
+        assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
         assert p.input_value("#berryPreset") == "1"
         assert p.input_value("#berryNature") == "3"
         assert p.input_value("#berryDeadline") == "70"
@@ -86,12 +88,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.9.0までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0']))")
+        # v0.9.1までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.9.1" in p.locator("#newsList article").first.inner_text()
+        assert "v0.10.0" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -106,7 +108,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.9.1" in p.locator("#newsList article").first.inner_text()
+                assert "v0.10.0" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -291,9 +293,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.locator('#head th').count()==12
         p.uncheck('#allColumns')
         assert p.evaluate("all.map(x=>x.lv)")==before
-        for key in ('short','gold','silver','delta','gap','q','i','lv','long'):
+        for key in ('short','gold','silver','delta','gap','q','i','dex','level','name','lv','long'):
             p.select_option("#sort", key)
-            columns = 2 if key in ('lv','i') else 3
+            columns = 2 if key in ('lv','i','dex','level','name') else 3
             assert p.locator('#head th').count() == columns
             assert p.evaluate("""Array.from(document.querySelectorAll('#list tr')).every(row => {
                 const mon = all.find(x => x.i === Number(row.dataset.i))
@@ -571,6 +573,94 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert p.evaluate("all[0].ceiling===30 && all[0].lv===0")
         assert '上限到達' in p.inner_text('#list')
+
+        # 図鑑番号・レベル・名前順と、並び順の保存・復元（架空データ）。
+        p.click("#boxTab")
+        p.get_by_text("ボックス管理・読込", exact=True).click()
+        p.fill("#paste", "\n".join([
+            "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム",
+            "ピカチュウ,30,1,てれや,とくせんリンゴ,あったかジンジャー,とくせんエッグ,そら",
+            "フシギバナ,30,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,",
+            "ロコン(アローラ),50,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト,",
+            "フシギダネ,50,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,",
+            "ロコン,10,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト,",
+            "フシギソウ,50,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,",
+            "ピカチュウ,30,1,てれや,とくせんリンゴ,あったかジンジャー,とくせんエッグ,あお",
+            "フシギダネ,20,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,そら",
+            "フシギダネ,50,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,",
+        ]))
+        p.once("dialog", lambda d: d.accept())
+        p.click("#importer button.primary")
+        assert p.evaluate("all.length") == 9, p.evaluate("[all.map(x=>x.orig),err.textContent,importer.open,paste.value.length,formChoices.innerHTML]")
+        rows = "[...document.querySelectorAll('#list tr')].map(r=>Number(r.dataset.i))"
+        # 図鑑番号順：進化前後・フォーム違い（通常のロコンがアローラの直前）・同種はレベル降順。
+        p.select_option("#sort", "dex")
+        assert p.evaluate(rows) == [3, 8, 7, 5, 1, 0, 6, 4, 2], p.evaluate(rows)
+        # レベル順：同レベルは図鑑番号順。
+        p.select_option("#sort", "level")
+        assert p.evaluate(rows) == [3, 8, 5, 2, 1, 0, 6, 7, 4], p.evaluate(rows)
+        # 名前順：ニックネーム優先の五十音順、同名は図鑑番号順。
+        p.select_option("#sort", "name")
+        assert p.evaluate(rows) == [6, 7, 0, 5, 3, 8, 1, 4, 2], p.evaluate(rows)
+        # 検索と行クリックの個体対応は従来どおり。
+        p.fill("#q", "フシギダネ")
+        assert p.evaluate(rows) == [7, 3, 8], p.evaluate(rows)
+        p.fill("#q", "")
+        p.locator('#list tr[data-i="6"] button').first.click()
+        assert "あお" in p.inner_text("#info h2") and "Lv.30" in p.inner_text("#info h2")
+        # 再読み込みしても並び順が復元される。
+        p.reload()
+        assert p.input_value("#sort") == "name"
+        assert p.evaluate(rows) == [6, 7, 0, 5, 3, 8, 1, 4, 2], p.evaluate(rows)
+        # 矢印ボタンで方向が切り替わり、同順位も含めてちょうど逆順になる。
+        assert p.inner_text("#sortDir") == "▲"
+        assert "現在：昇順" in p.locator("#sortDir").get_attribute("aria-label")
+        p.click("#sortDir")
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        # 方向は種類ごとに覚える。総合順は既定の降順のまま。
+        p.select_option("#sort", "lv")
+        assert p.inner_text("#sortDir") == "▼"
+        lv_rows = p.evaluate(rows)
+        p.click("#sortDir")
+        assert p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == lv_rows[::-1], p.evaluate(rows)
+        # 名前順に戻ると降順が保持され、再読み込み後も残る。
+        p.select_option("#sort", "name")
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        p.reload()
+        assert p.input_value("#sort") == "name" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        # 総合順の昇順も種類ごとに保持されている。
+        p.select_option("#sort", "lv")
+        assert p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == lv_rows[::-1], p.evaluate(rows)
+        p.click("#sortDir")
+        # 列ヘッダーで変えた並び順も保存され、選択中のヘッダーで方向が切り替わる。
+        p.locator("#head .sortButton").first.click()
+        assert p.input_value("#sort") == "i" and p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == list(range(9)), p.evaluate(rows)
+        assert "▲" in p.locator("#head .sortButton").first.inner_text()
+        assert p.locator("#head th").first.get_attribute("aria-sort") == "ascending"
+        p.locator("#head .sortButton").first.click()
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == list(range(8, -1, -1)), p.evaluate(rows)
+        assert "▼" in p.locator("#head .sortButton").first.inner_text()
+        assert p.locator("#head th").first.get_attribute("aria-sort") == "descending"
+        p.reload()
+        assert p.input_value("#sort") == "i" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == list(range(8, -1, -1)), p.evaluate(rows)
+        # 方向導入前の保存値（並び順のみ）でも既定方向で読み込める。
+        p.evaluate("localStorage.removeItem(store5+':sortDirs');localStorage.setItem(store5+':sort','dex')")
+        p.reload()
+        assert p.input_value("#sort") == "dex" and p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == [3, 8, 7, 5, 1, 0, 6, 4, 2], p.evaluate(rows)
+        # 不正な保存値は総合順・既定方向にフォールバックし、ボックスは壊れない。
+        p.evaluate("localStorage.setItem(store5+':sort','bogus');localStorage.setItem(store5+':sortDirs','{\"lv\":\"sideways\"}')")
+        p.reload()
+        assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate("all.length") == 9
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
