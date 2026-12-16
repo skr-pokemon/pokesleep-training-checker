@@ -162,6 +162,8 @@ def test(page, args, expected, numeric=None):
         nick = args[10] if len(args)>10 else 'AAA' if args[0] else 'ABA勇敢' if len(args)>7 and args[7] else ''
         value = page.get_by_label('ニックネーム',exact=True).input_value()
         assert value == nick, (nick,value,args[1])
+    if actual != expected:
+        print(f"::error::status-reader actual={actual} expected={expected} args={args}", flush=True)
     assert actual == expected, (args,actual)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if expected:
