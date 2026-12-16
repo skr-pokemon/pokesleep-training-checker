@@ -165,7 +165,10 @@ def test(page, args, expected, numeric=None):
         state = page.evaluate(
             "() => ({message: document.querySelector('#message').textContent,"
             " file: document.querySelector('#file').value,"
-            " resultsHidden: document.querySelector('#results').hidden})"
+            " resultsHidden: document.querySelector('#results').hidden,"
+            " href: location.href, title: document.title,"
+            " picks: document.querySelectorAll('.pick').length,"
+            " pickClass: document.querySelector('.pick')?.className})"
         )
         print(f"::error::status-reader wait timeout state={state} args={args}", flush=True)
         raise
