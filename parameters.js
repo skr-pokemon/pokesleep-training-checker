@@ -96,3 +96,113 @@ function resetParameters(group) {
   if (full) $('resetMessage').textContent = saved && !$('storeMsg').textContent ?
     '設定と編成を初期化しました。' : '初期化した内容を保存できませんでした。'
 }
+
+// 外部保存は許可した項目だけを組み立てる。ボックスのレコードや個体の番号は含めない。
+function exportSettings() {
+  const data = {
+    format:'sleep-checker-settings', version:1,
+    values:settingValues(), policies:readPolicies(),
+    roles:roleDefaults.map((_,i) => chosenRole(i)),
+  }
+  if ($('includeResources').checked) data.resources = resourceSnapshot()
+  return data
+}
+function resourceSnapshot() {
+  return {
+    counts:stock5.map(k => k === 'shards' && $(k).value === '' ? '' : num(k)),
+    confirmedCounts:[...confirmedCounts],
+    items:inventory,
+  }
+}
+function validTransfer(data) {
+  const record = v => v && typeof v === 'object' && !Array.isArray(v)
+  const matches = (v,keys) => record(v) && Object.keys(v).length === keys.length &&
+    keys.every(k => Object.hasOwn(v,k))
+  const count = v => Number.isSafeInteger(v) && v >= 0
+  if (data?.format !== 'sleep-checker-settings' || data.version !== 1 ||
+      !matches(data.values,settingIds) || !settingIds.every(id => validSetting(id,data.values[id])) ||
+      !matches(data.policies,Object.keys(policies))) return false
+  for (const [type,{fields}] of Object.entries(policies)) {
+    const values = data.policies[type]
+    if (!Array.isArray(values) || values.length !== fields.length ||
+        !fields.every((id,i) => policyOptions(id).some(([n]) => n === values[i]))) return false
+  }
+  const options = [...roles,...foodList.map(k=>'食材・'+k)]
+  if (!Array.isArray(data.roles) || data.roles.length !== roleDefaults.length ||
+      !data.roles.every(role => options.includes(role))) return false
+  if (!Object.hasOwn(data,'resources')) return true
+  const r = data.resources
+  return matches(r,['counts','items','confirmedCounts']) &&
+    Array.isArray(r.counts) && r.counts.length === stock5.length &&
+    r.counts.every((v,i) => count(v) || (stock5[i] === 'shards' && v === '')) &&
+    Array.isArray(r.confirmedCounts) && r.confirmedCounts.every(k => stock5.includes(k)) &&
+    matches(r.items,itemKeys) && itemKeys.every(k => r.items[k] === null || count(r.items[k]))
+}
+async function writeTransfer(copy) {
+  const data = exportSettings(), msg = $('transferMsg')
+  if (!validTransfer(data)) {
+    msg.textContent = '設定値と所持数を確認してください。書き出せませんでした。'
+    return
+  }
+  const text = JSON.stringify(data)
+  if (copy) {
+    try {
+      await navigator.clipboard.writeText(text)
+      msg.textContent = 'コピーしました。'
+    } catch {
+      $('transferText').value = text
+      $('transferText').select()
+      msg.textContent = '自動コピーできませんでした。選択した文字列をコピーしてください。'
+    }
+  } else {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text],{type:'application/json'}))
+    a.download = data.resources ? 'SleepSettings-with-resources.json' : 'SleepSettings.json'
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+    msg.textContent = '保存を開始しました。'
+  }
+}
+async function loadTransfer(file) {
+  if (!file) return
+  $('transferText').value = ''
+  $('transferMsg').textContent = ''
+  try {
+    if (file.size > 500000) throw new Error()
+    $('transferText').value = await file.text()
+    $('transferMsg').textContent = 'ファイルを読み込みました。まだ設定は変わっていません。'
+  } catch {
+    $('transferMsg').textContent = 'ファイルを読み込めませんでした。'
+  }
+  $('transferFile').value = ''
+}
+function restoreTransfer() {
+  const msg = $('transferMsg')
+  let data
+  try {
+    data = JSON.parse($('transferText').value)
+    if (!validTransfer(data)) throw new Error()
+  } catch {
+    msg.textContent = '形式や設定値が正しくありません。変更はありません。'
+    return
+  }
+  const r = data.resources
+  const note = r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
+    '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。'
+  if (!confirm('設定' + settingIds.length + '項目、厳選方針2種、編成の役割5枠を復元しますか？\n' +
+    note + '\nボックスと個体別の指定は残ります。役割に合わない編成枠は自動選出に戻ります。')) {
+    msg.textContent = '復元をキャンセルしました。'
+    return
+  }
+  applySettings(data.values)
+  for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
+  data.roles.forEach((role,i) => $('role'+i).value = role)
+  if (r) {
+    restoreResources(r)
+    $('stockRows').replaceChildren()
+  }
+  refresh()
+  persist5()
+  msg.textContent = saveSettings() && !$('storeMsg').textContent ?
+    '復元しました。' : '画面に反映しましたが、ブラウザに保存できませんでした。'
+}

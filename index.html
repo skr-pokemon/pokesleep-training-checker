@@ -220,6 +220,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <dialog id="settings" aria-labelledby="settingsTitle">
 <button style="float:right" onclick="$('settings').close()">閉じる</button>
 <h2 id="settingsTitle">設定</h2>
+<details id="transfer"><summary>設定の保存・読み込み</summary>
+<p>パラメーター、厳選方針、編成の役割を移せます。ボックスや個体の指定は含みません。</p>
+<h3>書き出す</h3>
+<label><input type="checkbox" id="includeResources"> 育成資源・アメ在庫も含める</label>
+<div class="line"><button onclick="writeTransfer(false)">JSONで保存</button><button onclick="writeTransfer(true)">コピー</button></div>
+<h3>読み込む</h3>
+<input type="file" accept=".json,application/json" id="transferFile" aria-label="設定ファイル" onchange="loadTransfer(this.files[0])">
+<textarea id="transferText" rows="3" aria-label="設定データ" placeholder="またはコピーした設定を貼り付け" oninput="$('transferMsg').textContent=''"></textarea>
+<button onclick="restoreTransfer()">内容を確認して復元…</button>
+<p id="transferMsg" role="status"></p>
+</details>
 <h3>パラメーター</h3>
 <button onclick="resetParameters()">全設定と編成を初期化…</button>
 <p id="resetMessage" role="status"></p>

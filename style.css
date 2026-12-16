@@ -587,7 +587,7 @@ button.danger:hover {
 }
 #stockRows[hidden] {display:none}
 .stockTabs button {flex:auto;white-space:nowrap}
-#settings label {display:flex;align-items:center;gap:8px;padding:12px 6px;border-bottom:1px solid #dbe6e4}
+#settings label {white-space:normal;display:flex;align-items:center;gap:8px;padding:12px 6px;border-bottom:1px solid #dbe6e4}
 #settings input {width:19px;height:19px;flex-shrink:0;accent-color:#ad261b}
 #deleteData:disabled {opacity:.45;cursor:default}
 #csvPanel {padding:14px;background:#f2f7f6;border-radius:12px}
@@ -827,7 +827,10 @@ footer { margin-top: 20px }
   header main > button { font-size:12px }
 }
 
-#paramsPanel label, #paramsPanel select { max-width:100% }
+#paramsPanel label, #paramsPanel select { max-width:100%; white-space:normal }
 #boostDays[hidden], #exOptions[hidden] { display:none }
 #settingsError { color:#aa301b }
 #settingsError:empty, #resetMessage:empty { display:none }
+#settings #transferFile { width:100%; height:auto; margin-bottom:8px }
+#transferText { width:100%; display:block; margin-bottom:8px; resize:vertical }
+#settings #includeResources { accent-color:#157863 }

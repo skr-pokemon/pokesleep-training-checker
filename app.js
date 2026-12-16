@@ -2016,9 +2016,7 @@ function persist5() {
         keepForms: keepForms5(),
         policies: readPolicies(),
         berryPolicyVersion: 2,
-        items: inventory,
-        confirmedCounts: [...confirmedCounts],
-        counts: stock5.map((k) => (k === 'shards' && $(k).value === '' ? '' : num(k))),
+        ...resourceSnapshot(),
       }),
     )
     $('storeMsg').textContent = ''
@@ -2026,6 +2024,12 @@ function persist5() {
     $('storeMsg').textContent =
       'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
   }
+}
+function restoreResources(saved) {
+  confirmedCounts.clear()
+  for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
+  for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
+  stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
 }
 function boot5() {
   let saved
@@ -2051,9 +2055,7 @@ function boot5() {
   }
   confirmedCounts.clear()
   if (saved && Array.isArray(saved.box) && saved.items && Array.isArray(saved.counts)) {
-    for (const id of stock5) if (Array.isArray(saved.confirmedCounts) && saved.confirmedCounts.includes(id)) confirmedCounts.add(id)
-    for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
-    stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
+    restoreResources(saved)
     restoreBerryPolicy(saved)
     setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
     const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
@@ -2084,6 +2086,8 @@ function selectedGroups() {
   return Object.keys(deleteGroups).filter(id => $(id).checked)
 }
 function openSettings() {
+  $('includeResources').checked = $('transfer').open = false
+  $('transferMsg').textContent = $('transferText').value = $('transferFile').value = ''
   for (const id of Object.keys(deleteGroups)) $(id).checked = false
   $('resetMessage').textContent = ''
   $('deleteData').disabled = true
