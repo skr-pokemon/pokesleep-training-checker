@@ -46,8 +46,7 @@ DRAW = """([tablet, scale, level, nature, skills, offset, blank, shortCard, conf
      g.scale(1.32,1)
      g.fillText(level[0],0,0)
      g.restore()
-     g.fillRect(x+60,y-10,9,4)
-     g.fillRect(x+64,y-10,5,19)
+     g.fillText(level[1],x+60,y)
    } else g.fillText(level,x+43,y)
    if(level) {
      g.font='bold 32px "Noto Sans CJK JP", sans-serif'
