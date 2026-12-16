@@ -51,3 +51,5 @@
 !/.github/ISSUE_TEMPLATE/
 !/.github/ISSUE_TEMPLATE/change.md
 !/.github/pull_request_template.md
+!/.github/workflows/
+!/.github/workflows/tests.yml
