@@ -831,6 +831,12 @@ footer { margin-top: 20px }
 #boostDays[hidden], #exOptions[hidden] { display:none }
 #settingsError { color:#aa301b }
 #settingsError:empty, #resetMessage:empty { display:none }
+.transferActions { display:flex; gap:8px; margin-top:8px }
+.transferActions button { white-space:nowrap }
+@media (max-width:420px) {
+  .transferActions button { padding-inline:6px }
+  .transferActions button:last-child { white-space:normal; word-break:keep-all }
+}
 #settings #transferFile { width:100%; height:auto; margin-bottom:8px }
 #transferText { width:100%; display:block; margin-bottom:8px; resize:vertical }
 #settings #includeResources { accent-color:#157863 }

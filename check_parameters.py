@@ -66,7 +66,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     p.click("#transfer summary")
     assert p.evaluate("$('settings').scrollWidth <= $('settings').clientWidth")
     p.context.grant_permissions(["clipboard-read","clipboard-write"])
-    p.get_by_role("button",name="コピー",exact=True).click()
+    copy = p.get_by_role("button",name="クリップボードへコピー",exact=True)
+    for width in (320,390,1440):
+        p.set_viewport_size(dict(width=width,height=844))
+        left = p.get_by_text("JSONで保存",exact=True).bounding_box()
+        right = copy.bounding_box()
+        assert left["y"] == right["y"] and 0 < right["x"] - left["x"] - left["width"] <= 10
+        assert p.evaluate("$('settings').scrollWidth <= $('settings').clientWidth"), width
+    p.set_viewport_size(dict(width=390,height=844))
+    copy.click()
     p.wait_for_function("$('transferMsg').textContent === 'コピーしました。'")
     text = p.evaluate("navigator.clipboard.readText()")
     assert "テスト2" not in text and "resources" not in json.loads(text)
