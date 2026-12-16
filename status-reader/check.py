@@ -156,10 +156,19 @@ def test(page, args, expected, numeric=None):
         }""",base64.b64encode(data).decode())
     else:
         page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
-    page.wait_for_function(
-        "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)",
-        timeout=30000,
-    )
+    try:
+        page.wait_for_function(
+            "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)",
+            timeout=30000,
+        )
+    except Exception:
+        state = page.evaluate(
+            "() => ({message: document.querySelector('#message').textContent,"
+            " file: document.querySelector('#file').value,"
+            " resultsHidden: document.querySelector('#results').hidden})"
+        )
+        print(f"::error::status-reader wait timeout state={state} args={args}", flush=True)
+        raise
     actual = page.locator('#rows input[type=number],#rows select').evaluate_all('items=>items.map(x=>x.value)')
     if expected and expected[0]:
         extra = (numeric if numeric is not None else ['1','541','10'] if len(args)>7 and args[7]
