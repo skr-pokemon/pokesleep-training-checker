@@ -115,3 +115,9 @@ Lv70を基準とする独自の評価です。種族別の確率は非公式の�
 株式会社ポケモン、任天堂、クリーチャーズ、ゲームフリーク、各参考サイトとは無関係です。名称・商標・第三者の著作物に関する権利は各権利者に帰属します。
 
 [出典と第三者ライセンス](SOURCES.md) ・ [更新・動作確認](MAINTENANCE.md)
+
+## 開発を引き継ぐ方へ
+
+[作業ルール](AGENTS.md) → [設計の背景](DESIGN.md) → [保守・試験・公開](MAINTENANCE.md) の順に確認してください。
+[Issues](https://github.com/skr-pokemon/pokesleep-training-checker/issues) で個別の仕様、[マイルストーン](https://github.com/skr-pokemon/pokesleep-training-checker/milestones) でリリース候補を管理します。
+[自動テスト導入の引き継ぎ](CI-HANDOFF.md) は次の開発担当者向けです。
