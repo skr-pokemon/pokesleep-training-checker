@@ -67,6 +67,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.reload()
             assert p.evaluate("[all[0].keepForm,all[0].b,all[0].pick]") == [keep,berry,berry]
             assert p.evaluate("roleGroups(all,true).get(all[0].b).length") == 1
+        # #28 進化分アメの内訳表示（ポッチャマは40+80=120個）。
+        assert p.evaluate("all[0].evoCandy") == 120
+        p.locator('#list button').first.click()
+        p.get_by_text("詳しい計算を見る", exact=True).click()
+        info = p.inner_text("#info")
+        assert "うち進化 120個" in info and "アメ累計には進化分120個を含みます" in info
+        assert "進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です" in info
+        p.click("#x")
+        p.evaluate("inventory[all[0].fam]=1000; document.getElementById('shards').value=''; refresh(); allocate()")
+        assert "うち進化 120" in p.text_content("#plan")
         p.evaluate("localStorage.clear()")
         p.reload()
         for budget in ("", "0", "720"):
@@ -88,12 +98,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.10.0までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0']))")
+        # v0.11.0までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.11.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.12.0" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -108,7 +118,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.11.0" in p.locator("#newsList article").first.inner_text()
+                assert "v0.12.0" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")

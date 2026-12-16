@@ -70,21 +70,66 @@ for(const path of evolutionPaths) for(const [i,key] of path.entries()){
 }
 assert.equal(all.find(x=>x.id===393).kind,'はがね')
 assert.equal(all.find(x=>x.id===133&&!x.f).steps,0)
-// 7ac5c00 の供給力評価を固定。進化想定を含め、比較表示の撤去で点数を変えない。
+// #28 進化アメ数：全119エッジに値があり、最終形には無い。
+assert.equal(Object.keys(evolutionCandy).length,119)
+for(const path of evolutionPaths){
+ for(const key of path.slice(0,-1)) assert([20,40,80,100].includes(evolutionCandy[key]),String(key))
+ assert(!(path.at(-1) in evolutionCandy),String(path.at(-1)))
+}
+assert(all.every(p=>p.steps>0 ? p.evoCandy>0 : p.evoCandy===0))
+const evoOf=id=>all.find(x=>x.id===id&&!x.f).evoCandy
+assert.equal(evoOf(1),120) // フシギダネ 40+80
+assert.equal(evoOf(2),80)
+assert.equal(evoOf(3),0) // 最終進化形
+assert.equal(evoOf(172),100) // ピチュー 20+80
+assert.equal(evoOf(25),80)
+assert.equal(evoOf(147),140) // ミニリュウ 40+100（900タイプ）
+assert.equal(evoOf(148),100)
+assert.equal(evoOf(440),160) // ピンプク 80+80（例外）
+assert.equal(evoOf(113),80)
+assert.equal(evoOf(439),40) // マネネ→バリヤード（例外）
+assert.equal(evoOf(447),80) // リオル→ルカリオ
+assert.equal(evoOf(714),40) // オンバット→オンバーン（例外）
+assert.equal(evoOf(37),80) // ロコン→キュウコン（2進化相当）
+assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
+{
+ // pricing() は進化分だけアメ累計が増え、ゆめのかけらとブースト数は不変。
+ const p=all.find(x=>x.id===1)
+ for(const limit of [0,10,1000]){
+  const withEvo=pricing(p,limit),without=pricing({...p,evoCandy:0},limit)
+  assert.equal(withEvo.length,without.length)
+  withEvo.forEach((x,i)=>{
+   assert.equal(x.c-without[i].c,120)
+   assert.equal(x.h,without[i].h)
+   assert.equal(x.boosted,without[i].boosted)
+  })
+ }
+ // 「進化させない」・全体設定オフ（evo=false）では加算されない。
+ const keep=parse(testBox[dex5.indexOf(1)],0,false)
+ assert.equal(keep.evoCandy,0)
+ assert.equal(keep.steps,0)
+ assert.deepEqual(pricing(keep,10).map(x=>x.c),pricing({...p,evoCandy:0},10).map(x=>x.c))
+ // 短期点の効率値（gain/(1+c/850+h/1100000)）は進化分で下がる。
+ const cat=all.find(x=>x.id===10)
+ assert(cat.choices.length && cat.choices.every(x=>x.value<x.gain/(1+(x.c-120)/850+x.h/1100000)))
+}
+// 供給力評価を固定。v0.12.0（#28）で進化分アメをコストに含めたため、進化前個体の
+// アメ累計（+evoCandy）と短期点・総合点のみが変わる。長期点・目標Lv・かけらは不変を確認済み。
 assert.equal(opt.quick,0.30)
 const supplyHashes=[
- '04bbbe15176ccd086c52b9fc762f02ed1c39fbd9bc7aab62e7cd3646612424ae',
- '78d3a5ecca193ab784d6a9e6ff5e37ea2af72e36a1cfd3cc69cc68acda5a6ecf',
- '4bd05533992691d1c0873959f469699278c002dc09ba5409e15ae6ff5035ca33'
+ '52af967df88338257c28165f056b4c73aa11847392bc11094f5f9126cf9b7532',
+ '99131bd34c41853145166b3103aef6dca7b0934fe6b3ea7d9946bf5426b37981',
+ '07f6607cbb12a697a2aa18b94fe224948bbd0da745cd64ef81a94515d5d5be20'
 ]
 // 旧版と同じ進化条件で既存の回帰テストを実行する。
 const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
 
-// 2e5f4e2 の全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
+// 全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
+// 旧条件（chainsのみ進化想定）でも #28 の進化分アメが費用と短期点に反映される。
 const expectedHashes=[
- '2da9a7f29ae86c1893cfb2303d82ffcd0c25c77774448ad8375c6911821e54dd',
- '69c9926496c9e6de860b66eb70701584daf042558694b597b6427161470ce9ff',
- '0624f91578bdfa461f9d77364a5340c3bb7d729a16a3cfb959c3bb221fb2f5ae'
+ '6002dc7b8f37fdda0be202b814e2b23391c512ce3a0bc3fbea90f84f87259cb8',
+ 'c7133028feaa20a80d0aed600e18172dab6e5aa16a9baf7b3e4ede45771edfa5',
+ '0e4823c253da0f6a6f276d1a374a7c989cb86f6295f7439b2dd5604e2dcefaf3'
 ]
 assert.equal(all.length,257)
 assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
