@@ -886,21 +886,48 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
 // id は現在の姿の図鑑番号、f はフォーム番号。フォーム違いは通常の姿の直後に置く。
 const dexCompare = (a, b) => a.id - b.id || a.f - b.f
 // 並び順は表示設定として別キーに保存する。設定JSONやパラメーター初期化には含めない。
+// 方向は並び順の種類ごとに覚える。既定は評価系とレベル順が降順、図鑑番号・名前・登録順が昇順。
+const sortDefaultDir = (k) => (['i', 'dex', 'name'].includes(k) ? 'asc' : 'desc')
+let sortDirs = {}
+const sortDir = (k = $('sort').value) => sortDirs[k] || sortDefaultDir(k)
 function saveSort() {
   try {
     localStorage.setItem(store5 + ':sort', $('sort').value)
+    localStorage.setItem(store5 + ':sortDirs', JSON.stringify(sortDirs))
   } catch {}
 }
 function restoreSort() {
   try {
     const saved = localStorage.getItem(store5 + ':sort')
-    if (saved && [...$('sort').options].some((o) => o.value === saved)) $('sort').value = saved
+    const values = [...$('sort').options].map((o) => o.value)
+    if (saved && values.includes(saved)) $('sort').value = saved
+    const dirs = JSON.parse(localStorage.getItem(store5 + ':sortDirs'))
+    if (dirs && typeof dirs === 'object')
+      for (const k of values) if (dirs[k] === 'asc' || dirs[k] === 'desc') sortDirs[k] = dirs[k]
   } catch {}
+}
+function toggleSortDir() {
+  const k = $('sort').value
+  sortDirs[k] = sortDir(k) === 'asc' ? 'desc' : 'asc'
+  saveSort()
+  draw()
+}
+function updateSortDirButton() {
+  const button = $('sortDir')
+  if (!button) return
+  const dir = sortDir()
+  button.textContent = dir === 'asc' ? '▲' : '▼'
+  const label = '昇順／降順の切り替え（現在：' + (dir === 'asc' ? '昇順' : '降順') + '）'
+  button.setAttribute('aria-label', label)
+  button.title = label
 }
 function draw() {
   $('plan').textContent = ''
+  updateSortDirButton()
   let k = $('sort').value,
     q = $('q').value.trim().toLowerCase()
+  // 既定方向と逆なら、同順位の並びも含めてちょうど逆順にする。
+  const dirFactor = sortDir(k) === sortDefaultDir(k) ? 1 : -1
   view = all
     .filter(
       (p) =>
@@ -910,19 +937,21 @@ function draw() {
           .toLowerCase()
           .includes(q),
     )
-    .sort((a, b) =>
-      k === 'i'
-        ? a.i - b.i
-        : k === 'dex'
-          ? dexCompare(a, b) || b.L - a.L || a.i - b.i
-          : k === 'level'
-            ? b.L - a.L || dexCompare(a, b) || a.i - b.i
-            : k === 'name'
-              ? (a.nick || a.orig).localeCompare(b.nick || b.orig, 'ja') ||
-                dexCompare(a, b) ||
-                b.L - a.L ||
-                a.i - b.i
-              : b[k] - a[k] || b.q - a.q || a.i - b.i,
+    .sort(
+      (a, b) =>
+        dirFactor *
+        (k === 'i'
+          ? a.i - b.i
+          : k === 'dex'
+            ? dexCompare(a, b) || b.L - a.L || a.i - b.i
+            : k === 'level'
+              ? b.L - a.L || dexCompare(a, b) || a.i - b.i
+              : k === 'name'
+                ? (a.nick || a.orig).localeCompare(b.nick || b.orig, 'ja') ||
+                  dexCompare(a, b) ||
+                  b.L - a.L ||
+                  a.i - b.i
+                : b[k] - a[k] || b.q - a.q || a.i - b.i),
     )
   $('count').textContent = view.length + ' 匹を表示'
   $('cards').innerHTML = keys
@@ -1038,6 +1067,8 @@ function draw() {
   wrap.scrollLeft = wrap.scrollTop = 0
 }
 function sortBy(k) {
+  // 選択中の列ヘッダーを押したら方向を切り替え、別の列ならその種類の記憶済み／既定方向で並べる。
+  if ($('sort').value === k) return toggleSortDir()
   $('sort').value = k
   saveSort()
   draw()
@@ -1692,14 +1723,14 @@ function col(title, i, key, k) {
     '<th data-info="' +
     i +
     '" ' +
-    (key ? 'aria-sort="' + (sorted ? (k === 'i' ? 'ascending' : 'descending') : 'none') + '"' : '') +
+    (key ? 'aria-sort="' + (sorted ? (sortDir(k) === 'asc' ? 'ascending' : 'descending') : 'none') + '"' : '') +
     '>' +
     (key
       ? '<button class="sortButton" data-k="' +
         key +
         '" onclick="sortBy(this.dataset.k)">' +
         title +
-        (sorted ? (k === 'i' ? ' ▲' : ' ▼') : '') +
+        (sorted ? (sortDir(k) === 'asc' ? ' ▲' : ' ▼') : '') +
         '</button>'
       : title) +
     ' ' +

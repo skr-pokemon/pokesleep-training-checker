@@ -46,6 +46,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert not issues, issues
             session.detach()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # 初期状態は総合順・降順。
+        assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
         assert p.input_value("#berryPreset") == "1"
         assert p.input_value("#berryNature") == "3"
         assert p.input_value("#berryDeadline") == "70"
@@ -610,16 +612,55 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert p.input_value("#sort") == "name"
         assert p.evaluate(rows) == [6, 7, 0, 5, 3, 8, 1, 4, 2], p.evaluate(rows)
-        # 列ヘッダーで変えた並び順も保存される。
+        # 矢印ボタンで方向が切り替わり、同順位も含めてちょうど逆順になる。
+        assert p.inner_text("#sortDir") == "▲"
+        assert "現在：昇順" in p.locator("#sortDir").get_attribute("aria-label")
+        p.click("#sortDir")
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        # 方向は種類ごとに覚える。総合順は既定の降順のまま。
+        p.select_option("#sort", "lv")
+        assert p.inner_text("#sortDir") == "▼"
+        lv_rows = p.evaluate(rows)
+        p.click("#sortDir")
+        assert p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == lv_rows[::-1], p.evaluate(rows)
+        # 名前順に戻ると降順が保持され、再読み込み後も残る。
+        p.select_option("#sort", "name")
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        p.reload()
+        assert p.input_value("#sort") == "name" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == [2, 4, 1, 8, 3, 5, 0, 7, 6], p.evaluate(rows)
+        # 総合順の昇順も種類ごとに保持されている。
+        p.select_option("#sort", "lv")
+        assert p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == lv_rows[::-1], p.evaluate(rows)
+        p.click("#sortDir")
+        # 列ヘッダーで変えた並び順も保存され、選択中のヘッダーで方向が切り替わる。
         p.locator("#head .sortButton").first.click()
-        assert p.input_value("#sort") == "i"
-        p.reload()
-        assert p.input_value("#sort") == "i"
+        assert p.input_value("#sort") == "i" and p.inner_text("#sortDir") == "▲"
         assert p.evaluate(rows) == list(range(9)), p.evaluate(rows)
-        # 不正な保存値は総合順にフォールバックし、ボックスは壊れない。
-        p.evaluate("localStorage.setItem(store5+':sort','bogus')")
+        assert "▲" in p.locator("#head .sortButton").first.inner_text()
+        assert p.locator("#head th").first.get_attribute("aria-sort") == "ascending"
+        p.locator("#head .sortButton").first.click()
+        assert p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == list(range(8, -1, -1)), p.evaluate(rows)
+        assert "▼" in p.locator("#head .sortButton").first.inner_text()
+        assert p.locator("#head th").first.get_attribute("aria-sort") == "descending"
         p.reload()
-        assert p.input_value("#sort") == "lv" and p.evaluate("all.length") == 9
+        assert p.input_value("#sort") == "i" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate(rows) == list(range(8, -1, -1)), p.evaluate(rows)
+        # 方向導入前の保存値（並び順のみ）でも既定方向で読み込める。
+        p.evaluate("localStorage.removeItem(store5+':sortDirs');localStorage.setItem(store5+':sort','dex')")
+        p.reload()
+        assert p.input_value("#sort") == "dex" and p.inner_text("#sortDir") == "▲"
+        assert p.evaluate(rows) == [3, 8, 7, 5, 1, 0, 6, 4, 2], p.evaluate(rows)
+        # 不正な保存値は総合順・既定方向にフォールバックし、ボックスは壊れない。
+        p.evaluate("localStorage.setItem(store5+':sort','bogus');localStorage.setItem(store5+':sortDirs','{\"lv\":\"sideways\"}')")
+        p.reload()
+        assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
+        assert p.evaluate("all.length") == 9
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
