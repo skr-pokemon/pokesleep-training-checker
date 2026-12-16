@@ -150,15 +150,12 @@ def test(page, args, expected, numeric=None):
         "document.querySelector('#message').textContent='待機中';"
         "document.querySelector('#file').value=''"
     )
-    if page.viewport_size['width']==1024:
-        page.evaluate("""async jpg=>{
-            const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
-            const dt=new DataTransfer()
-            dt.items.add(file)
-            document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
-        }""",base64.b64encode(data).decode())
-    else:
-        page.set_input_files('#file', dict(name='sample.jpg', mimeType='image/jpeg', buffer=data))
+    page.evaluate("""async jpg=>{
+        const file=new File([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],'sample.jpg',{type:'image/jpeg'})
+        const dt=new DataTransfer()
+        dt.items.add(file)
+        document.querySelector('.pick').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true}))
+    }""",base64.b64encode(data).decode())
     try:
         page.wait_for_function(
             "() => !['待機中', '画像を読み取っています…'].includes(document.querySelector('#message').textContent)",
