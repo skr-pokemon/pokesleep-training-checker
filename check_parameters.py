@@ -412,6 +412,28 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "正しくありません" in q.inner_text("#transferMsg"), bad
         assert q.input_value("#boostCap") == "123"
         q.evaluate("$('settings').close()")
+    # #35：未知の将来版・余分なキー・確認済み資源の重複は全体を拒否し、
+    # 何も変更しない。旧形式互換は上の strictShards・boostCap なしで確認済み。
+    item_keys = q.evaluate("itemKeys")
+    for mutate in (
+        lambda d: d.update(version=2),
+        lambda d: d.update(extra=1),
+        lambda d: d["values"].update(extra="1"),
+        lambda d: d["values"].pop("pot"),
+        lambda d: d.update(resources={
+            "counts":[0,0,"",0,0,0],"confirmedCounts":["g","g"],
+            "items":{k:None for k in item_keys}}),
+    ):
+        invalid = json.loads(json.dumps(exported))
+        mutate(invalid)
+        q.evaluate("openSettings()")
+        q.click("#transfer summary")
+        q.fill("#transferText", json.dumps(invalid))
+        q.evaluate("restoreTransfer()")
+        assert "正しくありません" in q.inner_text("#transferMsg")
+        assert q.input_value("#boostCap") == "123"
+        q.evaluate("$('settings').close()")
+    print("PASS schema rejection for unknown version and extra keys")
     # 日数を減らして設定枠が上限を下回ると保存値が丸められ、
     # 日数を戻しても保存値はそのまま維持される。
     q.fill("#boostCap","300")
