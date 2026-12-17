@@ -876,7 +876,10 @@ footer { margin-top: 20px }
 }
 #settings #transferFile { width:100%; height:auto; margin-bottom:8px }
 #transferText { width:100%; display:block; margin-bottom:8px; resize:vertical }
-#settings #includeResources { accent-color:#157863 }
+#settings #exportChoices label { border-bottom:0; padding:8px 6px }
+#settings #exportChoices input { accent-color:#157863 }
+#transfer h3.transferRead { margin-top:16px; padding-top:12px; border-top:1px solid #dbe6e4 }
+.transferActions button:disabled { opacity:.45; cursor:default }
 .fileDrop input[type=file] { display:block; width:100%; margin:6px 0 }
 @media (any-pointer:fine) {
   .fileDrop { margin:8px 0; padding:12px; border:2px dashed #9abdb7; border-radius:10px; color:#395b56 }

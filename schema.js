@@ -159,6 +159,22 @@ function normalizeFieldUnlockData(unlocked, fieldIds, normalIds) {
     i < normalIds.length ? i <= furthest : set.has(id))
 }
 
+// 厳選方針 {berry:[...], food:[...]} と編成の役割5枠の検証。
+// 設定移行JSONと完全バックアップの parameters セクションで共用する。
+function validPoliciesData(policies, catalog) {
+  if (!schemaMatches(policies, Object.keys(catalog.policies))) return false
+  for (const [type, { fields, options }] of Object.entries(catalog.policies)) {
+    const values = policies[type]
+    if (!Array.isArray(values) || values.length !== fields.length ||
+        !fields.every((id, i) => options[id].includes(values[i]))) return false
+  }
+  return true
+}
+function validRolesData(roles, catalog) {
+  return Array.isArray(roles) && roles.length === catalog.roleCount &&
+    roles.every(role => catalog.roleOptions.includes(role))
+}
+
 // 設定移行JSON {format, version:1, values, policies, roles,
 // fields?, resources?, exportedAt?, appVersion?}。
 // 不正・未知版は全体拒否。catalog は呼び出し側が用意する：
@@ -177,13 +193,8 @@ function validTransferData(data, catalog) {
       !validSettingValues(data.values, catalog) ||
       !schemaMatches(data.policies, Object.keys(catalog.policies)))
     return false
-  for (const [type, { fields, options }] of Object.entries(catalog.policies)) {
-    const values = data.policies[type]
-    if (!Array.isArray(values) || values.length !== fields.length ||
-        !fields.every((id, i) => options[id].includes(values[i]))) return false
-  }
-  if (!Array.isArray(data.roles) || data.roles.length !== catalog.roleCount ||
-      !data.roles.every(role => catalog.roleOptions.includes(role))) return false
+  if (!validPoliciesData(data.policies, catalog)) return false
+  if (!validRolesData(data.roles, catalog)) return false
   if (Object.hasOwn(data, 'fields') &&
       !validFieldUnlockData(data.fields, catalog.fieldIds)) return false
   if (!Object.hasOwn(data, 'resources')) return true
@@ -342,4 +353,83 @@ function migrateRecordData(data, catalog) {
     items: Object.fromEntries(catalog.itemKeys.map(k =>
       [k, data.items[k] ?? null])),
   }
+}
+
+// 完全バックアップ {format:'sleep-checker-backup', version:1,
+// exportedAt?, appVersion?, box?, parameters?, fields?, resources?,
+// sort?}（#4）。書き出しUIのチェック項目と1対1のセクション型で、
+// 含まれるセクションだけを読み込み時に置き換え、含まれない
+// セクションは現在値を保持する（読み込みはPR2）。全セクション
+// そろったものが完全バックアップ。少なくとも1セクションは必要。
+//   box        {box, team, foodPicks, keepForms, levelLimits}
+//              個体・個体別指定・編成（team は役割と個体index）
+//   parameters {values, policies, roles}
+//              パラメーター・厳選方針・編成の役割
+//   fields     解放状況データか未設定を表す null（キー削除で未設定へ）
+//   resources  {counts, confirmedCounts, items} 育成資源・アメ在庫
+//   sort       {key, dirs} 並び順・方向
+// box と parameters が両方あるときは、team の役割と roles が
+// 一致すること（どちらを正とするか曖昧にしない）。box だけの
+// 読み込みでは team の役割は使わず、現在の役割を保持する想定。
+// 個体情報を含まない設定共有（parameters＋任意で fields /
+// resources、sort なし）は従来の設定移行JSONで書き出すため、
+// この形式には現れない。お知らせ既読・スクショドラフト・旧キーは
+// 含めない。catalog は本体・設定・解放状況の検証カタログに
+// sortOptions を足したもの。
+function validBoxSection(section, catalog) {
+  if (!schemaMatches(section,
+      ['box', 'team', 'foodPicks', 'keepForms', 'levelLimits']))
+    return false
+  const box = section.box
+  if (!Array.isArray(box) ||
+      !box.every(line => typeof line === 'string' && catalog.validBoxLine(line)))
+    return false
+  const perBox = (values, valid) => Array.isArray(values) &&
+    values.length === box.length && values.every(valid)
+  return Array.isArray(section.team) &&
+    section.team.length === catalog.roleCount &&
+    section.team.every(slot => schemaMatches(slot, ['role', 'index']) &&
+      catalog.roleOptions.includes(slot.role) &&
+      Number.isSafeInteger(slot.index) &&
+      slot.index >= -1 && slot.index < box.length) &&
+    perBox(section.foodPicks,
+      v => v === null || catalog.pickOptions.includes(v)) &&
+    perBox(section.keepForms, v => typeof v === 'boolean') &&
+    perBox(section.levelLimits, v => v === null || v === 'current' ||
+      (Number.isSafeInteger(v) && v >= 1 && v <= 70))
+}
+function validBackupData(data, catalog) {
+  const sections = ['box', 'parameters', 'fields', 'resources', 'sort']
+  const allowed = ['format', 'version', 'exportedAt', 'appVersion', ...sections]
+  if (!schemaRecord(data) ||
+      !Object.keys(data).every(k => allowed.includes(k)) ||
+      data.format !== 'sleep-checker-backup' || data.version !== 1 ||
+      ('exportedAt' in data && typeof data.exportedAt !== 'string') ||
+      ('appVersion' in data && typeof data.appVersion !== 'string') ||
+      !sections.some(k => Object.hasOwn(data, k)))
+    return false
+  if (Object.hasOwn(data, 'box') && !validBoxSection(data.box, catalog))
+    return false
+  if (Object.hasOwn(data, 'parameters')) {
+    const parameters = data.parameters
+    if (!schemaMatches(parameters, ['values', 'policies', 'roles']) ||
+        !validSettingValues(parameters.values, catalog) ||
+        !validPoliciesData(parameters.policies, catalog) ||
+        !validRolesData(parameters.roles, catalog)) return false
+    if (Object.hasOwn(data, 'box') &&
+        !parameters.roles.every((role, i) => role === data.box.team[i].role))
+      return false
+  }
+  if (Object.hasOwn(data, 'fields') &&
+      !(data.fields === null ||
+        validFieldUnlockData(data.fields, catalog.fieldIds))) return false
+  if (Object.hasOwn(data, 'resources') &&
+      !validResourceData(data.resources, catalog)) return false
+  if (!Object.hasOwn(data, 'sort')) return true
+  const sort = data.sort
+  return schemaMatches(sort, ['key', 'dirs']) &&
+    catalog.sortOptions.includes(sort.key) &&
+    schemaRecord(sort.dirs) &&
+    Object.keys(sort.dirs).every(k => catalog.sortOptions.includes(k)) &&
+    Object.values(sort.dirs).every(v => v === 'asc' || v === 'desc')
 }

@@ -66,6 +66,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     p.evaluate("openSettings()")
     assert p.is_visible("#transferText")
     assert p.evaluate("$('settings').scrollWidth <= $('settings').clientWidth")
+    # 書き出し内容は開くたび全選択。個体情報を含む間はコピーできない。
+    assert all(p.is_checked('#'+i) for i in
+        ['exportBox','exportParameters','exportFields','exportResources','exportSort'])
+    assert p.is_disabled("#exportCopy") and not p.is_disabled("#exportSave")
+    assert "完全バックアップ" in p.inner_text("#exportNote")
+    for i in ['exportBox','exportSort','exportResources']:
+        p.uncheck('#'+i)
+    assert not p.is_disabled("#exportCopy")
+    assert "設定共有用" in p.inner_text("#exportNote")
     p.context.grant_permissions(["clipboard-read","clipboard-write"])
     copy = p.get_by_role("button",name="クリップボードへコピー",exact=True)
     for width in (320,390,1440):
@@ -76,10 +85,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("$('settings').scrollWidth <= $('settings').clientWidth"), width
     p.set_viewport_size(dict(width=390,height=844))
     copy.click()
-    p.wait_for_function("$('transferMsg').textContent === 'コピーしました。'")
+    p.wait_for_function("$('exportMsg').textContent === 'コピーしました。'")
     text = p.evaluate("navigator.clipboard.readText()")
     assert "テスト2" not in text and "resources" not in json.loads(text)
-    p.check("#includeResources")
+    assert json.loads(text)["format"] == "sleep-checker-settings"
+    p.check("#exportResources")
     with p.expect_download() as download:
         p.get_by_text("JSONで保存",exact=True).click()
     path = download.value.path()
@@ -159,10 +169,54 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     drop("stockFile",["stock.tsv"],"コイル\t42")
     p.wait_for_function("inventory.コイル===42")
     p.evaluate("$('stock').close()")
-    for fn,ext in [('backupBox()','txt'),('saveStock()','csv'),('save()','csv'),('save(true)','tsv')]:
+    for fn,ext in [('save()','csv'),('save(true)','tsv')]:
         with p.expect_download() as result:
             p.evaluate(fn)
         assert re.search(r'_\d{8}_\d{6}\.'+ext+'$', result.value.suggested_filename)
+    # 完全バックアップ書き出し（#4 PR1）。旧形式の書き出し導線は無い。
+    assert p.evaluate("typeof backupBox === 'undefined' && typeof saveStock === 'undefined'")
+    assert not p.get_by_text("一覧をTXT保存",exact=True).count()
+    assert not p.get_by_text("在庫CSVを保存",exact=True).count()
+    assert not p.get_by_text("パラメーターのみ移行",exact=True).count()
+    p.evaluate("openSettings()")
+    assert p.get_by_text("JSONで書き出す内容",exact=True).is_visible()
+    with p.expect_download() as result:
+        p.get_by_text("JSONで保存",exact=True).click()
+    assert re.fullmatch(r'SleepBackup_\d{8}_\d{6}\.json', result.value.suggested_filename)
+    backup = json.loads(result.value.path().read_text())
+    assert backup["format"] == "sleep-checker-backup" and backup["version"] == 1
+    assert backup["appVersion"] == p.text_content("#appVersion") and backup["exportedAt"]
+    assert len(backup["box"]["box"]) == 1
+    assert backup["resources"]["counts"][2] == ""  # ゆめのかけら空欄＝無制限
+    assert backup["parameters"]["values"] == expected
+    assert backup["fields"] is None  # 未設定はnull（未解放と区別）
+    assert backup["sort"]["key"] in ("lv","short","long","gold","silver","delta","gap","q","i","dex","level","name")
+    assert p.evaluate("data=>validBackup(data)", backup)
+    assert "完全バックアップ" in p.inner_text("#exportMsg")
+    # 部分選択：ボックスと並び順を外すと設定共有形式でコピーできる。
+    p.uncheck("#exportBox"); p.uncheck("#exportSort")
+    assert not p.is_disabled("#exportCopy")
+    p.get_by_role("button",name="クリップボードへコピー",exact=True).click()
+    p.wait_for_function("$('exportMsg').textContent === 'コピーしました。'")
+    shared = json.loads(p.evaluate("navigator.clipboard.readText()"))
+    assert shared["format"] == "sleep-checker-settings" and "box" not in shared
+    assert p.evaluate("data=>validTransfer(data)", shared)
+    # パラメーターも外すと部分バックアップ（個体情報なし）でコピーできる。
+    p.uncheck("#exportParameters")
+    p.get_by_role("button",name="クリップボードへコピー",exact=True).click()
+    p.wait_for_function("navigator.clipboard.readText().then(t=>t.includes('sleep-checker-backup'))")
+    partial = json.loads(p.evaluate("navigator.clipboard.readText()"))
+    assert set(partial) >= {"fields","resources"} and "box" not in partial
+    assert p.evaluate("data=>validBackup(data)", partial)
+    # 全て外すと保存・コピーとも無効。開き直すと全選択に戻る。
+    p.uncheck("#exportFields"); p.uncheck("#exportResources")
+    assert p.is_disabled("#exportSave") and p.is_disabled("#exportCopy")
+    p.evaluate("$('settings').close()")
+    p.evaluate("openSettings()")
+    assert all(p.is_checked('#'+i) for i in
+        ['exportBox','exportParameters','exportFields','exportResources','exportSort'])
+    assert p.is_disabled("#exportCopy") and not p.is_disabled("#exportSave")
+    p.evaluate("$('settings').close()")
     p.evaluate("""()=>{
         stock5.forEach(id=>{$(id).value=9;confirmedCounts.add(id)})
         $('rateM').value=777

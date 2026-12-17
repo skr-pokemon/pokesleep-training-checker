@@ -798,6 +798,74 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  assert.equal(storageWrite('t:keep','new'),true)
  localStorage.removeItem('t:keep')
 }
+// 完全バックアップ形式（#4 PR1）：書き出しUIのチェック項目と1対1の
+// セクション型。全選択が完全バックアップ、部分選択も検証を通り、
+// 未知版・余分・空・長さ不一致・型違いは全体拒否。同名個体と
+// 空欄・0・null・未設定の区別を保持する。ボックスなし・
+// パラメーターあり・並び順なしは従来の設定共有JSONになる。
+{
+ const clone=v=>JSON.parse(JSON.stringify(v))
+ $('sort').options=['lv','short','long','gold','silver','delta','gap','q','i','dex','level','name'].map(value=>({value}))
+ $('sort').value='dex'
+ const data=exportBackup(new Date('2026-12-17T00:00:00+09:00'))
+ // 簡易DOMではチェックボックス等の型が実ブラウザと違うため、設定値は
+ // 仕様表の既定値に寄せて形式検証を見る（実書き出しはブラウザ試験）。
+ data.parameters.values=Object.fromEntries(settingIds.map(id=>[id,settingSpecs[id].default]))
+ assert.equal(data.format,'sleep-checker-backup'); assert.equal(data.version,1)
+ assert(validBackup(data))
+ assert.equal(data.fields,fieldUnlocked ? data.fields : null)
+ assert.equal(data.sort.key,'dex')
+ const record=JSON.parse(recordPayload())
+ assert.deepEqual(data.box,{box:record.box,team:record.team,
+  foodPicks:record.foodPicks,keepForms:record.keepForms,
+  levelLimits:record.levelLimits})
+ assert.deepEqual(data.parameters.policies,record.policies)
+ assert.deepEqual(data.parameters.roles,record.team.map(slot=>slot.role))
+ assert.deepEqual(data.resources,{counts:record.counts,
+  confirmedCounts:record.confirmedCounts,items:record.items})
+ // 同名・同内容の個体が並んでも行として保持され、検証を通る。
+ const dup=clone(data)
+ dup.box.box.push(dup.box.box[0])
+ for(const k of ['foodPicks','keepForms','levelLimits']) dup.box[k].push(dup.box[k][0])
+ assert(validBackup(dup))
+ // 部分選択（1セクションだけ、解放状況あり、旧設定項目なし）も通る。
+ const variants=[d=>{d.fields={version:1,unlocked:['wakakusa','cyan']}},
+  d=>{delete d.sort}, d=>{delete d.exportedAt;delete d.appVersion},
+  d=>{delete d.parameters.values.strictShards;delete d.parameters.values.boostCap},
+  d=>{for(const k of ['parameters','fields','resources','sort']) delete d[k]},
+  d=>{for(const k of ['box','fields','resources','sort']) delete d[k]},
+  d=>{for(const k of ['box','parameters','resources','sort']) delete d[k]},
+  d=>{for(const k of ['box','parameters','fields','sort']) delete d[k]},
+  d=>{for(const k of ['box','parameters','fields','resources']) delete d[k]}]
+ for(const mutate of variants){ const d=clone(data); mutate(d); assert(validBackup(d)) }
+ const bad=[d=>{d.version=2}, d=>{d.format='sleep-checker-settings'},
+  d=>{d.extra=1},
+  d=>{for(const k of ['box','parameters','fields','resources','sort']) delete d[k]},
+  d=>{d.fields={version:1,unlocked:['nope']}},
+  d=>{d.fields={version:2,unlocked:[]}},
+  d=>{d.box.foodPicks.pop()}, d=>{d.box.keepForms[0]='yes'},
+  d=>{d.box.extra=1}, d=>{d.box.team[0].index=d.box.box.length},
+  d=>{d.parameters.extra=1}, d=>{delete d.parameters.values.pot},
+  d=>{d.parameters.values.pot='0'},
+  d=>{d.parameters.roles[0]=d.parameters.roles[0]==='自由'?'きのみ':'自由'},
+  d=>{d.parameters.policies.berry[0]=999},
+  d=>{d.resources.counts[0]=-1}, d=>{d.resources.items.extra=1},
+  d=>{d.sort.key='nope'}, d=>{d.sort.dirs={lv:'up'}},
+  d=>{d.sort.dirs={nope:'asc'}}, d=>{d.sort.extra=1},
+  d=>{d.exportedAt=123}]
+ for(const mutate of bad){ const d=clone(data); mutate(d); assert(!validBackup(d),JSON.stringify(d).slice(0,120)) }
+ // 選択による形式の切り替え：設定共有は従来形式で検証を通る。
+ const share=exportData(new Date(),
+  {box:false,parameters:true,fields:true,resources:true,sort:false})
+ share.values=data.parameters.values
+ assert.equal(share.format,'sleep-checker-settings')
+ assert(validTransfer(share))
+ const partial=exportData(new Date(),
+  {box:false,parameters:false,fields:true,resources:false,sort:true})
+ assert.equal(partial.format,'sleep-checker-backup')
+ assert(validBackup(partial))
+ assert(!('box' in partial) && !('parameters' in partial))
+}
 // 保存アダプタ（#34）：複数キー更新の途中失敗で更新前に戻ることを
 // キー不在・既存値・削除の組み合わせと各書き込み位置で確認する。
 {
