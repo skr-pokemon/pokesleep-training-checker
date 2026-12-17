@@ -36,6 +36,45 @@ def check_first_ingredient_warning(p):
         p.keyboard.press("Escape")
 
 
+def check_skill_coverage(p, w):
+    # #53：未対応・部分評価の明示。ミュウツー（効果未計上・一覧タグあり）、
+    # ミミッキュ（部分評価・一覧タグあり）、フシギバナ（対応・注記なし）、
+    # ラッタ（効果未計上だが一覧タグなし）の架空データで確認する。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "ミュウツー,30,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト",
+            "ミミッキュ,30,1,てれや,とくせんリンゴ,めざましコーヒー,あじわいキノコ",
+            "フシギバナ,30,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト",
+            "ラッタ,30,1,てれや,とくせんリンゴ,ワカクサ大豆,マメミート"]
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    assert p.evaluate("all.length") == 4
+    tags = p.evaluate("""all.map(x => {
+        const tr = document.querySelector('#list tr[data-i="' + x.i + '"]')
+        return [...tr.querySelectorAll('.skillTag')].filter(el => el.offsetParent !== null).map(el => el.textContent)
+    })""")
+    assert tags == [["効果未計上"], ["部分評価"], [], []], tags
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    notes = ["効果未計上", "部分評価", None, "効果未計上"]
+    for i, label in enumerate(notes):
+        p.locator(f'#list tr[data-i="{i}"] button').click()
+        note = p.locator("#info .skillNote")
+        if label is None:
+            assert note.count() == 0
+        else:
+            assert note.is_visible() and label in note.inner_text()
+        p.get_by_text("詳しい計算を見る", exact=True).click()
+        note = p.locator("#info .skillNote")
+        if label is None:
+            assert note.count() == 0
+        else:
+            assert note.is_visible() and label in note.inner_text()
+            if i == 0:
+                assert "単体評価は目安です" in note.inner_text()
+            if i == 1:
+                assert "大成功の上振れは含めていません" in note.inner_text()
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        p.click("#x")
+
+
 handler = partial(
     SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parent)
 )
@@ -84,7 +123,22 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.keyboard.press("Escape")
         p.get_by_text("保存済みデータを読み込む", exact=True).click()
         assert p.is_visible("#importer")
-        p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ")
+        p.keyboard.press("Escape")
+        # #72: 空ボックス案内へのドロップも同じ検証を通す。不正ファイルでは既存データ（空）を保持する。
+        def drop_on_empty_box(name, text):
+            p.evaluate("""([name, text]) => {
+                const dt = new DataTransfer()
+                dt.items.add(new File([text], name, {type: 'text/plain'}))
+                $('emptyBox').dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}))
+            }""", [name, text])
+        drop_on_empty_box("backup.json", "{}")
+        assert p.is_visible("#importer")
+        assert "ファイルを1つ選んでください" in p.inner_text("#err")
+        assert p.evaluate("all.length") == 0 and p.is_visible("#emptyBox")
+        p.keyboard.press("Escape")
+        drop_on_empty_box("box.csv", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ")
+        assert p.is_visible("#importer")
+        p.wait_for_function("document.querySelector('#paste').value.includes('ポッチャマ')")
         p.click("#importer button.primary")
         assert not p.is_visible("#emptyBox")
         assert p.evaluate("[all[0].name,all[0].kind,all[0].current.b]") == ["エンペルト","はがね","オレンのみ"]
@@ -999,6 +1053,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert p.is_visible("#boxToolbar") and p.is_visible("#addMon")
             assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth + 1"), width
         p.set_viewport_size(dict(width=w,height=900))
+        check_skill_coverage(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors

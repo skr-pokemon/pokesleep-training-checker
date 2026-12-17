@@ -261,6 +261,30 @@ const expectedHashes=[
 ]
 assert.equal(all.length,257)
 assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
+{
+ // #53：全メインスキルの対応状況表に漏れがなく、表示文言が分類と一致する。
+ // 採点ハッシュ（上記）は不変で、表示のみの変更であることを固定する。
+ const skills=[...new Set(Object.values(db).map(x=>x[6]))].sort()
+ assert.deepEqual(Object.keys(skillStatus).sort(),skills)
+ const levels=Object.values(skillStatus).map(x=>x.level)
+ assert(levels.every(x=>['対応','部分評価','未対応'].includes(x)))
+ assert.equal(levels.filter(x=>x==='未対応').length,19)
+ assert(Object.values(skillStatus).every(x=>x.level!=='部分評価'||x.note))
+ assert(Object.values(skillStatus).every(x=>!x.tag||x.level!=='対応'))
+ const mewtwo=skillNote({s:'サイコブレイク',r:'きのみ技'})
+ assert(mewtwo.includes('効果未計上')&&mewtwo.includes('役割（きのみ技）としての不足・競合'))
+ assert(mewtwo.includes('単体評価は目安です'))
+ const mimikyu=skillNote({s:'ばけのかわ',r:'きのみ技'})
+ assert(mimikyu.includes('部分評価')&&mimikyu.includes('大成功の上振れは含めていません'))
+ assert(!mimikyu.includes('単体評価は目安です'))
+ const heal=skillNote({s:'げんきチャージS',r:'げんきチャージS'})
+ assert(heal.includes('効果未計上')&&heal.includes('同じスキルを持つ個体との不足・競合'))
+ assert.equal(skillNote({s:'食材ゲットS',r:'食材ゲットS'}),'')
+ assert(skillTag({s:'サイコブレイク'}).includes('効果未計上'))
+ assert(skillTag({s:'ばけのかわ'}).includes('部分評価'))
+ assert.equal(skillTag({s:'げんきチャージS'}),'')
+ assert.equal(skillTag({s:'食材ゲットS'}),'')
+}
 const tyrunt = all.find(p=>p.id===696)
 assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
 assert(rankReason({...tyrunt,missingBerry:false}).includes('オボンのみ'))

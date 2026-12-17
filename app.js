@@ -400,6 +400,28 @@ function limitText(p) {
 function limitBadge(p) {
   return p.levelLimit == null ? '' : '<span class="roleBadge limitBadge">' + limitText(p) + '</span>'
 }
+// #53：部分評価・未対応のメインスキルを個体詳細と一覧で明示する。
+// 総合点の土台には固有効果の大きさが入っていないため、
+// 「順位に未反映」とは断定せず、期待値に含めていない範囲を示す。
+function skillNote(p) {
+  const st = skillStatus[p.s]
+  if (!st || st.level === '対応') return ''
+  const label = st.level === '未対応' ? '効果未計上' : '部分評価'
+  const body = st.level === '未対応'
+    ? '「' + p.s + '」の固有効果は期待値に含めていません。' +
+      (p.r !== p.s
+        ? '役割（' + p.r + '）としての不足・競合のみで評価しています。'
+        : '同じスキルを持つ個体との不足・競合のみで評価しています。')
+    : '「' + p.s + '」は' + st.note + '。'
+  return '<p class="note skillNote"><b>' + label + '</b>　' + body +
+    (st.legend ? '編成条件で効果が大きく変わるため、単体評価は目安です。' : '') + '</p>'
+}
+function skillTag(p) {
+  const st = skillStatus[p.s]
+  if (!st || !st.tag) return ''
+  const label = st.level === '未対応' ? '効果未計上' : '部分評価'
+  return '<span class="skillTag" title="メインスキル「' + p.s + '」は' + label + 'です。詳しくは個体詳細を確認してください">' + label + '</span>'
+}
 function foodDone(p) {
   // 低い上限を設定しただけで育成完了にしない。
   if (p.ceiling < 70 && (p.L < 60 || p.supply.now < (daily(p,70,opt.bb).food[p.target] || 0)*0.95)) return false
@@ -836,6 +858,12 @@ const cancelBoxFile = textFileInput('file','err',async (file,active) => {
   $('formChoices').replaceChildren()
 })
 $('importer').addEventListener('close',cancelBoxFile)
+// 空ボックス案内へのドロップも、ボックス管理・読込と同じ検証・確認手順を通す。
+bindDropZone($('emptyBox'), files => {
+  if (!files.length) return
+  if (!$('importer').open) $('importer').showModal()
+  cancelBoxFile.accept(files)
+})
 $('paste').oninput = () => {
   cancelBoxFile()
   $('err').textContent = ext = ''
@@ -1103,8 +1131,8 @@ function draw() {
           '<td class="colMon"><button>' + familyName(p) +
           '</button><small>' + sub.join(' ・ ') +
           ' <span class="subSpec">・ ' + p.d + '</span>' +
-          (limitText(p) ? ' ・ ' + limitText(p) : '') + '</small></td>' +
-          '<td class="colSpecies">' + dest(p) + limitBadge(p) + '</td>' +
+          (limitText(p) ? ' ・ ' + limitText(p) : '') + skillTag(p) + '</small></td>' +
+          '<td class="colSpecies">' + dest(p) + limitBadge(p) + skillTag(p) + '</td>' +
           '<td class="colLevel">Lv.' + p.L + '</td>' +
           '<td class="colSpec"><span class="specBadge">' + p.d + '</span></td>' +
           bar(0).replace('<td>', '<td class="colTotal">') + extra + '</tr>'
@@ -1117,7 +1145,7 @@ function draw() {
         ')"><td><button>' +
         familyName(p) +
         '</button><small>' +
-        dest(p) + limitBadge(p) +
+        dest(p) + limitBadge(p) + skillTag(p) +
         '</small></td><td>Lv.' +
         p.L +
         '<small>SLv.' +
@@ -1243,7 +1271,7 @@ function show(i, full = false) {
     p.need +
     ' 個</strong>' +
     (p.alt ? '<br>同じ役割の比較候補　' + name(p.alt) + '（' + p.alt.name + '）' : '') +
-    '</p><p><b>サブスキルのたね ' +
+    '</p>' + skillNote(p) + '<p><b>サブスキルのたね ' +
     p.silver +
     ' 点</b>　' +
     (p.opts.join('、') || '現在の対象なし') +
@@ -1931,7 +1959,7 @@ function showOverview(p) {
     p.gold +
     '点　サブスキルのたね ' +
     p.silver +
-    '点</p>' + rankGraph(p) +
+    '点</p>' + skillNote(p) + rankGraph(p) +
     '<button onclick="show(' +
     p.i +
     ',true)">詳しい計算を見る</button>'
