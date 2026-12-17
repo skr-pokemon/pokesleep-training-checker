@@ -636,6 +636,66 @@ function supplyReport() {
       '<br>スキルで獲得する分は日量に含めていません。</p>' : '')
 }
 
+// #92：理由チップは総合点そのものではなく、採点済みの部品
+// （代替不足・短期・長期・適性・目標／上限・予算）から生成する。
+// 重み（短期／長期の比重）が変わっても部品は再利用できる。
+// 低得点の理由区分（目標達成／上限到達／役割充足／資源不足）を
+// 先に判定し、「育成目標達成」は肯定的に表示する。
+function reasonChips(p) {
+  const chips = []
+  // 同じ評価軸からは最大1個だけ採用する。強い表現を満たす軸では
+  // 弱い表現（「やや〜」等）を重ねて出さない。
+  const axes = new Set()
+  const add = (label, kind, axis) => {
+    if (chips.length < 3 && !axes.has(axis)) {
+      axes.add(axis)
+      chips.push({label, kind})
+    }
+  }
+  const goalDone = !atLimit(p) &&
+    (p.L >= 70 || (p.supply && foodDone(p)) || p.goal === p.L)
+  if (atLimit(p)) add('指定上限に到達', 'done', 'goal')
+  else if (goalDone) add('育成目標達成', 'good', 'goal')
+  // 育成目標を達成した個体に資源不足を付けると未完了のように
+  // 読めるため、目標達成時は資源不足の理由を出さない。
+  if (!goalDone && p.L < p.ceiling && !(p.afford || []).length)
+    add('資源不足で今は上げられない', 'warn', 'budget')
+  if (p.gap >= 70) add('役割が手薄', 'good', 'gap')
+  else if (p.gap <= 25) add('同じ役割が充足', 'warn', 'gap')
+  if (p.short >= 70) add('今の資源で伸びやすい', 'good', 'short')
+  if (p.long >= 70) add('長期で伸びる', 'good', 'long')
+  if (p.q >= 80) add(p.supply ? '供給力が高い' : '適性が高い', 'good', 'q')
+  // 部品が中程度でも理由が読めるよう、しきい値を下げて補う。
+  // すでに理由が出ている軸は補わない（add の軸判定で防ぐ）。
+  if (chips.length < 3) {
+    if (p.gap >= 55) add('役割はやや手薄', 'good', 'gap')
+    else if (p.gap <= 40) add('同じ役割がやや充足', 'warn', 'gap')
+    if (p.short >= 55) add('短期でも伸びる', 'good', 'short')
+    else if (p.short <= 25 && p.long > p.short) add('短期は控えめ', 'warn', 'short')
+    if (p.long >= 55) add('長期の伸びが見込める', 'good', 'long')
+    if (p.q >= 65) add(p.supply ? '供給力は高め' : '適性は高め', 'good', 'q')
+  }
+  if (chips.length < 2)
+    add(p.long >= p.short ? '長期寄りの評価' : '短期寄りの評価', 'info', 'weight')
+  return chips
+}
+function reasonChipsHTML(p) {
+  const chips = reasonChips(p)
+  if (!chips.length) return ''
+  return '<p class="reasonChips" aria-label="この順位の主な理由">' +
+    chips.map(c => '<span class="reasonChip ' + c.kind + '">' + c.label + '</span>').join('') + '</p>'
+}
+// 全体順位は手持ち全体（絞り込み前）での総合順。同点は同順位。
+function overallRank(p) {
+  return {rank: 1 + all.filter(x => x.lv > p.lv).length, total: all.length}
+}
+function scoreHead(p) {
+  const {rank, total} = overallRank(p)
+  return '<p class="overallRank">総合順位 <b>' + rank + '位</b>／' + total + '匹中' +
+    '<small>短期' + Math.round(opt.quick * 100) + '%・長期' +
+    Math.round((1 - opt.quick) * 100) + '%の相対評価</small></p>' +
+    reasonChipsHTML(p)
+}
 function rankReason(p) {
   if (atLimit(p)) return '設定した育成上限に達しました。レベル育成は0点です。スキルのたねは引き続き評価します。'
   if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
@@ -1053,6 +1113,7 @@ function draw() {
                 : b[k] - a[k] || b.q - a.q || a.i - b.i),
     )
   $('count').textContent = view.length + '匹'
+  $('weightNote').textContent = '総合は短期' + Math.round(opt.quick * 100) + '%・長期' + Math.round((1 - opt.quick) * 100) + '%'
   $('filterState').textContent = filterActive() ? '絞り込み中' : ''
   $('openFilter').classList.toggle('active', filterActive())
   updateExportList()
@@ -1205,7 +1266,7 @@ function show(i, full = false) {
     familyName(p) +
     '　Lv.' +
     p.L +
-    '</h2><p>' +
+    '</h2>' + scoreHead(p) + '<p>' +
     dest(p) +
     ' ・ ' +
     names[p.N] +
@@ -1944,7 +2005,7 @@ function showOverview(p) {
     familyName(p) +
     '　Lv.' +
     p.L +
-    '</h2><p>' +
+    '</h2>' + scoreHead(p) + '<p>' +
     dest(p) +
     ' ・ ' +
     itemLabel(job(p)) +
