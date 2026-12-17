@@ -263,28 +263,141 @@ function teamSettings(skip = null) {
     role: chosenRole(i), index: order.indexOf(member(i)),
   }))
 }
+// 画面と保存の原子性（#36）。複数キー更新の保存側ロールバック（#34）と
+// 検証・移行表（#35）の上で、適用前の画面状態を控え、保存失敗・反映例外
+// では控えを再適用して画面も操作前に戻す。控え範囲は操作ごとに scope で
+// 指定できる共通ヘルパーとし、完全バックアップ（#4）でも再利用できる形にする。
+// settingsPayload() の lastSettings 更新副作用は分離せず、控え・戻しの対象に含める。
+function captureScreenState(scope = {}) {
+  const ids = scope.settings ?? settingIds
+  return {
+    settingIds: ids,
+    // 入力途中の空欄・不正値もそのまま戻せるよう、検証を通さず生値を控える。
+    settings: Object.fromEntries(ids.map(id => [id,
+      id === 'boostCap' ? (boostCapValue === null ? '' : String(boostCapValue)) :
+      $(id).type === 'checkbox' ? $(id).checked : $(id).value])),
+    lastSettings: {...lastSettings},
+    boostCapValue,
+    planWasShown,
+    policies: scope.policies ? readPolicies() : null,
+    roles: scope.roles ? roleDefaults.map((_,i) => $('role'+i)?.value ?? '') : null,
+    who: scope.roles ? roleDefaults.map((_,i) => $('who'+i)?.value ?? '') : null,
+    started,
+    resources: scope.resources ? {
+      counts: stock5.map(id => $(id).value),
+      confirmedCounts: [...confirmedCounts],
+      items: {...inventory},
+      stockRows: $('stockRows').innerHTML,
+    } : null,
+    hasFields: !!scope.fields,
+    fields: scope.fields && fieldUnlocked ? [...fieldUnlocked] : null,
+    planShown: !!$('plan').innerHTML,
+  }
+}
+function restoreScreenSnapshot(snapshot) {
+  for (const id of snapshot.settingIds) {
+    if (id === 'boostCap') continue
+    const node = $(id)
+    if (node.type === 'checkbox') node.checked = snapshot.settings[id]
+    else node.value = snapshot.settings[id]
+  }
+  boostCapValue = snapshot.boostCapValue
+  for (const id of Object.keys(lastSettings)) delete lastSettings[id]
+  Object.assign(lastSettings,snapshot.lastSettings)
+  planWasShown = snapshot.planWasShown
+  if (snapshot.policies)
+    for (const type of Object.keys(policies)) setPolicy(type,snapshot.policies[type])
+  if (snapshot.roles) {
+    snapshot.roles.forEach((role,i) => { if ($('role'+i)) $('role'+i).value = role })
+    snapshot.who.forEach((who,i) => { if ($('who'+i)) $('who'+i).value = who })
+  }
+  // 編成枠のDOMが無い状態では started を戻すと枠が作られなくなるため、
+  // 枠がある場合だけ開始済みとして個体指定を保持する。
+  started = snapshot.started && !!$('role0')
+  if (snapshot.resources) {
+    stock5.forEach((id,i) => $(id).value = snapshot.resources.counts[i])
+    confirmedCounts.clear()
+    for (const id of snapshot.resources.confirmedCounts) confirmedCounts.add(id)
+    for (const key of itemKeys) inventory[key] = snapshot.resources.items[key] ?? null
+    $('stockRows').innerHTML = snapshot.resources.stockRows
+  }
+  if (snapshot.hasFields) {
+    fieldUnlocked = snapshot.fields ? [...snapshot.fields] : null
+    renderFieldUnlock()
+  }
+  updateControls()
+  refresh()
+  if (snapshot.planShown) try { allocate() } catch {}
+}
+// 控えてから適用し、保存まで確定したら成功。保存失敗・反映例外では
+// 画面を控えに戻す。戻り値は storageCommit と同じ3値に、適用例外の
+// 'apply-failed'（保存には触れていない）を加えたもの。
+function runAtomicUpdate(scope,apply,commit,reallocate = false) {
+  const snapshot = captureScreenState(scope)
+  let result
+  try {
+    apply()
+    result = commit()
+  } catch {
+    result = 'apply-failed'
+  }
+  if (result !== 'ok') {
+    try {
+      restoreScreenSnapshot(snapshot)
+    } catch {
+      return 'rollback-failed'
+    }
+    return result
+  }
+  if (reallocate && snapshot.planShown) try { allocate() } catch {}
+  return result
+}
+// 書き込み先キーのいずれかが保持中（#35）なら、操作を始める前に止める。
+// 書き込み先でない保持は素通りさせる。
+function hasProtectedWrite(keys) {
+  return keys.some(key => storageProtected(key))
+}
 function resetParameters(group) {
   const full = !group
-  if (full && !confirm('全パラメーター・厳選方針と編成を初期化しますか？ボックス、個体別の指定、所持数は残ります。')) return
-  applySettings(defaultSettings,full ? settingIds : settingGroups[group].split(' '))
-  if (full) {
-    for (const type of ['berry','food']) setPolicy(type,policies[type].presets[1])
+  const ids = full ? settingIds : settingGroups[group].split(' ')
+  const keys = (full || group === 'team') ? [settingsKey,store5] : [settingsKey]
+  if (hasProtectedWrite(keys)) {
+    const text = '保持中のデータがあるため、初期化を開始できません。画面上部の案内を確認してください。'
+    $('settingsError').textContent = text
+    if (full) $('resetMessage').textContent = text
+    return
   }
-  if (full || group === 'team') started = false
-  refresh()
-  // 編成も含む初期化は設定と本体をまとめて更新し、途中失敗時は戻す。
-  const result = (full || group === 'team') ?
-    storageCommit([[settingsKey,settingsPayload()],[store5,recordPayload()]]) :
-    (saveSettings() ? 'ok' : 'rolled-back')
-  if (full || group === 'team')
-    $('settingsError').textContent = $('storeMsg').textContent = result === 'ok' ? '' :
-      '初期化した内容をブラウザに保存できませんでした。'
-  if ((full || group === 'spending') && $('plan').innerHTML) allocate()
-  if (full) $('resetMessage').textContent = result === 'ok' ?
-    '設定と編成を初期化しました。' :
-    result === 'rollback-failed' ?
-      '画面では初期化しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。' :
-      '画面では初期化しましたが、ブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻しました。再読み込みすると初期化前の状態に戻ります。'
+  if (full && !confirm('全パラメーター・厳選方針と編成を初期化しますか？ボックス、個体別の指定、所持数は残ります。')) return
+  // 編成も含む初期化は設定と本体をまとめて更新する。保存失敗・反映例外では
+  // 保存済みデータ（#34）に加えて画面も初期化前に戻す（#36）。
+  const result = runAtomicUpdate(
+    {settings:ids,policies:full,roles:true},
+    () => {
+      applySettings(defaultSettings,ids)
+      if (full) {
+        for (const type of ['berry','food']) setPolicy(type,policies[type].presets[1])
+      }
+      if (full || group === 'team') started = false
+      refresh()
+    },
+    () => (full || group === 'team') ?
+      storageCommit([[settingsKey,settingsPayload()],[store5,recordPayload()]]) :
+      (saveSettings() ? 'ok' : 'rolled-back'),
+    full || group === 'spending')
+  if (result === 'ok') {
+    if (full || group === 'team')
+      $('settingsError').textContent = $('storeMsg').textContent = ''
+    if (full) $('resetMessage').textContent = '設定と編成を初期化しました。'
+    return
+  }
+  const text = result === 'rollback-failed' ?
+    '保存状態が中途半端な可能性があります。画面は初期化前の状態に戻しました。再読み込み前にTXT／設定JSONで控えてください。' :
+    result === 'apply-failed' ?
+      '初期化できませんでした。画面と保存済みデータは初期化前の状態に戻しました。' :
+      '初期化した内容をブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻し、画面も初期化前の状態に戻しました。'
+  $('settingsError').textContent = text
+  if (full || group === 'team') $('storeMsg').textContent = text
+  if (full) $('resetMessage').textContent = text
 }
 
 // フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
@@ -477,6 +590,14 @@ function restoreTransfer() {
     return
   }
   const r = data.resources
+  // 書き込み先が保持中なら、確認ダイアログの前に止める（#36）。
+  // 解放状況がJSONに無い場合の保持中解放状況は書き込み先でないため素通りする。
+  const keys = [store5,settingsKey]
+  if (data.fields) keys.push(store5 + ':fields')
+  if (hasProtectedWrite(keys)) {
+    msg.textContent = '保持中のデータがあるため、復元を開始できません。画面上部の案内を確認してください。'
+    return
+  }
   const note = (r ? '育成資源' + stock5.length + '項目とアメ在庫' + itemKeys.length +
     '項目も、不明・空欄を含めて上書きします。' : '育成資源とアメ在庫は変更しません。') +
     (data.fields ? 'フィールドの解放状況も上書きします。' : 'フィールドの解放状況は変更しません。')
@@ -485,31 +606,40 @@ function restoreTransfer() {
     msg.textContent = '復元をキャンセルしました。'
     return
   }
-  // 旧形式（追加項目なし）の補完は移行表に任せる。
-  applySettings(migrateSettingValues(data.values))
-  syncBoostCap()
-  for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
-  data.roles.forEach((role,i) => $('role'+i).value = role)
-  if (r) {
-    restoreResources(r)
-    $('stockRows').replaceChildren()
-  }
-  if (data.fields) setFieldUnlock(data.fields)
-  refresh()
-  if ($('plan').innerHTML) allocate()
-  // 解放状況・本体・設定をまとめて更新し、途中失敗時は保存済みデータを
-  // 復元前の状態に戻す。画面まで戻す原子性は #36 で扱う。
-  const entries = []
-  if (data.fields) entries.push([store5 + ':fields',fieldUnlockPayload()])
-  entries.push([store5,recordPayload()],[settingsKey,settingsPayload()])
-  const result = storageCommit(entries)
+  // 旧形式（追加項目なし）の補完は移行表に任せ、正規化まで終えてから適用する。
+  const values = migrateSettingValues(data.values)
+  // 解放状況・本体・設定をまとめて更新し、途中失敗・反映例外では
+  // 保存済みデータ（#34）に加えて画面も復元前に戻す（#36）。
+  const result = runAtomicUpdate(
+    {settings:settingIds,policies:true,roles:true,resources:!!r,fields:!!data.fields},
+    () => {
+      applySettings(values)
+      syncBoostCap()
+      for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
+      data.roles.forEach((role,i) => $('role'+i).value = role)
+      if (r) {
+        restoreResources(r)
+        $('stockRows').replaceChildren()
+      }
+      if (data.fields) setFieldUnlock(data.fields)
+      refresh()
+    },
+    () => {
+      const entries = []
+      if (data.fields) entries.push([store5 + ':fields',fieldUnlockPayload()])
+      entries.push([store5,recordPayload()],[settingsKey,settingsPayload()])
+      return storageCommit(entries)
+    },
+    true)
   if (result === 'ok') {
     $('settingsError').textContent = $('storeMsg').textContent = ''
     renderFieldUnlock()
     msg.textContent = '復元しました。'
   } else if (result === 'rollback-failed') {
-    msg.textContent = '画面に反映しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。'
+    msg.textContent = '保存状態が中途半端な可能性があります。画面は復元前の状態に戻しました。再読み込み前にTXT／設定JSONで控えてください。'
+  } else if (result === 'apply-failed') {
+    msg.textContent = '復元できませんでした。画面と保存済みデータは復元前の状態に戻しました。'
   } else {
-    msg.textContent = '画面に反映しましたが、ブラウザに保存できませんでした。保存済みデータは復元前の状態に戻しました。再読み込みすると復元前の状態に戻ります。'
+    msg.textContent = 'ブラウザに保存できませんでした。保存済みデータは復元前の状態に戻し、画面も復元前の状態に戻しました。'
   }
 }

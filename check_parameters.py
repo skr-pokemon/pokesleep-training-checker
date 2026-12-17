@@ -495,8 +495,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert exported["fields"]["unlocked"] == ["wakakusa","cyan"]
     r.fill("#pot","48")
     r.evaluate("$('unlock-taupe').click()")
+    r.select_option("#berryPreset","2")
+    r.evaluate("""()=>{$('role4').value='鍋';$('g').value='9'
+        confirmedCounts.add('g');inventory[itemKeys[0]]=14
+        persist5();saveSettings()}""")
+    exported["resources"] = {
+        "counts":[7,0,"",0,0,0],"confirmedCounts":["g"],
+        "items":{k:(33 if i == 0 else None)
+                 for i,k in enumerate(r.evaluate("itemKeys"))}}
+    screen_before = r.evaluate("""({values:settingValues(),policies:readPolicies(),
+        roles:roleDefaults.map((_,i)=>chosenRole(i)),
+        who:roleDefaults.map((_,i)=>$('who'+i).value),
+        fields:fieldUnlockData(),resources:resourceSnapshot(),
+        scores:all.map(p=>p.lv)})""")
     snapshot = r.evaluate(
         "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))")
+    # キャンセルでは画面・保存とも一切変わらない（#36）。
+    r.evaluate("openSettings()")
+    assert r.is_visible("#transferText")
+    r.fill("#transferText", json.dumps(exported))
+    r.once("dialog", lambda d:d.dismiss())
+    r.evaluate("restoreTransfer()")
+    assert "キャンセル" in r.inner_text("#transferMsg")
+    assert r.evaluate("""({values:settingValues(),policies:readPolicies(),
+        roles:roleDefaults.map((_,i)=>chosenRole(i)),
+        who:roleDefaults.map((_,i)=>$('who'+i).value),
+        fields:fieldUnlockData(),resources:resourceSnapshot(),
+        scores:all.map(p=>p.lv)})""") == screen_before
+    assert r.evaluate(
+        "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))") == snapshot
     r.evaluate("""() => {
         const original = Storage.prototype.setItem
         let calls = 0
@@ -506,21 +533,31 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         }
         window.restoreSetItem = () => { Storage.prototype.setItem = original }
     }""")
-    r.evaluate("openSettings()")
-    assert r.is_visible("#transferText")
-    r.fill("#transferText", json.dumps(exported))
     r.once("dialog", lambda d:d.accept())
     r.evaluate("restoreTransfer()")
     r.evaluate("restoreSetItem()")
     msg = r.inner_text("#transferMsg")
-    assert "保存できませんでした" in msg and "復元前の状態に戻しました" in msg, msg
+    assert "保存できませんでした" in msg and "画面も復元前の状態に戻しました" in msg, msg
+    # 保存失敗直後、再読み込み前でも画面値・順位が復元前に戻っている（#36）。
+    assert r.evaluate("""({values:settingValues(),policies:readPolicies(),
+        roles:roleDefaults.map((_,i)=>chosenRole(i)),
+        who:roleDefaults.map((_,i)=>$('who'+i).value),
+        fields:fieldUnlockData(),resources:resourceSnapshot(),
+        scores:all.map(p=>p.lv)})""") == screen_before
+    assert r.input_value("#pot") == "48" and r.input_value("#g") == "9"
+    assert r.is_checked("#unlock-taupe") and r.input_value("#role4") == "鍋"
     assert r.evaluate(
         "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))") == snapshot
     r.reload()
     assert r.input_value("#pot") == "48"
     r.click("#paramsTab")
     assert r.is_checked("#unlock-taupe")
+    assert r.input_value("#berryPreset") == "2" and r.input_value("#role4") == "鍋"
     # 全パラメーター初期化（設定＋本体）でも途中失敗時は更新前に戻る。
+    screen_before = r.evaluate("""({values:settingValues(),policies:readPolicies(),
+        roles:roleDefaults.map((_,i)=>chosenRole(i)),
+        who:roleDefaults.map((_,i)=>$('who'+i).value),
+        scores:all.map(p=>p.lv)})""")
     snapshot = r.evaluate("[store5,settingsKey].map(k=>localStorage.getItem(k))")
     r.evaluate("""() => {
         const original = Storage.prototype.setItem
@@ -535,10 +572,50 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     r.evaluate("resetParameters()")
     r.evaluate("restoreSetItem()")
     msg = r.inner_text("#resetMessage")
-    assert "保存できませんでした" in msg and "初期化前の状態に戻しました" in msg, msg
+    assert "保存できませんでした" in msg and "画面も初期化前の状態に戻しました" in msg, msg
+    assert r.evaluate("""({values:settingValues(),policies:readPolicies(),
+        roles:roleDefaults.map((_,i)=>chosenRole(i)),
+        who:roleDefaults.map((_,i)=>$('who'+i).value),
+        scores:all.map(p=>p.lv)})""") == screen_before
     assert r.evaluate("[store5,settingsKey].map(k=>localStorage.getItem(k))") == snapshot
     r.reload()
     assert r.input_value("#pot") == "48"
+    # グループ別初期化（単一キー保存）でも保存失敗時は画面が戻る（#36）。
+    snapshot = r.evaluate("localStorage.getItem(settingsKey)")
+    r.evaluate("""() => {
+        const original = Storage.prototype.setItem
+        Storage.prototype.setItem = function(k,v) { throw Error('injected') }
+        window.restoreSetItem = () => { Storage.prototype.setItem = original }
+    }""")
+    r.evaluate("resetParameters('cooking')")
+    r.evaluate("restoreSetItem()")
+    assert "画面も初期化前の状態に戻しました" in r.inner_text("#settingsError")
+    assert r.input_value("#pot") == "48"
+    assert r.evaluate("localStorage.getItem(settingsKey)") == snapshot
+    # 反映途中の例外でも画面と保存は復元前に戻る（#36）。
+    exported["values"]["pot"] = "69"
+    snapshot = r.evaluate(
+        "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))")
+    r.evaluate("""() => {
+        const original = refresh
+        let calls = 0
+        window.refresh = () => {
+            if (++calls === 1) throw Error('injected')
+            return original()
+        }
+        window.restoreRefresh = () => { window.refresh = original }
+    }""")
+    r.evaluate("openSettings()")
+    assert r.is_visible("#transferText")
+    r.fill("#transferText", json.dumps(exported))
+    r.once("dialog", lambda d:d.accept())
+    r.evaluate("restoreTransfer()")
+    r.evaluate("restoreRefresh()")
+    msg = r.inner_text("#transferMsg")
+    assert "復元できませんでした" in msg and "復元前の状態に戻しました" in msg, msg
+    assert r.input_value("#pot") == "48"
+    assert r.evaluate(
+        "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))") == snapshot
     assert not rerrors, rerrors
     print("PASS multi-key rollback on restore and reset")
     ctx.close()
@@ -613,6 +690,47 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     s.reload()
     assert s.input_value("#pot") == "48"
     assert not s.is_visible("#protectedNotice")
+    # 保持中データがある状態では、書き込み先が保持中の復元・初期化は
+    # 確認ダイアログの前に止まる。書き込み先でない保持は素通りする（#36）。
+    exported = s.evaluate("exportSettings()")
+    exported["fields"] = {"version":1,"unlocked":["wakakusa","cyan"]}
+    s.evaluate("localStorage.setItem(store5+':fields', JSON.stringify({version:1,unlocked:['nope']}))")
+    s.reload()
+    assert s.is_visible("#protectedNotice")
+    s.evaluate("openSettings()")
+    assert s.is_visible("#transferText")
+    s.fill("#transferText", json.dumps(exported))
+    s.evaluate("restoreTransfer()")
+    assert "保持中のデータがあるため、復元を開始できません" in s.inner_text("#transferMsg")
+    assert s.input_value("#pot") == "48"
+    assert s.evaluate("localStorage.getItem(store5+':fields')") == \
+        '{"version":1,"unlocked":["nope"]}'
+    # 解放状況なしJSONでは保持中解放状況に触れず復元できる。
+    del exported["fields"]
+    exported["values"]["pot"] = "69"
+    s.fill("#transferText", json.dumps(exported))
+    s.once("dialog", lambda d:d.accept())
+    s.evaluate("restoreTransfer()")
+    assert "復元しました" in s.inner_text("#transferMsg")
+    assert s.input_value("#pot") == "69"
+    assert s.evaluate("localStorage.getItem(store5+':fields')") == \
+        '{"version":1,"unlocked":["nope"]}'
+    assert s.is_visible("#protectedNotice")
+    s.evaluate("$('settings').close()")
+    # 設定が保持中なら全初期化・グループ別初期化とも開始前に止まる。
+    s.evaluate("""localStorage.setItem(settingsKey,
+        JSON.stringify({version:2,values:{pot:'99'}}))""")
+    s.reload()
+    assert s.is_visible("#protectedNotice")
+    assert s.input_value("#pot") == "30"
+    s.evaluate("resetParameters()")
+    assert "保持中のデータがあるため、初期化を開始できません" in s.inner_text("#resetMessage")
+    assert s.input_value("#pot") == "30"
+    s.evaluate("resetParameters('cooking')")
+    assert "保持中のデータがあるため、初期化を開始できません" in s.inner_text("#settingsError")
+    assert s.input_value("#pot") == "30"
+    assert s.evaluate("localStorage.getItem(settingsKey)") == \
+        '{"version":2,"values":{"pot":"99"}}'
     assert not serrors, serrors
     print("PASS protected unknown/invalid storage data")
     ctx.close()
