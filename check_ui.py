@@ -180,6 +180,53 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate("()=>{$('mode').value='1';$('days').value='7';$('shards').value='';refresh();saveSettings()}")
         assert p.is_disabled("#boostCap") and p.is_disabled("#boostCapRange")
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # #61案B ボックス上部のクイック切替：種類・日数は全体設定として
+        # パラメーターの育成資源と同期し、一覧・配分案・使用上限まで更新する。
+        # 条件表示のブースト表記はクイック切替に統合され重複しない。
+        assert p.input_value("#modeQuick") == "1" and p.input_value("#daysQuick") == "7"
+        assert p.is_disabled("#daysQuick")
+        assert "全体設定" in p.inner_text("#boostQuick")
+        conditions = p.inner_text("#boxConditions")
+        assert "ミニアメブ" not in conditions and "ホリデー" not in conditions, conditions
+        assert p.evaluate("cfg.limit") == 0
+        # 表示済みの配分案がクイック切替で即再計算されることを見る。
+        p.evaluate("allocate()")
+        assert "ブースト使用上限 0個（設定枠 0個）" in p.text_content("#plan")
+        p.select_option("#modeQuick", "4")
+        assert p.input_value("#mode") == "4" and not p.is_disabled("#daysQuick")
+        assert p.evaluate("cfg.limit") == 350
+        assert p.evaluate("all[0].choices.some(x=>x.boosted>0)")
+        assert p.input_value("#boostCap") == "350"
+        assert "ブースト使用上限 350個（設定枠 350個）" in p.text_content("#plan")
+        p.select_option("#daysQuick", "2")
+        assert p.input_value("#days") == "2" and p.evaluate("cfg.limit") == 100
+        assert p.input_value("#boostCap") == "100"
+        assert "ブースト使用上限 100個（設定枠 100個）" in p.text_content("#plan")
+        # パラメーター側で変えてもクイック切替に反映される（双方向同期）。
+        p.click("#paramsTab")
+        p.select_option("#mode", "5")
+        p.fill("#days", "3")
+        p.click("#boxTab")
+        assert p.input_value("#modeQuick") == "5" and p.input_value("#daysQuick") == "3"
+        assert p.input_value("#boostCap") == "1500"
+        assert p.evaluate("$('boostCapRange').step") == "50"
+        assert "ブースト使用上限 1500個（設定枠 1500個）" in p.text_content("#plan")
+        # リロードしても保持される（保存項目は mode / days のみで増えていない）。
+        p.reload()
+        assert p.input_value("#modeQuick") == "5" and p.input_value("#daysQuick") == "3"
+        assert p.input_value("#mode") == "5" and p.input_value("#days") == "3"
+        assert p.evaluate("Object.keys(settingValues()).filter(k=>k.endsWith('Quick'))") == []
+        # 「使用しない」では日数が無効化され、戻すと日数が復元する。
+        p.select_option("#modeQuick", "1")
+        assert p.is_disabled("#daysQuick") and p.input_value("#daysQuick") == "3"
+        assert p.is_disabled("#boostCap")
+        p.select_option("#modeQuick", "4")
+        assert not p.is_disabled("#daysQuick") and p.input_value("#daysQuick") == "3"
+        assert p.input_value("#boostCap") == "150"
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # 後続の試験のため「使用しない」・7日に戻す。
+        p.evaluate("()=>{$('mode').value='1';$('days').value='7';$('shards').value='';refresh();saveSettings()}")
+        assert p.input_value("#modeQuick") == "1" and p.input_value("#daysQuick") == "7"
         # サブスキル解放（Lv.25）と進化可能レベルが重なるコダックは複数行表記になる。
         p.get_by_text("ボックス管理・読込", exact=True).click()
         p.once("dialog", lambda d: d.accept())

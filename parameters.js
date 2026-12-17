@@ -13,6 +13,9 @@ const settingIds = Object.values(settingGroups).join(' ').split(' ')
 // 数値入力欄には実効値を表示するため、保存値はこの変数で持つ。
 // 設定した値は保存され、リロードしても保持される。「設定枠に戻す」で未設定に戻る。
 let boostCapValue = null
+// refresh() の draw() が配分案表示を消すため、種類・日数の変更前に
+// 表示済みだったかを保持し、変更後に即再計算する。
+let planWasShown = false
 function boostFrame() {
   const mode = +$('mode').value
   const days = Math.min(7, Math.max(1, Math.floor(+$('days').value) || 1))
@@ -80,10 +83,23 @@ function applySettings(values,ids = settingIds) {
   }
   updateControls()
 }
+// ボックス上部のクイック切替（#61案B）。種類・日数は全体設定として
+// パラメーターの育成資源と同じ保存項目 mode / days を読み書きし、
+// 保存項目は増やさない。使用上限のような配分固有の調整は配分案内に置く。
+function syncBoostQuick() {
+  const mode = $('modeQuick'), days = $('daysQuick')
+  if (!mode || !days) return
+  mode.value = $('mode').value
+  days.value = String(Math.min(7, Math.max(1, Math.floor(+$('days').value) || 1)))
+  // 「使用しない」の間は日数を無効化する。値は保持し、再び使う設定に
+  // 戻すと復元する（ブースト使用上限と同じ流儀）。
+  days.disabled = $('mode').value === '1'
+}
 function updateControls() {
   $('boostDays').hidden = $('mode').value === '1'
   $('exOptions').hidden = $('ex').value === '0'
   syncBoostCap()
+  syncBoostQuick()
 }
 function saveSettings() {
   const values = settingValues()
@@ -114,6 +130,10 @@ function initSettings() {
   Object.assign(lastSettings,settingValues())
   const panel = $('paramsPanel')
   panel.addEventListener('input',e => {
+    if (e.target.id === 'mode' || e.target.id === 'days')
+      planWasShown = planWasShown || !!$('plan').innerHTML
+  }, true)
+  panel.addEventListener('input',e => {
     if (settingIds.includes(e.target.id)) {
       updateControls()
       saveSettings()
@@ -128,7 +148,9 @@ function initSettings() {
     }
     saveSettings()
     // 種類・日数の変更で実効上限が変わったら、表示済みの配分案も更新する。
-    if ((id === 'mode' || id === 'days') && $('plan').innerHTML) allocate()
+    if ((id === 'mode' || id === 'days') && (planWasShown || $('plan').innerHTML))
+      allocate()
+    planWasShown = false
   })
   $('boostCap').addEventListener('input',e => {
     const value = e.target.value
@@ -141,6 +163,17 @@ function initSettings() {
     setBoostCap(Math.round(+e.target.value / step) * step)
   })
   $('boostCapReset').addEventListener('click',() => setBoostCap(null))
+  // クイック切替は既存のパラメーター変更と同じ経路を通す（保存・再計算・
+  // 表示済み配分案の即再計算・使用上限の丸め／維持・スライダー刻み）。
+  for (const [quick,target] of [['modeQuick','mode'],['daysQuick','days']])
+    $(quick).addEventListener('change',e => {
+      const shown = !!$('plan').innerHTML
+      $(target).value = e.target.value
+      updateControls()
+      saveSettings()
+      refresh()
+      if (shown) allocate()
+    })
 }
 function teamSettings(skip = null) {
   const order = all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i)

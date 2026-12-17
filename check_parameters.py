@@ -370,6 +370,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert q.evaluate("settingValues().boostCap") == "123"
     exported = q.evaluate("exportSettings()")
     assert exported["values"]["boostCap"] == "123"
+    # #61案B クイック切替は保存項目を増やさず、mode / days を共有する。
+    assert not any(k.endswith("Quick") for k in exported["values"])
+    assert q.evaluate("settingIds.filter(k=>k.endsWith('Quick'))") == []
+    assert q.input_value("#modeQuick") == "4" and q.input_value("#daysQuick") == "7"
     # 設定JSON往復：上限を変えてから復元すると書き出し時点に戻る。
     q.click("#allocation summary")
     q.fill("#boostCap","10")

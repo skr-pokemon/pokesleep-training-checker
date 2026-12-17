@@ -765,6 +765,7 @@ function settings() {
     pot: Math.ceil((num('pot') + num('plus')) * ($('camp').checked ? 1.5 : 1)),
   }
   syncBoostCap()
+  syncBoostQuick()
 }
 for (let [i, id] of ['mainB', 'sub1', 'sub2'].entries()) {
   $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
@@ -873,7 +874,8 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
-  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : '') + (cfg.limit ? '　'+(num('mode') === 4 ? 'ミニアメブ' : 'ホリデー') : ''))
+  // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
+  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
