@@ -84,6 +84,11 @@ def check_score_guide(p, w):
     p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
     assert p.evaluate("all.length") == 2
     assert p.inner_text("#weightNote") == "総合は短期30%・長期70%"
+    # 重みを変えると小表示も追随する（#95 で重みが人ごとに変わる前提）。
+    p.evaluate("$('quickW').value = '50'; refresh()")
+    assert p.inner_text("#weightNote") == "総合は短期50%・長期50%"
+    p.evaluate("$('quickW').value = '30'; refresh()")
+    assert p.inner_text("#weightNote") == "総合は短期30%・長期70%"
     assert p.evaluate("document.documentElement.scrollWidth") <= w
     for i in range(2):
         p.locator(f'#list tr[data-i="{i}"] button').click()
