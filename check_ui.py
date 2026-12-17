@@ -124,6 +124,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.get_by_text("保存済みデータを読み込む", exact=True).click()
         assert p.is_visible("#importer")
         p.keyboard.press("Escape")
+        p.wait_for_function("!document.querySelector('#importer').open")
         # #72: 空ボックス案内へのドロップも同じ検証を通す。不正ファイルでは既存データ（空）を保持する。
         def drop_on_empty_box(name, text):
             p.evaluate("""([name, text]) => {
@@ -138,6 +139,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "ファイルを1つ選んでください" in p.inner_text("#err")
         assert p.evaluate("all.length") == 0 and p.is_visible("#emptyBox")
         p.keyboard.press("Escape")
+        p.wait_for_function("!document.querySelector('#importer').open")
         drop_on_empty_box("box.csv", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ")
         assert p.is_visible("#importer")
         p.wait_for_function("document.querySelector('#paste').value.includes('ポッチャマ')")
