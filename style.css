@@ -656,24 +656,6 @@ header main > div { margin-right: auto }
   background: #f4faff;
   box-shadow: inset 0 -3px #1976d2;
 }
-#addMon {
-  position: fixed;
-  right: calc(18px + env(safe-area-inset-right));
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  z-index: 10;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: white;
-  background: #1976d2;
-  box-shadow: 0 4px 12px #10395a4d;
-  font: 500 30px/1 sans-serif;
-  touch-action: manipulation;
-}
-#addMon:hover { background: #105eae }
-#addMon:active { transform: scale(.96) }
 #boxPanel:has(#results[hidden]) #status {
   margin-top: 14px;
   padding: 32px 16px;
@@ -984,3 +966,67 @@ footer { margin-top: 20px }
 #boostCapControl { justify-content: flex-start; margin: 10px 0 }
 #boostCapRange { flex: 1; min-width: 140px; padding: 0 }
 #boostCapControl input:disabled, #boostCapControl button:disabled { opacity: .5 }
+
+/* #72/#46 ボックスの操作バーと検索・絞り込み */
+#boxToolbar { display:flex; align-items:center; gap:10px; margin:12px 0; flex-wrap:wrap }
+#boxToolbar .boxHeading { font-size:17px; margin-right:auto }
+#boxToolbar #count { color:#607480; font-weight:normal; font-size:14px }
+#filterState { color:#106ac5; font-size:13px; font-weight:bold }
+.toolbarOps { display:flex; gap:8px; align-items:center }
+.toolbarOps :is(button,select) { min-height:44px; padding:8px 14px; border:1px solid #c8d8d4; border-radius:10px; background:white; font-size:15px }
+.toolbarOps #sortDir { min-width:44px; padding:8px }
+.toolbarOps #addMon { background:#1976d2; border-color:#1976d2; color:white; font-weight:bold }
+.toolbarOps #openFilter.active { border-color:#1976d2; color:#106ac5; background:#eef6ff }
+.opLabelShort { display:none }
+#filterDialog { width:min(560px,96vw) }
+#filterDialog h2 { margin:0 }
+#filterDialogClose { min-width:44px; min-height:44px; font-size:20px; line-height:1 }
+#filterDialog h3 { margin:18px 0 8px }
+.filterKeyword { display:block; font-weight:bold }
+.filterKeyword input { display:block; width:100%; margin-top:6px; padding:12px; border:1px solid #c8d8d4; border-radius:10px; font-size:16px; box-sizing:border-box }
+#typeFilters,#specialtyFilters { display:flex; flex-wrap:wrap; gap:8px }
+#typeFilters button,#specialtyFilters button { min-height:44px; padding:8px 14px; border:1px solid #c8d8d4; border-radius:10px; background:white; font-size:15px }
+#typeFilters button[aria-pressed=true],#specialtyFilters button[aria-pressed=true] { background:#e4f5ef; border-color:#147661; color:#0d5c4d; font-weight:bold }
+#filterDialog .columns { margin-top:18px }
+.filterActions { justify-content:space-between; margin-top:18px }
+.filterActions button { min-height:48px; padding:10px 20px; border-radius:10px }
+#filterApply { flex:1; margin-left:16px; background:#1976d2; color:white; border:0; font-size:16px }
+#listExport .transferActions button { min-height:44px; padding:10px 20px }
+.compact .colRank { width:44px; color:#607480; text-align:center }
+.compact td.colRank { font-weight:bold }
+.specBadge { background:#e8f5ef; color:#146759; padding:3px 10px; border-radius:8px; font-size:13px; font-weight:bold; white-space:nowrap }
+@media (max-width:1023px) {
+  .compact :is(.colSpecies,.colLevel) { display:none }
+}
+@media (min-width:721px) and (max-width:1023px) {
+  .compact .subSpec { display:none }
+}
+@media (min-width:1024px) {
+  .compact .colMon small { display:none }
+}
+@media (max-width:720px) {
+  .compact :is(.colSpecies,.colLevel,.colSpec) { display:none }
+  .opLabel { display:none }
+  .opLabelShort { display:inline }
+  #boxPanel { padding-bottom:calc(84px + env(safe-area-inset-bottom)) }
+  #boxToolbar { position:fixed; left:0; right:0; bottom:0; z-index:10; margin:0;
+    padding:10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background:white; border-top:1px solid #dce6e3; box-shadow:0 -4px 16px #10395a1f; flex-wrap:nowrap }
+  #boxToolbar .boxHeading,#filterState { display:none }
+  .toolbarOps { flex:1; gap:6px }
+  .toolbarOps :is(button,select) { padding:8px 10px; font-size:14px }
+  .toolbarOps #sort { flex:1; min-width:0 }
+  .toolbarOps #addMon { min-width:48px; font-size:20px }
+  #filterDialog { width:100vw; max-width:100vw; margin:auto 0 0; border-radius:18px 18px 0 0;
+    max-height:92dvh; overflow:auto; box-sizing:border-box }
+}
+.compact th:nth-child(2),.compact th:nth-child(3) { width:auto }
+.compact .colTotal { width:30% }
+.compact td.colMon { overflow-wrap:normal }
+.compact td.colMon small { overflow-wrap:anywhere }
+@media (max-width:720px) {
+  .compact .colRank { width:34px }
+  .compact .colTotal { width:34% }
+  #boxPanel .compact :is(td,th) { padding:9px 5px }
+}
+.compact .colRank { white-space:nowrap }

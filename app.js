@@ -906,7 +906,8 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   let changed = txt !== raw
   if (txt !== raw) {
     budgets = {}
-    $('q').value = $('d').value = ''
+    appliedFilter = emptyFilter()
+    syncFilterInputs()
   }
   raw = txt
   label = title
@@ -930,7 +931,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   draw()
   if (!all.length)
     $('status').textContent =
-      'ボックスは空です。右下の「＋」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
+      'ボックスは空です。「＋追加」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
   return true
 }
 // id は現在の姿の図鑑番号、f はフォーム番号。フォーム違いは通常の姿の直後に置く。
@@ -970,22 +971,44 @@ function updateSortDirButton() {
   button.setAttribute('aria-label', label)
   button.title = label
 }
+
+// 検索・絞り込み（#72）。適用済み条件と、ダイアログ内の仮編集を分ける。
+// タイプは評価時の姿（進化想定先。「進化させない」は今の姿）の
+// きのみから決まる。採点や登録種は書き換えない。
+const evalType = (p) => types[berries.indexOf(p.b)]
+const emptyFilter = () => ({ q: '', types: new Set(), d: '' })
+let appliedFilter = emptyFilter(), draftFilter = emptyFilter()
+const matchesFilter = (p, f) =>
+  (!f.d || p.d === f.d) &&
+  (!f.types.size || f.types.has(evalType(p))) &&
+  [p.nick, p.orig, dest(p), p.s, p.b, job(p), p.ings, p.pat, names[p.N], ...p.ss.map((j) => subs[j])]
+    .join(' ').toLowerCase().includes(f.q.trim().toLowerCase())
+const filterActive = (f = appliedFilter) => !!(f.q.trim() || f.types.size || f.d)
+function syncFilterInputs() {
+  $('q').value = appliedFilter.q
+  $('d').value = appliedFilter.d
+}
+function updateExportList() {
+  const k = $('sort').value
+  const label = $('sort').selectedOptions?.[0]?.textContent || ''
+  const scoreSort = ['lv','short','long','gold','silver','delta','gap','q','level'].includes(k)
+  const dirText = scoreSort
+    ? (sortDir(k) === 'desc' ? '高い順' : '低い順')
+    : (sortDir(k) === 'asc' ? '昇順' : '降順')
+  $('exportCount').textContent = view.length + '匹'
+  $("exportSortLabel").textContent = label + '・' + dirText
+  $('exportCsv').disabled = $('exportTsv').disabled = !view.length
+  $('exportListNote').textContent = view.length ? '' :
+    '絞り込み結果が0匹のため出力できません。条件を変えてください。'
+}
 function draw() {
   $('plan').textContent = ''
   updateSortDirButton()
-  let k = $('sort').value,
-    q = $('q').value.trim().toLowerCase()
+  let k = $('sort').value
   // 既定方向と逆なら、同順位の並びも含めてちょうど逆順にする。
   const dirFactor = sortDir(k) === sortDefaultDir(k) ? 1 : -1
   view = all
-    .filter(
-      (p) =>
-        (!$('d').value || p.d === $('d').value) &&
-        [p.nick, dest(p), p.s, p.b, job(p), p.ings, p.pat, names[p.N], ...p.ss.map((j) => subs[j])]
-          .join(' ')
-          .toLowerCase()
-          .includes(q),
-    )
+    .filter((p) => matchesFilter(p, appliedFilter))
     .sort(
       (a, b) =>
         dirFactor *
@@ -1002,7 +1025,10 @@ function draw() {
                   a.i - b.i
                 : b[k] - a[k] || b.q - a.q || a.i - b.i),
     )
-  $('count').textContent = view.length + ' 匹を表示'
+  $('count').textContent = view.length + '匹'
+  $('filterState').textContent = filterActive() ? '絞り込み中' : ''
+  $('openFilter').classList.toggle('active', filterActive())
+  updateExportList()
   $('cards').innerHTML = keys
     .map((key, i) => {
       let p = view.reduce((a, b) => (!a || b[key] > a[key] ? b : a), null)
@@ -1031,10 +1057,22 @@ function draw() {
     .join('')
   const compact = !$('allColumns').checked
   const metric = {short:'短期',long:'長期',gold:'メイン種',silver:'サブ種',gap:'代替不足',q:'適性',delta:'編成差'}[k]
+  const scoreSort = ['lv','short','long','gold','silver','delta','gap','q'].includes(k)
+  const ranks = new Map()
+  if (scoreSort) {
+    let rank = 0, prev = null
+    ;[...view].sort((a, b) => b[k] - a[k]).forEach((p, i) => {
+      if (p[k] !== prev) { rank = i + 1; prev = p[k] }
+      ranks.set(p.i, rank)
+    })
+  }
   $('head').innerHTML =
     '<tr>' +
-    (compact ? col('個体',0,'i',k) + col('総合',3,'lv',k) +
-      (metric ? '<th>' + metric + '</th>' : '') : [
+    (compact ? (scoreSort ? '<th class="colRank">順位</th>' : '') +
+      col('個体',0,'i',k) +
+      '<th class="colSpecies">ポケモン</th><th class="colLevel">レベル</th>' +
+      '<th class="colSpec">とくい</th>' + col('総合',3,'lv',k) +
+      (metric ? '<th class="colMetric">' + metric + '</th>' : '') : [
       '個体 / 進化想定',
       '現在',
       '役割',
@@ -1060,10 +1098,18 @@ function draw() {
         '<td><b>' + p[keys[i]] + '</b>' +
         '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
-        const extra = metric ? '<td>' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
-        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L,p.d,limitText(p)].filter(Boolean)
-        return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')"><td><button>' + familyName(p) +
-          '</button><small>' + sub.join(' ・ ') + '</small></td>' + bar(0) + extra + '</tr>'
+        const extra = metric ? '<td class="colMetric">' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
+        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L].filter(Boolean)
+        return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')">' +
+          (scoreSort ? '<td class="colRank">' + ranks.get(p.i) + '</td>' : '') +
+          '<td class="colMon"><button>' + familyName(p) +
+          '</button><small>' + sub.join(' ・ ') +
+          ' <span class="subSpec">・ ' + p.d + '</span>' +
+          (limitText(p) ? ' ・ ' + limitText(p) : '') + '</small></td>' +
+          '<td class="colSpecies">' + dest(p) + limitBadge(p) + '</td>' +
+          '<td class="colLevel">Lv.' + p.L + '</td>' +
+          '<td class="colSpec"><span class="specBadge">' + p.d + '</span></td>' +
+          bar(0).replace('<td>', '<td class="colTotal">') + extra + '</tr>'
       }
       return (
         '<tr data-i="' +
@@ -1609,7 +1655,64 @@ function refresh() {
   budgets = {}
   readBox(raw, label, currentExt, true, picks5(), keepForms5(), null, levelLimits5())
 }
-for (let k of ['q', 'd', 'allColumns']) $(k).oninput = draw
+$('allColumns').oninput = draw
+const typeOrder = 'ノーマル ほのお みず でんき くさ こおり かくとう どく じめん ひこう エスパー むし いわ ゴースト ドラゴン あく はがね フェアリー'.split(' ')
+function renderFilterDraft() {
+  $('q').value = draftFilter.q
+  for (const button of document.querySelectorAll('#typeFilters button')) {
+    const on = draftFilter.types.has(button.dataset.type)
+    button.setAttribute('aria-pressed', on)
+    button.textContent = (on ? '✓ ' : '') + button.dataset.type
+  }
+  for (const button of document.querySelectorAll('#specialtyFilters button')) {
+    const on = draftFilter.d === button.dataset.d
+    button.setAttribute('aria-pressed', on)
+    button.textContent = (on ? '✓ ' : '') + button.dataset.d
+  }
+  $('filterApply').textContent =
+    all.filter((p) => matchesFilter(p, draftFilter)).length + '匹を表示'
+}
+$('typeFilters').innerHTML = typeOrder.map((t) =>
+  '<button type="button" data-type="' + t + '" aria-pressed="false">' + t + '</button>').join('')
+for (const button of document.querySelectorAll('#typeFilters button'))
+  button.onclick = () => {
+    const t = button.dataset.type
+    draftFilter.types.has(t) ? draftFilter.types.delete(t) : draftFilter.types.add(t)
+    renderFilterDraft()
+  }
+$('specialtyFilters').innerHTML = ['きのみ', '食材', 'スキル', 'オール'].map((d) =>
+  '<button type="button" data-d="' + d + '" aria-pressed="false">' + d + '</button>').join('')
+for (const button of document.querySelectorAll('#specialtyFilters button'))
+  button.onclick = () => {
+    const d = button.dataset.d
+    draftFilter.d = draftFilter.d === d ? '' : d
+    renderFilterDraft()
+  }
+$('q').oninput = () => { draftFilter.q = $('q').value; renderFilterDraft() }
+$('openFilter').onclick = () => {
+  draftFilter = { q: appliedFilter.q, types: new Set(appliedFilter.types), d: appliedFilter.d }
+  renderFilterDraft()
+  $('filterDialog').showModal()
+  $('q').focus()
+}
+$('filterDialogClose').onclick = () => $('filterDialog').close()
+$('filterDialog').onclick = (e) => {
+  // 背景（領域外）クリックは×・Escと同じくキャンセルとして閉じる。
+  // 仮編集は適用されず、次に開いたときに適用済み条件から作り直される。
+  const r = e.currentTarget.getBoundingClientRect()
+  if (e.target === e.currentTarget &&
+      (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom))
+    e.currentTarget.close()
+}
+$("boxFilterClear").onclick = () => { draftFilter = emptyFilter(); renderFilterDraft() }
+$('filterApply').onclick = () => {
+  appliedFilter = { q: draftFilter.q, types: new Set(draftFilter.types), d: draftFilter.d }
+  syncFilterInputs()
+  $('filterDialog').close()
+  draw()
+  $('openFilter').focus()
+}
+$('filterDialog').addEventListener('close', () => syncFilterInputs())
 $('sort').oninput = () => {
   saveSort()
   draw()
@@ -1745,7 +1848,7 @@ function refreshFilters() {
 }
 $('filterMenu').onchange = refreshFilters
 $('filterToggle').onclick = () => toggleFilters($('filterMenu').hidden)
-$('filterClear').onclick = () => {
+$("filterClear").onclick = () => {
   for (const input of roleFilters()) input.checked = false
   refreshFilters()
 }
@@ -2444,6 +2547,8 @@ function selectedGroups() {
   return Object.keys(deleteGroups).filter(id => $(id).checked)
 }
 function openSettings() {
+  $('listExport').open = true
+  updateExportList()
   $('transfer').open = true
   $('parameterReset').open = false
   $('dataManagement').open = false

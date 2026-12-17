@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0160">
+<link rel="stylesheet" href="./style.css?v=0170">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.16.0</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.0</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -29,7 +29,6 @@
 <button onclick="exportLegacy(true)">旧在庫を含むJSONを保存</button>
 </aside><aside id="protectedNotice" hidden></aside><p id="storeMsg" role="alert"></p>
 <div id="boxPanel" role="tabpanel" aria-labelledby="boxTab">
-<button id="addMon" onclick="$('addMethod').showModal()" aria-label="ポケモンを追加" aria-haspopup="dialog" title="ポケモンを追加">＋</button>
 <dialog id="addMethod" aria-labelledby="addTitle" closedby="any">
 <div class="line"><b id="addTitle">ポケモンを追加</b><button onclick="$('addMethod').close()" aria-label="閉じる">×</button></div>
 <button class="method" onclick="$('addMethod').close();editMon()">手入力</button>
@@ -38,7 +37,9 @@
 <section>
 <div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span><span id="boostQuick" title="全体設定です。短期点・個体詳細・配分案すべてに反映され、パラメーターの育成資源と同期します"><label>全体のアメブースト <select id="modeQuick" aria-label="アメブーストの種類（全体設定）"><option value="1">使用しない</option><option value="4">ミニアメブースト</option><option value="5">ホリデー</option></select></label><label>使用日数 <select id="daysQuick" aria-label="アメブーストの使用日数（全体設定）"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option></select></label></span></div>
 <p id="status" role="status"></p>
+<div class="line" id="boxToolbar"><b class="boxHeading">マイボックス <span id="count"></span></b><span id="filterState" role="status"></span><span class="toolbarOps"><button id="openFilter" type="button" aria-haspopup="dialog" aria-controls="filterDialog">⌕ <span class="opLabel">検索・絞り込み</span><span class="opLabelShort">検索</span></button><select id="sort" aria-label="並べ替え項目"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option><option value="dex">図鑑番号順</option><option value="level">レベル順</option><option value="name">名前順</option></select><button id="sortDir" type="button" onclick="toggleSortDir()" aria-label="昇順／降順の切り替え（現在：降順）" title="昇順／降順の切り替え（現在：降順）">▼</button><button id="addMon" type="button" onclick="$('addMethod').showModal()" aria-label="ポケモンを追加" aria-haspopup="dialog" title="ポケモンを追加">＋<span class="opLabel"> 追加</span></button></span></div>
 <div id="results">
+<div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
 <details id="coverage">
 <summary>育成資源　<strong id="coverageValue"></strong></summary>
 <p>メインスキルのたね、サブスキルのたね、ゆめのかけらのほか、手持ちや設定に応じてアメとゆめのかたまりを数えます。同じ系統のアメは1項目です。確認した0個も含みます。</p>
@@ -46,9 +47,6 @@
 <button id="reviewResources">資源を確認する</button>
 </details>
 <details id="leaders"><summary>育成・メイン種・サブ種の優先候補</summary><div id="cards" class="line"></div></details>
-<div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option><option value="dex">図鑑番号順</option><option value="level">レベル順</option><option value="name">名前順</option></select><button id="sortDir" type="button" onclick="toggleSortDir()" aria-label="昇順／降順の切り替え（現在：降順）" title="昇順／降順の切り替え（現在：降順）">▼</button><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
-<div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
-<details><summary>一覧を出力</summary><button onclick="save()">CSV出力</button> <button onclick="save(true)">TSV出力</button></details>
 <details id="allocation"><summary>手持ち資源の配分案を試す</summary><p>一覧の上から順に、各系統1匹まで配分します。絞り込みや並べ替えで候補を変更できます。</p><div class="line" id="boostCapControl"><label>ブースト使用上限 <input id="boostCap" type="number" min="0" max="3500" step="1"> 個</label><input id="boostCapRange" type="range" min="0" max="0" step="10" aria-label="ブースト使用上限（スライダー）"><button type="button" id="boostCapReset">設定枠に戻す</button></div><p class="note">この上限は配分案だけに適用し、自動保存します。個体詳細と短期点には種類と日数で決まる設定枠を使います。</p>
 <details class="explainMore"><summary>配分とブーストの計算方法</summary>
 <p>長期目標に届かない場合は、予算内で上げられる最高Lvまで育てます。低Lvから先にブーストを使い、残りは通常育成です。</p>
@@ -283,9 +281,27 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <p>ボックスと在庫はこのブラウザに保存します。ファイルの移動やブラウザの変更に備える控えは、「設定」→「保存・読み込み」の完全バックアップで保存してください。旧形式（TXT・CSV・TSV）の読み込みは引き続き使えますが、個体別指定や編成は含まれません。</p>
 <p>お問い合わせ・ご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> へ。公開の投稿には個人情報やボックスデータを載せないでください。</p>
 </dialog>
+<dialog id="filterDialog" aria-labelledby="filterTitle">
+<div class="line"><h2 id="filterTitle">検索・絞り込み</h2><button id="filterDialogClose" type="button" aria-label="閉じる">×</button></div>
+<label class="filterKeyword">キーワード<input id="q" placeholder="名前・食材・技・サブスキル"></label>
+<h3>評価時のタイプ <small>複数選択可</small></h3>
+<p class="muted">「進化させない」個体は今のタイプで絞り込みます。</p>
+<div id="typeFilters" role="group" aria-label="評価時のタイプ"></div>
+<h3>とくい</h3>
+<div id="specialtyFilters" role="group" aria-label="とくい"></div>
+<select id="d" hidden aria-hidden="true" tabindex="-1"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select>
+<label class="columns"><input id="allColumns" type="checkbox">全列を表示</label>
+<div class="line filterActions"><button id="boxFilterClear" type="button">条件をクリア</button><button id="filterApply" type="button" class="primary"></button></div>
+</dialog>
 <dialog id="settings" aria-labelledby="settingsTitle">
 <button style="float:right" onclick="$('settings').close()">閉じる</button>
 <h2 id="settingsTitle">設定</h2>
+<details id="listExport" open><summary>ボックス一覧を出力</summary>
+<p><b id="exportCount"></b>　<span id="exportSortLabel"></span></p>
+<p>ボックスで絞り込んだ結果を、今の並び順で書き出します。</p>
+<div class="transferActions"><button id="exportCsv" onclick="save()">CSVで保存</button><button id="exportTsv" onclick="save(true)">TSVで保存</button></div>
+<p id="exportListNote" role="status"></p>
+</details>
 <details id="transfer" open><summary>保存・読み込み</summary>
 <h3>JSONで書き出す内容</h3>
 <p>含める内容を選んでください。開くたびにすべて選択された状態に戻ります。端末やブラウザの変更に備える控えは、すべて選んだ完全バックアップを使ってください。</p>
@@ -399,8 +415,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0160"></script>
-<script src="./announcements.js?v=0160"></script>
+<script src="./app.js?v=0170"></script>
+<script src="./announcements.js?v=0170"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
