@@ -28,7 +28,6 @@ function tune() {
     energy: read('energy', 0.45, 0.45, 1),
     pity: read('pity', 144000, 0, 144000),
     cb: $('camp').checked,
-    focus: +$('field').value,
     bb: read('buff', 0, 0, 4) | 0,
     gold: $('goldPlan').checked,
     level: $('horizon').value,
@@ -751,25 +750,52 @@ let name = (p) => esc(p.nick || p.orig),
   familyName = (p) => '<span class="familyName">' + candyDot(p.fam) + '<span>' + name(p) + '</span></span>',
   dest = (p) => p.orig + (p.steps ? ' → ' + p.name : p.keepForm ? '（進化なし）' : ''),
   job = (p) => (p.food ? p.target : p.berry ? p.b : p.r)
-groups.forEach((x, i) => $('field').add(new Option(x + '重視', i)))
-
 let ext = '',
   currentExt = ''
 function settings() {
-  let ex = num('ex'),
-    weight = ex ? Math.min(100, num('weight')) / 100 : 0,
-    fav = ['mainB', 'sub1', 'sub2'].map((k) => $(k).value),
-    multi = num('mode')
-  for (const id of ['mainB','sub1','sub2']) $(id+'Mark').innerHTML = itemDot($(id).value)
-  let valid = fav.every(Boolean) && new Set(fav).size === 3 && (ex !== 2 || berries.indexOf(fav[0]) < 3)
+  // 島の週割り振り（#13）を採点シナリオへ一般化する。各シナリオは
+  // 重み（割り振り比率）・好物集合・時間補正を持ち、fit・日量・
+  // 競合はこの加重平均で計算する。未割り振りはワカクサ通常
+  // （週替わり好物の中立な島）だけのシナリオとして扱い、
+  // 従来の均等評価と一致させる。
+  const weeks = fieldPlanWeeks()
+  const total = weeks.reduce((sum, w) => sum + w, 0)
+  const warnings = []
+  const scenarios = total
+    ? fieldDefs.flatMap((def, i) => {
+        if (!(weeks[i] > 0)) return []
+        let fav = def.berries || null
+        if (def.ex) {
+          const values = fieldFavIds(def.id).map(id => $(id).value)
+          const valid = values.every(Boolean) &&
+            new Set(values).size === 3 &&
+            (!def.mainBerries || def.mainBerries.includes(values[0]))
+          if (values.some(Boolean) && !valid)
+            warnings.push(def.name +
+              'の好物は異なる3種を指定' +
+              (def.mainBerries
+                ? '（メインは' +
+                  def.mainBerries.map(b => b.slice(0, -2)).join('・') + '）'
+                : '') + '。時間補正は保留中。')
+          fav = valid ? values : []
+        }
+        return [{ def, weight: weeks[i] / total, fav }]
+      })
+    : [{ def: fieldDefs[0], weight: 1, fav: null }]
+  const multi = num('mode')
   cfg = {
-    ex,
-    weight,
-    fav: valid ? fav : [],
-    warn:
-      ex && fav.some(Boolean) && !valid
-        ? '好物は異なる3種を指定（シアンのメインはオレン・シーヤ・モモン）。時間補正は保留中。'
-        : '',
+    scenarios,
+    // EX分だけの重みと好物の和集合。競合など従来EX比率で
+    // 表していた補正の一般化に使う。
+    exWeight: scenarios.reduce((sum, x) => sum + (x.def.ex ? x.weight : 0), 0),
+    favUnion: [...new Set(scenarios.flatMap(x =>
+      x.def.ex && x.fav ? x.fav : []))],
+    planText: total
+      ? fieldDefs.flatMap((def, i) => weeks[i] > 0
+          ? [def.name + (Math.round(weeks[i] * 100) / 100) + '週'] : [])
+          .join('・')
+      : '未割り振り（均等）',
+    warn: warnings.join(' '),
     multi,
     limit: Math.min(7, Math.max(1, num('days'))) * (multi === 5 ? 500 : multi === 4 ? 50 : 0),
     use: num('use'),
@@ -781,9 +807,15 @@ function settings() {
   syncBoostCap()
   syncBoostQuick()
 }
-for (let [i, id] of ['mainB', 'sub1', 'sub2'].entries()) {
-  $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
-  berries.forEach((b, j) => $(id).add(new Option(b + ' / ' + types[j], b)))
+// EX島の好物選択肢。シアンEXのメインはシアンの好物3種だけ
+// （fieldDefs の mainBerries が正）。
+for (const def of fieldDefs.filter(def => def.ex)) {
+  fieldFavIds(def.id).forEach((id, i) => {
+    $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
+    const options = i === 0 && def.mainBerries ? def.mainBerries : berries
+    options.forEach(b => $(id).add(new Option(
+      b + ' / ' + types[berries.indexOf(b)], b)))
+  })
 }
 async function decodeFile(f) {
   let buf = await f.arrayBuffer()
@@ -882,14 +914,14 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
     if (picks[i] === pickKey(p) && picks[i]) p.pick = picks[i]
     else if (p.berry && berries.includes(picks[i])) p.pick = p.b
   })
-  all = rank(rows, num('g'), num('z'), +$('field').value)
+  all = rank(rows, num('g'), num('z'))
   const berryRule = readPolicies().berry
   for (const p of all) if (p.berry) p.selection = selectionResult(p,berryRule)
   populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
   // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
-  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : ''))
+  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　島 ' + cfg.planText + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
@@ -1278,10 +1310,9 @@ function report() {
     cfg.warn ||
     '鍋 ' +
       cfg.pot +
-      '　／　EX ' +
-      Math.round(cfg.weight * 100) +
-      '% ' +
-      (cfg.fav.length ? '週の好物指定' : 'タイプ分散のみ') +
+      '　／　島 ' +
+      cfg.planText +
+      (cfg.favUnion.length ? '（好物指定）' : '') +
       '　／　ブースト枠 ' +
       cfg.limit +
       ' 個' +
@@ -1309,13 +1340,13 @@ function evolutions(p) {
           p.i,
           false, p.levelLimit,
         )
-        rank([...all.filter((y) => y !== p).map((y) => ({ ...y })), x], num('g'), num('z'), +$('field').value)
+        rank([...all.filter((y) => y !== p).map((y) => ({ ...y })), x], num('g'), num('z'))
         return {
           x,
           value: score(
             0.55 * x.gap +
               0.45 * x.q +
-              40 * (1 / x.time - 1) * cfg.weight -
+              40 * (1 / x.time - 1) * cfg.exWeight -
               (x.r === '食材補助' ? summary.coverage * 25 : 0),
           ),
         }
@@ -1587,13 +1618,8 @@ initPolicies()
 for (let k of [
   'g',
   'z',
-  'field',
+  ...settingGroups.field.split(' '),
   'evo',
-  'weight',
-  'ex',
-  'mainB',
-  'sub1',
-  'sub2',
   'pot',
   'plus',
   'camp',
@@ -1622,7 +1648,7 @@ const tips = [
   '手動指定を先に確保し、自動枠は上から順に埋めます。他の指定枠と同じ個体や同時に編成できない特別なポケモンは候補から外れます。自動枠は再選出されます。',
   'きのみ系はきのみ得意、オール、きのみ技、または育成上限までにきのみの数Sがあるスキル得意です。複数の役割がある場合は役割を後から変更できます。',
   '回収なしの時間帯は途中でタップせず終了時にまとめて回収します。両方ともなしなら24時間の最後に1回です。所持上限0は無制限のため、主にスキルのストックに影響します。',
-  '3つの好物を指定すると、通常とEXの比率に応じておてつだい時間と競合を補正します。未指定ならタイプ分散だけを評価します。',
+  '月4週のうちどの島に何週行くかを割り振ると、その比率で好物・おてつだい時間・競合を加重します。EX島では好物3種も指定できます（シアンEXのメインはシアンの好物3種だけ）。未割り振りなら全ての島を均等に評価します。',
   '鍋に入る料理のうち、基礎エナジー上位3品をジャンル別に選び、必要数から需要を計算します。',
   '各行は1匹だけに使った試算です。複数匹で共有する場合は配分案をご覧ください。',
   '育成上限時に1日に集める主食材を、食材別の基準と比較。90%を超える部分は100点に近づくほど緩やかに加点します。',

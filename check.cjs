@@ -62,7 +62,7 @@ const document = {
      attr(o[0], 'value') ?? o[0].replace(/<[^>]+>/g, ''))
     assert.equal(values.join('\n'), [...spec.options].join('\n'), id)
    }
-   // 動的生成（field/mainB/sub1/sub2）は既定値が先頭選択肢であることだけ見る。
+   // 動的生成（EX島の好物）は既定値が先頭選択肢であることだけ見る。
    assert.equal(spec.default, spec.options ? spec.options[0] : spec.default, id)
   } else {
    assert(tag.includes('type="number"'), id)
@@ -74,7 +74,10 @@ const document = {
     assert.equal(Number(attr(tag, 'min')), spec.min, id)
     assert.equal(attr(tag, 'max') === undefined ? undefined : Number(attr(tag, 'max')),
      spec.max, id)
-    assert.equal(Number(attr(tag, 'step') || 1), spec.step, id)
+    // 週割り振りは操作刻み0.5週、検証刻み0.01週（従来のEX比率
+    // からの変換で0.04刻みになるため）。それ以外は一致させる。
+    assert.equal(Number(attr(tag, 'step') || 1),
+     id.startsWith('weeks-') ? 0.5 : spec.step, id)
     assert.equal(attr(tag, 'value'), spec.default, id)
    }
   }
@@ -263,9 +266,16 @@ assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
 assert(rankReason({...tyrunt,missingBerry:false}).includes('オボンのみ'))
 assert(rankReason({...tyrunt,L:70}).includes('上限'))
 assert(rankReason({...all.find(p=>p.id===52),peers:[]}).includes('ゆめのかけら'))
+// 従来条件（均等／ワカクサEX比率50%／シアンEX比率50%、好物は
+// シアンの3種）を週割り振りで表す。変換後の順位再現をハッシュで固定する。
 for(const mode of [0,1,2]){
- $('ex').value=mode;$('mainB').value=berries[0];$('sub1').value=berries[1];$('sub2').value=berries[2]
+ for(const def of fieldDefs) $(fieldWeekId(def.id)).value='0'
+ for(const def of fieldDefs.filter(d=>d.ex))
+  fieldFavIds(def.id).forEach((id,i)=>$(id).value=berries[i])
+ if(mode){ $('weeks-wakakusa').value='2'
+  $(mode===1?'weeks-wakakusa-ex':'weeks-cyan-ex').value='2' }
  $('shards').value='';$('g').value=3;$('z').value=2;refresh()
+ assert(Math.abs(cfg.scenarios.reduce((sum,x)=>sum+x.weight,0)-1)<1e-9)
  const results=all.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.goal,p.q,p.choices.map(x=>[x.c,x.h])])
  assert.equal(digest(JSON.stringify(results)),supplyHashes[mode])
  for(const p of all){
@@ -275,11 +285,34 @@ for(const mode of [0,1,2]){
  }
  // 旧条件で共通計算部分だけを独立して検査。アプリには切替機能を持たせない。
  opt.quick=.44
- const base=rank(unpack(testBox.join('\n'),true,'txt',{},keepOld).rows,3,2,+$('field').value)
+ const base=rank(unpack(testBox.join('\n'),true,'txt',{},keepOld).rows,3,2)
  const shared=base.map(p=>[p.id,p.f,p.lv,p.gold,p.silver,p.short,p.long,p.time,p.choices.map(x=>[x.c,x.h])])
  assert.equal(digest(JSON.stringify(shared)),expectedHashes[mode])
 }
-$('ex').value=0
+for(const def of fieldDefs) $(fieldWeekId(def.id)).value='0'
+refresh()
+// 週割り振りの計算例（#13）：重み合計は常に1で、単独・複数・
+// 未割り振りで fit が希釈される。power系で好物島だけに割り振ると
+// 1.14、2島に分けると好物側0.965・外側0.79、未割り振りは中立1。
+{
+ const power=all.find(p=>p.power)
+ const fitFor=(weeks)=>{
+  for(const def of fieldDefs) $(fieldWeekId(def.id)).value=weeks[def.id]||'0'
+  refresh()
+  assert(Math.abs(cfg.scenarios.reduce((sum,x)=>sum+x.weight,0)-1)<1e-9)
+  return all.find(p=>p.i===power.i).detail.fit
+ }
+ const own=fieldDefs[power.field+1].id
+ const other=fieldDefs.find(d=>!d.ex&&d.berries&&d.id!==own).id
+ assert(Math.abs(fitFor({[own]:'4'})-1.14)<1e-9)
+ assert(Math.abs(fitFor({[own]:'2',[other]:'2'})-0.965)<1e-9)
+ assert(Math.abs(fitFor({[other]:'4'})-0.79)<1e-9)
+ assert(Math.abs(fitFor({})-1)<1e-9)
+ // 合計が4週でなくても比率で正規化する。
+ assert(Math.abs(fitFor({[own]:'1',[other]:'1'})-0.965)<1e-9)
+ for(const def of fieldDefs) $(fieldWeekId(def.id)).value='0'
+ refresh()
+}
 const header11='ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3'
 const bear11=(pat,l)=>'キテルグマ,'+l+',1,てれや,'+Array.from(pat,k=>({A:'ワカクサコーン',B:'マメミート',C:'とくせんエッグ'})[k]).join(',')
 function try11(...entries){
@@ -650,21 +683,64 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  assert(!validFieldUnlock({version:2,unlocked:['wakakusa']}))
  // 型違い・範囲外・刻み違い・欠落・余分は全体拒否。
  const badValues=[
-  v=>{v.weight='101'}, v=>{v.weight=50}, v=>{v.camp='true'},
+  v=>{v['weeks-cyan']='4.5'}, v=>{v['weeks-cyan']=2},
+  v=>{v['weeks-cyan']='1.234'}, v=>{v.camp='true'},
   v=>{v.gather='2.3'}, v=>{v.pot='0'}, v=>{v.days='8'},
-  v=>{delete v.pot}, v=>{v.unknown='1'}, v=>{v.field='6'},
-  v=>{v.mainB='存在しないのみ'}, v=>{v.boostCap=123},
+  v=>{delete v.pot}, v=>{v.unknown='1'}, v=>{delete v['weeks-cyan']},
+  v=>{v['fav-cyan-ex-main']=berries[3]}, // シアンEXのメインはシアンの3種だけ
+  v=>{v['fav-wakakusa-ex-main']='存在しないのみ'},
+  v=>{v.boostCap=123},
   v=>{v.strictShards='yes'}, v=>{v.energy='.5'},
+  v=>{v.field='3'}, // 従来項目と週割り振りの混在は拒否
  ]
  for(const mutate of badValues){
   const data=clone(current); mutate(data.values)
   assert(!validTransfer(data),JSON.stringify(data.values))
  }
  // 境界と空欄・0は受け付ける。
- for(const [id,value] of [['weight','0'],['weight','100'],['gather','2.25'],
-   ['capInv','0'],['boostCap',''],['boostCap','0'],['field','5'],
-   ['mainB',berries[0]],['mainB','']])
+ for(const [id,value] of [['weeks-cyan','0'],['weeks-cyan','4'],
+   ['weeks-cyan','1.32'],['gather','2.25'],
+   ['capInv','0'],['boostCap',''],['boostCap','0'],
+   ['fav-cyan-ex-main',berries[0]],['fav-cyan-ex-main',''],
+   ['fav-wakakusa-ex-main',berries[3]]])
   assert(validSetting(id,value),id+'='+value)
+ // 従来のフィールド指定（旧形式）は検証を通し、週割り振りへ
+ // 決定的に変換する（#13）。変換後の値は現行形式として通る。
+ {
+  const legacyValues=(field,ex,weight)=>{
+   const values=clone(current.values)
+   for(const id of fieldPlanIds) delete values[id]
+   Object.assign(values,{field,ex,weight,
+    mainB:berries[0],sub1:berries[1],sub2:berries[2]})
+   return values
+  }
+  const lapis=legacyValues('3','2','50')
+  assert(validSettingValues(lapis,catalog))
+  const converted=migrateSettingValues(lapis)
+  assert.equal(converted['weeks-lapis'],'2')
+  assert.equal(converted['weeks-cyan-ex'],'2')
+  assert.equal(converted['fav-cyan-ex-main'],berries[0])
+  assert(!legacySettingIds.some(id=>Object.hasOwn(converted,id)))
+  assert(validSettingValues(converted,catalog))
+  assert.deepEqual(migrateSettingValues(converted),converted)
+  // 均等＋通常のみは全て0（中立）で従来順位を再現する。
+  const neutral=migrateSettingValues(legacyValues('-1','0','50'))
+  assert(fieldDefs.every(def=>neutral[fieldWeekId(def.id)]==='0'))
+  // 単独重視はその島4週、EX比率の端数は週数にそのまま出る。
+  assert.equal(migrateSettingValues(legacyValues('0','0','50'))['weeks-cyan'],'4')
+  const third=migrateSettingValues(legacyValues('-1','1','33'))
+  assert.equal(third['weeks-wakakusa-ex'],'1.32')
+  assert.equal(third['weeks-wakakusa'],'2.68')
+  // 旧形式の不正値・欠落は全体拒否。
+  for(const mutate of [v=>{v.field='6'},v=>{v.weight='101'},
+      v=>{delete v.mainB},v=>{v.mainB='存在しないのみ'}]){
+   const values=legacyValues('3','2','50'); mutate(values)
+   assert(!validSettingValues(values,catalog))
+  }
+  // 設定JSON・完全バックアップの旧形式も同じ変換を通る。
+  const legacyTransfer=clone(current); legacyTransfer.values=lapis
+  assert(validTransfer(legacyTransfer))
+ }
  // 方針・役割・解放状況・資源の検出。
  const badData=[
   d=>{d.policies.berry.pop()}, d=>{d.policies.food[0]=999},

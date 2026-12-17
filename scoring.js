@@ -229,6 +229,18 @@ function expected(n, p, slots) {
 const natureTime = t => t >= 13 && t <= 16 ? 0.9 : [5, 9, 17, 21].includes(t) ? 1.075 : 1
 const speedTime = (has, bonuses) =>
   Math.max(0.65, 1 - 0.14 * has(7) - 0.07 * has(13) - 0.05 * Math.min(5, bonuses))
+// 島シナリオ（#13）。cfg.scenarios は週割り振りから作る
+// {def, weight, fav} の列で、重みの合計は1。fav は好物きのみの
+// 配列で、ワカクサ通常（週替わり好物）と好物未指定・不正なEXは
+// null / 空として中立に扱う。
+const scenarioFav = (scenario, p) =>
+  !!scenario.fav?.includes(p.b)
+function scenarioTime(scenario, p) {
+  if (!scenario.def.ex || !scenario.fav?.length) return 1
+  const i = scenario.fav.indexOf(p.b)
+  return i === 0 ? scenario.def.time.main
+    : i > 0 ? scenario.def.time.sub : scenario.def.time.other
+}
 function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
   let [fi, sk, counts, bn, random] = rates[p.name],
     a = p.active(l),
@@ -296,11 +308,11 @@ function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
     eligible = 0,
     be = 0,
     berriesCount = 0
-  for (let ex of [0, 1]) {
-    let weight = ex ? cfg.weight : 1 - cfg.weight
+  for (const scenario of cfg.scenarios) {
+    let weight = scenario.weight
     if (!weight) continue
-    let seconds = time * (ex ? p.time : 1),
-      fav = ex ? cfg.fav.includes(p.b) : opt.focus === p.field
+    let seconds = time * scenarioTime(scenario, p),
+      fav = scenarioFav(scenario, p)
     let windows = (hours, every) => {
       let full = Math.floor(hours / every),
         rem = hours - full * every
@@ -348,8 +360,9 @@ function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
     burst = (p.s === 'ばけのかわ' ? [8, 10, 15, 17, 19, 21] : [11, 14, 21, 24, 27, 30])[j] * triggers
     allies = [1, 2, 2, 3, 4, 5][j] * triggers
   }
-  let value =
-    energy * (1 + (opt.focus === p.field ? 1 - cfg.weight : 0) + (cfg.fav.includes(p.b) ? cfg.weight : 0))
+  let value = energy * (1 + cfg.scenarios.reduce(
+    (sum, scenario) => sum + (scenarioFav(scenario, p) ? scenario.weight : 0),
+    0))
   return {
     p,
     l,
@@ -422,19 +435,13 @@ function teamEval(line) {
   }
   return { d, total }
 }
+// EX分だけの時間補正の加重平均。EX割り振りが無ければ1。
+// 従来の単一EX指定では従来の補正値と一致する。
 function fieldTime(p) {
-  let i = cfg.fav.indexOf(p.b)
-  return cfg.ex === 0 || !cfg.fav.length
-    ? 1
-    : i === 0
-      ? cfg.ex === 1
-        ? 0.9
-        : 0.8
-      : i > 0
-        ? 1
-        : cfg.ex === 1
-          ? 1.15
-          : 1.35
+  if (!cfg.exWeight) return 1
+  return cfg.scenarios.reduce((sum, scenario) =>
+    sum + (scenario.def.ex
+      ? scenario.weight * scenarioTime(scenario, p) : 0), 0) / cfg.exWeight
 }
 function compatible(p, r) {
   const slots = p.ceiling < 30 ? 1 : p.ceiling < 60 ? 2 : 3
@@ -505,32 +512,26 @@ function setup(a) {
     x.unit += (inventory[x.kind + 'M'] || 0) * 25
     x.univ = inventory.ばんのうS * 3 + inventory.ばんのうM * 20 + inventory.ばんのうL * 100
     x.total = x.have == null ? null : x.have + (cfg.use >= 1 ? x.unit : 0) + (cfg.use >= 2 ? x.univ : 0)
-    x.ex = cfg.fav.indexOf(x.b)
-    x.time =
-      cfg.ex === 0 || !cfg.fav.length
-        ? 1
-        : x.ex === 0
-          ? cfg.ex === 1
-            ? 0.9
-            : 0.8
-          : x.ex > 0
-            ? 1
-            : cfg.ex === 1
-              ? 1.15
-              : 1.35
+    x.time = fieldTime(x)
     x.production = x.food ? supply(x, Math.min(60,x.ceiling)) : 0
     if (x.food && x.good && x.L >= 60 && x.now >= opt.goal) (ready[x.target] ??= []).push(x)
   }
   summary = { menu, ready, usage, high, coverage: foodList.filter((k) => ready[k]).length / foodList.length }
 }
-function rank(all, g, z, focus) {
+function rank(all, g, z) {
   setup(all)
   for (let p of all) {
     let { food, berry, power, r, q, L, ss, good, S, need } = p
     let rivals = all.filter((x) => x !== p),
-      e = cfg.weight,
-      normal = focus < 0 ? 1 : p.field === focus ? (power ? 1.14 : 1.02) : power ? 0.79 : 1
-    let fit = normal * (1 - e) + e / p.time
+      e = cfg.exWeight
+    // fit はシナリオ加重平均。通常島では好物かどうかで、
+    // EX島では時間補正の逆数で評価する。ワカクサ通常は中立。
+    let fit = cfg.scenarios.reduce((sum, scenario) => sum +
+      scenario.weight * (scenario.def.ex
+        ? 1 / scenarioTime(scenario, p)
+        : !scenario.fav ? 1
+        : scenarioFav(scenario, p) ? (power ? 1.14 : 1.02)
+        : power ? 0.79 : 1), 0)
     let baseReady = (summary.ready[p.target] || []).filter((x) => x !== p),
       old = Math.max(0, ...baseReady.map((x) => x.production))
     let better = old ? Math.max(0, Math.min(1, (p.production / old - 1) * 3)) : 0
@@ -573,7 +574,7 @@ function rank(all, g, z, focus) {
         .filter(
           (x) =>
             (x.power || (!x.food && x.active(x.L).includes(0))) &&
-            (x.field === p.field || x.b === p.b || (cfg.fav.includes(p.b) && cfg.fav.includes(x.b))),
+            (x.field === p.field || x.b === p.b || (cfg.favUnion.includes(p.b) && cfg.favUnion.includes(x.b))),
         )
         .sort((a, b) => strength(b) - strength(a))
       let same = peers.filter((x) => x.b === p.b),
@@ -584,7 +585,7 @@ function rank(all, g, z, focus) {
               (x.b === p.b
                 ? 1
                 : (1 - e) * 0.36 * Number(x.field === p.field) +
-                  e * 0.16 * Number(cfg.fav.includes(x.b) && cfg.fav.includes(p.b))),
+                  e * 0.16 * Number(cfg.favUnion.includes(x.b) && cfg.favUnion.includes(p.b))),
           0,
         )
       gap = 100 / (1 + pressure * 1.65)

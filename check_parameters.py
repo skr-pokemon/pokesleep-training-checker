@@ -30,8 +30,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     p.click("#paramsTab")
     p.fill("#pot","69")
     p.check("#camp")
-    p.select_option("#ex","1")
-    p.fill("#weight","80")
+    p.fill("#weeks-lapis","2")
+    p.fill("#weeks-cyan-ex","2")
     p.select_option("#mode","4")
     p.fill("#days","2")
     p.fill("#g","3")
@@ -58,7 +58,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     p.click("#paramsTab")
     assert p.evaluate("$('paramsPanel').scrollWidth <= $('paramsPanel').clientWidth")
     p.evaluate("resetParameters('cooking')")
-    assert p.input_value("#pot") == defaults["pot"] and p.input_value("#weight") == "80"
+    assert p.input_value("#pot") == defaults["pot"] and p.input_value("#weeks-lapis") == "2"
     p.fill("#pot","69")
     p.check("#camp")
     assert not errors, errors
@@ -385,6 +385,53 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert q.evaluate("exportSettings().fields.unlocked") == ["wakakusa", "cyan", "cyan-ex"]
     assert not qerrors, qerrors
     print("PASS field unlock storage, transfer and reset")
+    # #13 週割り振り：合計表示、未解放警告、EX好物の出し分けと
+    # シアンEXメインの候補制限、保存・復元、旧形式JSONの変換、
+    # 標準に戻すで全て0（解放状況は残る）。
+    q.evaluate("$('settings').close()")
+    assert "未割り振り" in q.inner_text("#fieldPlanTotal")
+    assert q.inner_text("#fieldPlanWarn") == ""
+    assert not q.is_visible("#favOptions-cyan-ex")
+    q.fill("#weeks-lapis","2")
+    q.fill("#weeks-cyan-ex","2")
+    assert "合計 4 週" in q.inner_text("#fieldPlanTotal")
+    assert "ラピス" in q.inner_text("#fieldPlanWarn")  # 未解放は警告のみ
+    assert q.is_visible("#favOptions-cyan-ex")
+    main_options = q.evaluate(
+        "[...$('fav-cyan-ex-main').options].map(o=>o.value)")
+    assert main_options == ["", "オレンのみ", "シーヤのみ", "モモンのみ"], main_options
+    q.select_option("#fav-cyan-ex-main", "オレンのみ")
+    q.select_option("#fav-cyan-ex-sub1", "ヒメリのみ")
+    q.select_option("#fav-cyan-ex-sub2", "キーのみ")
+    q.reload()
+    q.click("#paramsTab")
+    assert q.input_value("#weeks-lapis") == "2"
+    assert q.input_value("#fav-cyan-ex-main") == "オレンのみ"
+    assert "ラピス2週・シアンEX2週" in q.inner_text("#boxConditions")
+    # 旧形式の設定JSON（従来項目）は週割り振りへ変換して復元する。
+    legacy_plan = q.evaluate("exportSettings()")
+    for key in [k for k in legacy_plan["values"]
+                if k.startswith(("weeks-", "fav-"))]:
+        del legacy_plan["values"][key]
+    legacy_plan["values"].update({
+        "field": "3", "ex": "2", "weight": "50",
+        "mainB": "シーヤのみ", "sub1": "ヒメリのみ", "sub2": "キーのみ"})
+    q.fill("#weeks-lapis", "0")
+    q.fill("#weeks-cyan-ex", "0")
+    q.evaluate("openSettings()")
+    q.once("dialog", lambda d: d.accept())
+    q.fill("#transferText", json.dumps(legacy_plan))
+    q.evaluate("restoreTransfer()")
+    assert q.input_value("#weeks-lapis") == "2"
+    assert q.input_value("#weeks-cyan-ex") == "2"
+    assert q.input_value("#fav-cyan-ex-main") == "シーヤのみ"
+    q.evaluate("$('settings').close()")
+    q.evaluate("resetParameters('field')")
+    assert q.input_value("#weeks-lapis") == "0"
+    assert q.input_value("#weeks-cyan-ex") == "0"
+    assert q.is_checked("#unlock-cyan")  # 解放状況は消えない
+    assert not qerrors, qerrors
+    print("PASS field week allocation, warning and legacy conversion")
     # #29 かけら予算厳守：既定オン、保存・復元、旧形式JSONはオン、
     # 不正な型は全体拒否、spending初期化で既定オンに戻る。
     q.evaluate("$('settings').close()")

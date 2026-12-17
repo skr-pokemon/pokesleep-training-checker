@@ -28,13 +28,36 @@ function schemaVersionState(data, current) {
 //   boostCap '' は未設定（設定枠そのまま）、0 は上限0（ブースト不使用）。
 //   capInv 0 は無制限。ゆめのかけら（shards）は設定項目ではなく資源側で、
 //   空欄＝無制限、0＝予算なし。
+// 島の週割り振り（#13）。島の定義は species.js の fieldDefs が正で、
+// ここでは入力欄の仕様だけを島ごとに組み立てる。schema.js 単体で
+// 読む試験用に、定義が無い場合は識別子の一覧で代替する。
+// 週数は月4週のうち何週行くかで、合計が4でなくても重みは比率で
+// 正規化する。全て0は従来の均等評価と同じ中立扱い。刻みは検証上
+// 0.01（従来のEX比率からの変換で0.04刻みになるため）で、
+// 入力欄の操作刻みは0.5週。
+const schemaFieldDefs = typeof fieldDefs !== 'undefined' ? fieldDefs : [
+  { id: 'wakakusa', ex: false }, { id: 'cyan', ex: false },
+  { id: 'taupe', ex: false }, { id: 'snowdrop', ex: false },
+  { id: 'lapis', ex: false }, { id: 'old-gold', ex: false },
+  { id: 'amber', ex: false }, { id: 'wakakusa-ex', ex: true },
+  { id: 'cyan-ex', ex: true, mainBerries: true },
+]
+const fieldPlanIds = schemaFieldDefs.flatMap(def => [
+  'weeks-' + def.id,
+  ...(def.ex ? ['main', 'sub1', 'sub2'].map(k => 'fav-' + def.id + '-' + k)
+    : []),
+])
 const settingSpecs = {
-  field: { type: 'select', optionsFrom: 'field', default: '-1' },
-  ex: { type: 'select', options: ['0', '1', '2'], default: '0' },
-  weight: { type: 'number', min: 0, max: 100, step: 1, default: '50' },
-  mainB: { type: 'select', optionsFrom: 'berry', default: '' },
-  sub1: { type: 'select', optionsFrom: 'berry', default: '' },
-  sub2: { type: 'select', optionsFrom: 'berry', default: '' },
+  ...Object.fromEntries(schemaFieldDefs.flatMap(def => [
+    ['weeks-' + def.id,
+      { type: 'number', min: 0, max: 4, step: 0.01, default: '0' }],
+    ...(def.ex ? ['main', 'sub1', 'sub2'].map(k => [
+      'fav-' + def.id + '-' + k,
+      { type: 'select', default: '',
+        optionsFrom: k === 'main' && def.mainBerries
+          ? 'mainBerry-' + def.id : 'berry' },
+    ]) : []),
+  ])),
   pot: { type: 'number', min: 1, step: 1, default: '30' },
   plus: { type: 'number', min: 0, step: 1, default: '0' },
   camp: { type: 'checkbox', default: false },
@@ -71,6 +94,18 @@ const settingSpecs = {
   weakW: { type: 'number', min: 0, max: 100, step: 1, default: '63' },
 }
 const settingSpecIds = Object.keys(settingSpecs)
+// 従来のフィールド指定（#13で廃止）。既存保存・旧設定JSON・
+// 旧完全バックアップの読み込み検証と、週割り振りへの変換だけに使う。
+// 新しい書き出しには現れない。
+const legacySettingSpecs = {
+  field: { type: 'select', optionsFrom: 'field', default: '-1' },
+  ex: { type: 'select', options: ['0', '1', '2'], default: '0' },
+  weight: { type: 'number', min: 0, max: 100, step: 1, default: '50' },
+  mainB: { type: 'select', optionsFrom: 'berry', default: '' },
+  sub1: { type: 'select', optionsFrom: 'berry', default: '' },
+  sub2: { type: 'select', optionsFrom: 'berry', default: '' },
+}
+const legacySettingIds = Object.keys(legacySettingSpecs)
 
 // 設定項目の移行表。後から追加した項目は、旧形式（項目なし）を
 // ここに書いた値として読み込む。項目を追加するときは仕様表に1行と
@@ -83,18 +118,56 @@ const settingMigrations = [
 ]
 const optionalSettingIds = settingMigrations.map(m => m.id)
 
-// 旧形式の設定値を現行形式へ寄せる。項目なしの任意項目だけを補い、
-// 既にある値は変えない。入力は書き換えず新しいオブジェクトを返す。
+// 旧形式の設定値を現行形式へ寄せる。項目なしの任意項目を補い、
+// 従来のフィールド指定は週割り振りへ決定的に変換する（#13）。
+// 既にある現行項目の値は変えない。入力は書き換えず新しい
+// オブジェクトを返す。
+// 変換規則：EX比率 weight% の分をEX島へ、残りを通常側へ割り振る。
+// 通常側は重視フィールドがあればその島、均等ならワカクサ通常
+// （週替わり好物の中立な島）。EXなし・均等は全て0（中立）で、
+// 従来の順位をそのまま再現する。好物3種はEX島の指定へ引き継ぐ。
 function migrateSettingValues(values) {
   if (!schemaRecord(values)) return values
   const migrated = { ...values }
+  if (legacySettingIds.some(id => Object.hasOwn(migrated, id))) {
+    const focus = Number.isInteger(+migrated.field) &&
+      +migrated.field >= -1 && +migrated.field < 6 ? +migrated.field : -1
+    const ex = ['1', '2'].includes(migrated.ex) ? +migrated.ex : 0
+    const weight = Number.isFinite(+migrated.weight)
+      ? Math.min(100, Math.max(0, +migrated.weight)) : 50
+    const weeks = w => String(Math.round(w * 100) / 100)
+    for (const def of schemaFieldDefs) {
+      migrated['weeks-' + def.id] = '0'
+      if (def.ex)
+        for (const k of ['main', 'sub1', 'sub2'])
+          migrated['fav-' + def.id + '-' + k] = ''
+    }
+    if (ex) {
+      const exDef = schemaFieldDefs.filter(def => def.ex)[ex - 1]
+      const exWeeks = weight / 25
+      migrated['weeks-' + exDef.id] = weeks(exWeeks)
+      const normalId = focus < 0 ? 'wakakusa'
+        : schemaFieldDefs[focus + 1].id
+      migrated['weeks-' + normalId] = weeks(4 - exWeeks)
+      const fav = [migrated.mainB, migrated.sub1, migrated.sub2]
+      ;['main', 'sub1', 'sub2'].forEach((k, i) => {
+        migrated['fav-' + exDef.id + '-' + k] =
+          typeof fav[i] === 'string' ? fav[i] : ''
+      })
+    } else if (focus >= 0) {
+      migrated['weeks-' + schemaFieldDefs[focus + 1].id] = '4'
+    }
+    for (const id of legacySettingIds) delete migrated[id]
+  }
+  for (const id of fieldPlanIds)
+    if (!Object.hasOwn(migrated, id)) migrated[id] = settingSpecs[id].default
   for (const { id, absent } of settingMigrations)
     if (!Object.hasOwn(migrated, id)) migrated[id] = absent
   return migrated
 }
 
 function validSettingValue(id, value, catalog) {
-  const spec = settingSpecs[id]
+  const spec = settingSpecs[id] || legacySettingSpecs[id]
   if (!spec) return false
   if (spec.type === 'checkbox') return typeof value === 'boolean'
   if (typeof value !== 'string') return false
@@ -115,11 +188,22 @@ function validSettingValue(id, value, catalog) {
 
 // 設定値一式の検証。必須項目がそろい、余分な項目が無く、全項目が
 // 仕様に合うこと。任意項目（移行表にあるもの）は項目なしでもよい。
+// フィールド指定は現行の週割り振りか、従来項目一式（旧形式）の
+// どちらか一方だけを受け付け、混在は拒否する。旧形式は
+// migrateSettingValues で週割り振りへ変換してから適用する。
 function validSettingValues(values, catalog) {
   if (!schemaRecord(values)) return false
   const keys = Object.keys(values)
-  return keys.every(id => settingSpecIds.includes(id)) &&
-    settingSpecIds.every(id =>
+  const legacy = legacySettingIds.some(id => Object.hasOwn(values, id))
+  const current = fieldPlanIds.some(id => Object.hasOwn(values, id))
+  if (legacy === current) return false
+  const required = legacy
+    ? [...legacySettingIds,
+       ...settingSpecIds.filter(id => !fieldPlanIds.includes(id))]
+    : settingSpecIds
+  return keys.every(id =>
+      settingSpecIds.includes(id) || legacySettingIds.includes(id)) &&
+    required.every(id =>
       optionalSettingIds.includes(id) || Object.hasOwn(values, id)) &&
     keys.every(id => validSettingValue(id, values[id], catalog))
 }
