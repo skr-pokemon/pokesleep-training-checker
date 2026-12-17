@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0171">
+<link rel="stylesheet" href="./style.css?v=0173">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.1</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.3</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -35,7 +35,7 @@
 <a class="method scanLink" href="./status-reader/" onclick="$('addMethod').close()">スクショから入力</a>
 </dialog>
 <section>
-<div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span><span id="boostQuick" title="全体設定です。短期点・個体詳細・配分案すべてに反映され、パラメーターの育成資源と同期します"><label>全体のアメブースト <select id="modeQuick" aria-label="アメブーストの種類（全体設定）"><option value="1">使用しない</option><option value="4">ミニアメブースト</option><option value="5">ホリデー</option></select></label><label>使用日数 <select id="daysQuick" aria-label="アメブーストの使用日数（全体設定）"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option></select></label></span></div>
+<div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span><span class="muted" id="weightNote"></span><span id="boostQuick" title="全体設定です。短期点・個体詳細・配分案すべてに反映され、パラメーターの育成資源と同期します"><label>全体のアメブースト <select id="modeQuick" aria-label="アメブーストの種類（全体設定）"><option value="1">使用しない</option><option value="4">ミニアメブースト</option><option value="5">ホリデー</option></select></label><label>使用日数 <select id="daysQuick" aria-label="アメブーストの使用日数（全体設定）"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option></select></label></span></div>
 <p id="status" role="status"></p>
 <div class="line" id="boxToolbar"><b class="boxHeading">マイボックス <span id="count"></span></b><span id="filterState" role="status"></span><span class="toolbarOps"><button id="openFilter" type="button" aria-haspopup="dialog" aria-controls="filterDialog">⌕ <span class="opLabel">検索・絞り込み</span><span class="opLabelShort">検索</span></button><select id="sort" aria-label="並べ替え項目"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option><option value="dex">図鑑番号順</option><option value="level">レベル順</option><option value="name">名前順</option></select><button id="sortDir" type="button" onclick="toggleSortDir()" aria-label="昇順／降順の切り替え（現在：降順）" title="昇順／降順の切り替え（現在：降順）">▼</button><button id="addMon" type="button" onclick="$('addMethod').showModal()" aria-label="ポケモンを追加" aria-haspopup="dialog" title="ポケモンを追加">＋<span class="opLabel"> 追加</span></button></span></div>
 <div id="results">
@@ -56,6 +56,7 @@
 <details><summary>点数の見方・前提・参照資料</summary>
 <p>0〜100点は育成の判断用に設定した仮の重みです。成功率や実測エナジーではありません。絞り込み後も手持ち全体を比較母集団とします。上の3枠は表示対象の各部門の首位です。</p>
 <p>総合点の初期設定は短期30%・長期70%です。短期は今の資源でどれだけ伸びるか、長期は将来の働きとほかの手持ちで補えるかを評価します。メインスキルのたねとサブスキルのたねの優先度は別に計算します。</p>
+<p>点数は手持ち・資源・設定で決まる相対評価です。育成優先度を示すもので、個体そのものの価値ではありません。「何点以上なら育てる」という一律の基準はなく、同じ点数でも理由は個体ごとに違います。個体詳細の上部に全体順位と主な理由を表示するので、順位どおりに育てる必要はなく、推しや来週の島との相性など、自分の判断で順番を変えて構いません。育て終わった個体は優先度が下がって点数が低くなりますが、それは価値が低いという意味ではありません。</p>
 <p>食材得意は主食材の供給力と上位料理の材料を補う効果を評価します。「厳選・育成」で食材別の担当を、「パラメーター」で評価の詳細と厳選条件を確認できます。料理は基礎エナジー順で、レシピLv・追加投入は含みません。</p>
 <p>きのみは高Lvの同じ実と通常島の競合を考慮。島の週割り振りの比率で好物と競合を加重します。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。好物未指定なら時間補正なしでタイプの分散を優先します。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみで、進化に必要なアメは進化可能レベル到達行から育成コスト・短期評価・配分案に含みます（レベル条件のない進化は全行）。進化アイテム・つながりのヒモ・睡眠時間等の条件、現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。アメブーストは低Lvから先に使います。「かけら予算を超えたらブーストを打ち切る」がオン（初期値）なら、累計のゆめのかけらが予算に到達した時点でブーストを止め、以降は通常育成で計算します。オフならゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
@@ -415,8 +416,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0171"></script>
-<script src="./announcements.js?v=0171"></script>
+<script src="./app.js?v=0173"></script>
+<script src="./announcements.js?v=0173"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
