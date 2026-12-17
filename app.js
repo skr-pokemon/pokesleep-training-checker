@@ -909,17 +909,16 @@ const sortDefaultDir = (k) => (['i', 'dex', 'name'].includes(k) ? 'asc' : 'desc'
 let sortDirs = {}
 const sortDir = (k = $('sort').value) => sortDirs[k] || sortDefaultDir(k)
 function saveSort() {
-  try {
-    localStorage.setItem(store5 + ':sort', $('sort').value)
-    localStorage.setItem(store5 + ':sortDirs', JSON.stringify(sortDirs))
-  } catch {}
+  // 低重要度のため単一キー書き込みだけ通し、失敗は無言で画面内保持。
+  storageWrite(store5 + ':sort', $('sort').value)
+  storageWrite(store5 + ':sortDirs', JSON.stringify(sortDirs))
 }
 function restoreSort() {
   try {
-    const saved = localStorage.getItem(store5 + ':sort')
+    const saved = storageRead(store5 + ':sort').value
     const values = [...$('sort').options].map((o) => o.value)
     if (saved && values.includes(saved)) $('sort').value = saved
-    const dirs = JSON.parse(localStorage.getItem(store5 + ':sortDirs'))
+    const dirs = JSON.parse(storageRead(store5 + ':sortDirs').value)
     if (dirs && typeof dirs === 'object')
       for (const k of values) if (dirs[k] === 'asc' || dirs[k] === 'desc') sortDirs[k] = dirs[k]
   } catch {}
@@ -2273,26 +2272,28 @@ function exportLegacy(json = false) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
+// 本体レコードの保存文字列。複数キー更新（復元・初期化・削除）では
+// storageCommit に渡すため、書き込みと分けて組み立てる。
+function recordPayload() {
+  return JSON.stringify({
+    box: records5(),
+    team: teamSettings(),
+    foodPicks: picks5(),
+    keepForms: keepForms5(),
+    levelLimits: levelLimits5(),
+    policies: readPolicies(),
+    berryPolicyVersion: 2,
+    ...resourceSnapshot(),
+  })
+}
 function persist5() {
-  try {
-    localStorage.setItem(
-      store5,
-      JSON.stringify({
-        box: records5(),
-        team: teamSettings(),
-        foodPicks: picks5(),
-        keepForms: keepForms5(),
-        levelLimits: levelLimits5(),
-        policies: readPolicies(),
-        berryPolicyVersion: 2,
-        ...resourceSnapshot(),
-      }),
-    )
+  if (storageWrite(store5, recordPayload())) {
     $('storeMsg').textContent = ''
-  } catch {
-    $('storeMsg').textContent =
-      'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
+    return true
   }
+  $('storeMsg').textContent =
+    'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
+  return false
 }
 function restoreResources(saved) {
   confirmedCounts.clear()
@@ -2303,21 +2304,20 @@ function restoreResources(saved) {
 function boot5() {
   let saved
   try {
-    const current = localStorage.getItem(store5)
-    const old = legacyKey && localStorage.getItem(legacyKey)
+    const currentRead = storageRead(store5)
+    const oldRead = legacyKey ? storageRead(legacyKey) : { ok: true, value: null }
+    if (!currentRead.ok || !oldRead.ok) throw new Error()
+    const current = currentRead.value, old = oldRead.value
     saved = JSON.parse(current ?? old)
     legacyRecord = current !== null && old && current !== old ? old : null
     $('legacyNotice').hidden = !legacyRecord
-    if (current !== null && current === old && legacyKey) localStorage.removeItem(legacyKey)
+    if (current !== null && current === old && legacyKey && !storageRemove(legacyKey))
+      $('storeMsg').textContent = '旧データの控えを削除できませんでした。データ自体は読み込めています。'
     if (current === null && old && Array.isArray(saved?.box) && saved.items && Array.isArray(saved.counts)) {
-      // 元のキーは新しいキーへの書き込みを確認してから削除する。
-      try {
-        localStorage.setItem(store5, old)
-        if (localStorage.getItem(store5) === old && localStorage.getItem(legacyKey) === old)
-          localStorage.removeItem(legacyKey)
-      } catch {
+      // 新しいキーへの書き込みと旧キーの削除をまとめて行い、途中失敗時は
+      // 旧キーだけが残る（更新前）状態に戻す。
+      if (storageCommit([[store5, old], [legacyKey, null]]) !== 'ok')
         $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、TXTで控えてください。'
-      }
     }
   } catch {
     $('storeMsg').textContent = '保存データを参照できません。初期データで開きました。'
@@ -2389,12 +2389,23 @@ function deleteSelected() {
       $(id).value = 0
     }
   }
-  if ($('wipeBoxData').checked) { clearBox(); saveSettings() }
-  else refresh()
-  persist5()
+  let result
+  if ($('wipeBoxData').checked) {
+    clearBox()
+    // 設定と本体をまとめて更新し、途中失敗時は保存済みデータを戻す。
+    result = storageCommit([[settingsKey, settingsPayload()], [store5, recordPayload()]])
+    $('settingsError').textContent = $('storeMsg').textContent = result === 'ok' ? '' :
+      '初期化した内容をブラウザに保存できませんでした。'
+  } else {
+    refresh()
+    result = persist5() ? 'ok' : 'rolled-back'
+  }
   for (const id of ids) $(id).checked = false
   $('deleteData').disabled = true
-  $('deleteMsg').textContent = $('storeMsg').textContent || names + 'を初期化しました。'
+  $('deleteMsg').textContent = result === 'ok' ? names + 'を初期化しました。' :
+    result === 'rollback-failed' ?
+      '画面では初期化しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。' :
+      '画面では初期化しましたが、ブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻しました。再読み込みすると初期化前の状態に戻ります。'
 }
 function clearBox() {
   budgets = {}

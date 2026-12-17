@@ -101,17 +101,20 @@ function updateControls() {
   syncBoostCap()
   syncBoostQuick()
 }
-function saveSettings() {
+// 設定の保存文字列。複数キー更新（復元・初期化・削除）では
+// storageCommit に渡すため、書き込みと分けて組み立てる。
+function settingsPayload() {
   const values = settingValues()
   for (const id of settingIds) if (validSetting(id,values[id])) lastSettings[id] = values[id]
-  try {
-    localStorage.setItem(settingsKey,JSON.stringify({version:1,values:lastSettings}))
+  return JSON.stringify({version:1,values:lastSettings})
+}
+function saveSettings() {
+  if (storageWrite(settingsKey,settingsPayload())) {
     $('settingsError').textContent = ''
     return true
-  } catch {
-    $('settingsError').textContent = '設定をブラウザに保存できません。'
-    return false
   }
+  $('settingsError').textContent = '設定をブラウザに保存できません。'
+  return false
 }
 function initSettings() {
   initFieldUnlock()
@@ -121,7 +124,9 @@ function initSettings() {
   $('transferText').addEventListener('input',cancelTransfer)
   $('settings').addEventListener('close',cancelTransfer)
   try {
-    const data = JSON.parse(localStorage.getItem(settingsKey))
+    const read = storageRead(settingsKey)
+    if (!read.ok) throw new Error()
+    const data = JSON.parse(read.value)
     if (data?.version === 1 && data.values) applySettings(data.values)
   } catch {
     $('settingsError').textContent = '保存した設定を読み込めませんでした。'
@@ -190,11 +195,19 @@ function resetParameters(group) {
   }
   if (full || group === 'team') started = false
   refresh()
-  const saved = saveSettings()
+  // 編成も含む初期化は設定と本体をまとめて更新し、途中失敗時は戻す。
+  const result = (full || group === 'team') ?
+    storageCommit([[settingsKey,settingsPayload()],[store5,recordPayload()]]) :
+    (saveSettings() ? 'ok' : 'rolled-back')
+  if (full || group === 'team')
+    $('settingsError').textContent = $('storeMsg').textContent = result === 'ok' ? '' :
+      '初期化した内容をブラウザに保存できませんでした。'
   if ((full || group === 'spending') && $('plan').innerHTML) allocate()
-  if (full || group === 'team') persist5()
-  if (full) $('resetMessage').textContent = saved && !$('storeMsg').textContent ?
-    '設定と編成を初期化しました。' : '初期化した内容を保存できませんでした。'
+  if (full) $('resetMessage').textContent = result === 'ok' ?
+    '設定と編成を初期化しました。' :
+    result === 'rollback-failed' ?
+      '画面では初期化しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。' :
+      '画面では初期化しましたが、ブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻しました。再読み込みすると初期化前の状態に戻ります。'
 }
 
 // フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
@@ -230,24 +243,27 @@ function renderFieldUnlock() {
       ' フィールド（ワカクサ含む）'
     : '未設定です。チェックすると解放状況として保存されます。'
 }
-function saveFieldUnlock() {
-  try {
-    localStorage.setItem(store5 + ':fields', JSON.stringify(fieldUnlockData()))
-    return true
-  } catch {
-    $('fieldUnlockState').textContent = '解放状況をブラウザに保存できません。'
-    return false
-  }
+function fieldUnlockPayload() {
+  return JSON.stringify(fieldUnlockData())
 }
-function applyFieldUnlock(data) {
+function saveFieldUnlock() {
+  if (storageWrite(store5 + ':fields', fieldUnlockPayload())) return true
+  $('fieldUnlockState').textContent = '解放状況をブラウザに保存できません。'
+  return false
+}
+// 画面への反映だけ。複数キー更新（設定JSON復元）では保存を storageCommit に任せる。
+function setFieldUnlock(data) {
   fieldUnlocked = normalizeFieldUnlock(data.unlocked)
   renderFieldUnlock()
+}
+function applyFieldUnlock(data) {
+  setFieldUnlock(data)
   return saveFieldUnlock()
 }
 function initFieldUnlock() {
   let normalized = false
   try {
-    const data = JSON.parse(localStorage.getItem(store5 + ':fields'))
+    const data = JSON.parse(storageRead(store5 + ':fields').value)
     if (validFieldUnlock(data)) {
       fieldUnlocked = normalizeFieldUnlock(data.unlocked)
       normalized = JSON.stringify(fieldUnlockData().unlocked) !==
@@ -412,10 +428,22 @@ function restoreTransfer() {
     restoreResources(r)
     $('stockRows').replaceChildren()
   }
-  const fieldsSaved = !data.fields || applyFieldUnlock(data.fields)
+  if (data.fields) setFieldUnlock(data.fields)
   refresh()
   if ($('plan').innerHTML) allocate()
-  persist5()
-  msg.textContent = saveSettings() && fieldsSaved && !$('storeMsg').textContent ?
-    '復元しました。' : '画面に反映しましたが、ブラウザに保存できませんでした。'
+  // 解放状況・本体・設定をまとめて更新し、途中失敗時は保存済みデータを
+  // 復元前の状態に戻す。画面まで戻す原子性は #36 で扱う。
+  const entries = []
+  if (data.fields) entries.push([store5 + ':fields',fieldUnlockPayload()])
+  entries.push([store5,recordPayload()],[settingsKey,settingsPayload()])
+  const result = storageCommit(entries)
+  if (result === 'ok') {
+    $('settingsError').textContent = $('storeMsg').textContent = ''
+    renderFieldUnlock()
+    msg.textContent = '復元しました。'
+  } else if (result === 'rollback-failed') {
+    msg.textContent = '画面に反映しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。'
+  } else {
+    msg.textContent = '画面に反映しましたが、ブラウザに保存できませんでした。保存済みデータは復元前の状態に戻しました。再読み込みすると復元前の状態に戻ります。'
+  }
 }
