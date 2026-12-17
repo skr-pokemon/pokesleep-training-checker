@@ -30,6 +30,11 @@ function bindFileInput(input, zone, accept) {
     input.value = ''
     accept(files)
   }
+  bindDropZone(zone, accept)
+}
+
+// ドロップだけの受け口（空ボックス案内など）も同じ検証を通す。
+function bindDropZone(zone, accept) {
   zone.addEventListener('dragover', event => {
     if (!event.dataTransfer.types.includes('Files')) return
     event.preventDefault()
@@ -51,7 +56,7 @@ function textFileInput(id, messageId, read, clear) {
   const extensions = input.accept.split(',').filter(ext => ext.startsWith('.'))
   let request = 0
   const cancel = () => { request++ }
-  bindFileInput(input, $(id+'Drop'), async files => {
+  const accept = async files => {
     if (!files.length) return
     const current = ++request
     clear?.()
@@ -65,6 +70,8 @@ function textFileInput(id, messageId, read, clear) {
     } catch {
       if (current === request) message.textContent = 'ファイルを読み込めませんでした。形式を確認してください。'
     }
-  })
+  }
+  bindFileInput(input, $(id+'Drop'), accept)
+  cancel.accept = accept
   return cancel
 }
