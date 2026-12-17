@@ -950,3 +950,11 @@ footer { margin-top: 20px }
 
 .familyName { display:inline-flex; align-items:baseline; max-width:100%; overflow-wrap:anywhere }
 .familyName .itemDot { flex:none; width:.8em; height:.8em; align-self:flex-start; margin-top:.32em }
+
+#boostQuick { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; font-size:13px }
+#boostQuick label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+#boostQuick select { padding:5px 6px; max-width:100% }
+#boostQuick select:disabled { opacity:.5 }
+#boostCapControl { justify-content: flex-start; margin: 10px 0 }
+#boostCapRange { flex: 1; min-width: 140px; padding: 0 }
+#boostCapControl input:disabled, #boostCapControl button:disabled { opacity: .5 }

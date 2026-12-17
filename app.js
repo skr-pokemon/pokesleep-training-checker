@@ -764,6 +764,8 @@ function settings() {
     meal: +$('meal').value,
     pot: Math.ceil((num('pot') + num('plus')) * ($('camp').checked ? 1.5 : 1)),
   }
+  syncBoostCap()
+  syncBoostQuick()
 }
 for (let [i, id] of ['mainB', 'sub1', 'sub2'].entries()) {
   $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
@@ -872,7 +874,8 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
-  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : '') + (cfg.limit ? '　'+(num('mode') === 4 ? 'ミニアメブ' : 'ホリデー') : ''))
+  // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
+  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　EX ' + Math.round(cfg.weight * 100) + '%' + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
@@ -1314,7 +1317,8 @@ function evolutions(p) {
 }
 function allocate() {
   let bank = { ...inventory },
-    limit = cfg.limit,
+    cap = boostCap(),
+    limit = cap,
     h = cfg.shards,
     used = 0,
     done = new Set(),
@@ -1367,9 +1371,17 @@ function allocate() {
     list.length +
     '匹 ／ 使用したゆめのかけら ' +
     fmt(used) +
-    ' ／ ブースト残り ' +
+    ' ／ ブースト使用上限 ' +
+    cap +
+    '個（設定枠 ' +
+    cfg.limit +
+    '個）／ ブースト残り ' +
     limit +
-    '個（在庫は変更しません）</p><table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
+    '個（在庫は変更しません）</p>' +
+    (cap !== cfg.limit
+      ? '<p class="note">個体詳細・短期点は設定枠前提です。かけら予算厳守がオンの場合は、上限枠とかげら予算の先に当たった方でブーストが止まります。</p>'
+      : '') +
+    '<table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
     list.join('') +
     '</table>'
 }
