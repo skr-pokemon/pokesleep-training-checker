@@ -391,7 +391,7 @@ function resetParameters(group) {
     return
   }
   const text = result === 'rollback-failed' ?
-    '保存状態が中途半端な可能性があります。画面は初期化前の状態に戻しました。再読み込み前にTXT／設定JSONで控えてください。' :
+    '保存状態が中途半端な可能性があります。画面は初期化前の状態に戻しました。再読み込み前に完全バックアップ／設定JSONで控えてください。' :
     result === 'apply-failed' ?
       '初期化できませんでした。画面と保存済みデータは初期化前の状態に戻しました。' :
       '初期化した内容をブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻し、画面も初期化前の状態に戻しました。'
@@ -521,6 +521,44 @@ function exportSettings(date = new Date()) {
   if ($('includeResources').checked) data.resources = resourceSnapshot()
   return data
 }
+// 完全バックアップ（#4）。本体レコード＋設定＋解放状況＋並び順を
+// 単一JSONに書き出す。個体情報を含むためファイルのみで、
+// クリップボードコピーは付けない。読み込みはPR2で追加する。
+function backupCatalog() {
+  return {
+    ...settingCatalog(),
+    ...recordCatalog(),
+    fieldIds:fieldUnlockIds,
+    sortOptions:[...$('sort').options].map(o => o.value),
+  }
+}
+function validBackup(data) {
+  return validBackupData(data,backupCatalog())
+}
+function exportBackup(date = new Date()) {
+  return {
+    format:'sleep-checker-backup', version:1,
+    exportedAt:localTimestamp(date), appVersion:$('appVersion').textContent,
+    record:JSON.parse(recordPayload()),
+    settings:{version:1, values:settingValues()},
+    fields:fieldUnlockData() || null,
+    sort:{key:$('sort').value, dirs:{...sortDirs}},
+  }
+}
+function writeBackup() {
+  const now = new Date(), data = exportBackup(now), msg = $('backupMsg')
+  if (!validBackup(data)) {
+    msg.textContent = '設定値と所持数を確認してください。書き出せませんでした。'
+    return
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)],
+    {type:'application/json'}))
+  a.download = datedFile('SleepBackup','json',now)
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  msg.textContent = '完全バックアップの保存を開始しました。'
+}
 function resourceSnapshot() {
   return {
     counts:stock5.map(k => k === 'shards' && $(k).value === '' ? '' : num(k)),
@@ -636,7 +674,7 @@ function restoreTransfer() {
     renderFieldUnlock()
     msg.textContent = '復元しました。'
   } else if (result === 'rollback-failed') {
-    msg.textContent = '保存状態が中途半端な可能性があります。画面は復元前の状態に戻しました。再読み込み前にTXT／設定JSONで控えてください。'
+    msg.textContent = '保存状態が中途半端な可能性があります。画面は復元前の状態に戻しました。再読み込み前に完全バックアップ／設定JSONで控えてください。'
   } else if (result === 'apply-failed') {
     msg.textContent = '復元できませんでした。画面と保存済みデータは復元前の状態に戻しました。'
   } else {

@@ -798,6 +798,45 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  assert.equal(storageWrite('t:keep','new'),true)
  localStorage.removeItem('t:keep')
 }
+// 完全バックアップ形式（#4 PR1）：書き出しが検証を通り、未知版・余分・
+// 欠落・長さ不一致・型違いは全体拒否。同名個体と空欄・0・null・未設定の
+// 区別を保持する。旧形式の書き出し導線が無いことも確認する。
+{
+ const clone=v=>JSON.parse(JSON.stringify(v))
+ $('sort').options=['lv','short','long','gold','silver','delta','gap','q','i','dex','level','name'].map(value=>({value}))
+ $('sort').value='dex'
+ const data=exportBackup(new Date('2026-12-17T00:00:00+09:00'))
+ // 簡易DOMではチェックボックス等の型が実ブラウザと違うため、設定値は
+ // 仕様表の既定値に寄せて形式検証を見る（実書き出しはブラウザ試験）。
+ data.settings.values=Object.fromEntries(settingIds.map(id=>[id,settingSpecs[id].default]))
+ assert.equal(data.format,'sleep-checker-backup'); assert.equal(data.version,1)
+ assert(validBackup(data))
+ assert.equal(data.fields,fieldUnlocked ? data.fields : null)
+ assert.equal(data.sort.key,'dex')
+ assert.deepEqual(data.record,JSON.parse(recordPayload()))
+ // 同名・同内容の個体が並んでも行として保持され、検証を通る。
+ const dup=clone(data)
+ dup.record.box.push(dup.record.box[0])
+ for(const k of ['foodPicks','keepForms','levelLimits']) dup.record[k].push(dup.record[k][0])
+ assert(validBackup(dup))
+ // 解放状況あり・sortなし・exportedAt/appVersionなしも通る。
+ const variants=[d=>{d.fields={version:1,unlocked:['wakakusa','cyan']}},
+  d=>{delete d.sort}, d=>{delete d.exportedAt;delete d.appVersion},
+  d=>{delete d.settings.values.strictShards;delete d.settings.values.boostCap}]
+ for(const mutate of variants){ const d=clone(data); mutate(d); assert(validBackup(d)) }
+ const bad=[d=>{d.version=2}, d=>{d.format='sleep-checker-settings'},
+  d=>{d.extra=1}, d=>{delete d.record}, d=>{delete d.settings},
+  d=>{delete d.fields}, d=>{d.fields={version:1,unlocked:['nope']}},
+  d=>{d.fields={version:2,unlocked:[]}}, d=>{d.record.version=2},
+  d=>{delete d.record.version}, d=>{d.record.foodPicks.pop()},
+  d=>{d.record.keepForms[0]='yes'}, d=>{d.record.extra=1},
+  d=>{d.settings.version=2}, d=>{d.settings.extra=1},
+  d=>{delete d.settings.values.pot}, d=>{d.settings.values.pot='0'},
+  d=>{d.sort.key='nope'}, d=>{d.sort.dirs={lv:'up'}},
+  d=>{d.sort.dirs={nope:'asc'}}, d=>{d.sort.extra=1},
+  d=>{d.exportedAt=123}]
+ for(const mutate of bad){ const d=clone(data); mutate(d); assert(!validBackup(d),JSON.stringify(d).slice(0,120)) }
+}
 // 保存アダプタ（#34）：複数キー更新の途中失敗で更新前に戻ることを
 // キー不在・既存値・削除の組み合わせと各書き込み位置で確認する。
 {

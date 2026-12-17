@@ -159,10 +159,30 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     drop("stockFile",["stock.tsv"],"コイル\t42")
     p.wait_for_function("inventory.コイル===42")
     p.evaluate("$('stock').close()")
-    for fn,ext in [('backupBox()','txt'),('saveStock()','csv'),('save()','csv'),('save(true)','tsv')]:
+    for fn,ext in [('save()','csv'),('save(true)','tsv')]:
         with p.expect_download() as result:
             p.evaluate(fn)
         assert re.search(r'_\d{8}_\d{6}\.'+ext+'$', result.value.suggested_filename)
+    # 完全バックアップ書き出し（#4 PR1）。旧形式の書き出し導線は無い。
+    assert p.evaluate("typeof backupBox === 'undefined' && typeof saveStock === 'undefined'")
+    assert not p.get_by_text("一覧をTXT保存",exact=True).count()
+    assert not p.get_by_text("在庫CSVを保存",exact=True).count()
+    p.evaluate("openSettings()")
+    assert p.get_by_text("完全バックアップをJSONで保存",exact=True).is_visible()
+    with p.expect_download() as result:
+        p.get_by_text("完全バックアップをJSONで保存",exact=True).click()
+    assert re.fullmatch(r'SleepBackup_\d{8}_\d{6}\.json', result.value.suggested_filename)
+    backup = json.loads(result.value.path().read_text())
+    assert backup["format"] == "sleep-checker-backup" and backup["version"] == 1
+    assert backup["appVersion"] == p.text_content("#appVersion") and backup["exportedAt"]
+    assert len(backup["record"]["box"]) == 1
+    assert backup["record"]["counts"][2] == ""  # ゆめのかけら空欄＝無制限
+    assert backup["settings"]["version"] == 1 and backup["settings"]["values"] == expected
+    assert backup["fields"] is None  # 未設定はnull（未解放と区別）
+    assert backup["sort"]["key"] in ("lv","short","long","gold","silver","delta","gap","q","i","dex","level","name")
+    assert p.evaluate("data=>validBackup(data)", backup)
+    assert "完全バックアップ" in p.inner_text("#backupMsg")
+    p.evaluate("$('settings').close()")
     p.evaluate("""()=>{
         stock5.forEach(id=>{$(id).value=9;confirmedCounts.add(id)})
         $('rateM').value=777

@@ -343,3 +343,37 @@ function migrateRecordData(data, catalog) {
       [k, data.items[k] ?? null])),
   }
 }
+
+// 完全バックアップ {format:'sleep-checker-backup', version:1,
+// exportedAt?, appVersion?, record, settings, fields, sort?}（#4）。
+// record は本体レコードそのもの（現行版のみ。旧形式・未知版は拒否）、
+// settings はブラウザ保存と同じ {version:1, values}、fields は解放状況
+// データか未設定を表す null（復元時にキー削除して未設定へ戻す）。
+// sort は並び順・方向 {key, dirs} で、任意項目（項目なしは現行の
+// 並び順を変えない想定。書き出しでは常に含める）。
+// お知らせ既読・スクショドラフト・旧キーは含めない。
+// catalog は本体・設定・解放状況の検証カタログに sortOptions を足したもの。
+function validBackupData(data, catalog) {
+  const allowed = ['format', 'version', 'exportedAt', 'appVersion',
+    'record', 'settings', 'fields', 'sort']
+  if (!schemaRecord(data) ||
+      !Object.keys(data).every(k => allowed.includes(k)) ||
+      data.format !== 'sleep-checker-backup' || data.version !== 1 ||
+      ('exportedAt' in data && typeof data.exportedAt !== 'string') ||
+      ('appVersion' in data && typeof data.appVersion !== 'string') ||
+      !['record', 'settings', 'fields'].every(k => Object.hasOwn(data, k)) ||
+      recordDataState(data.record, catalog) !== 'current' ||
+      !schemaMatches(data.settings, ['version', 'values']) ||
+      data.settings.version !== 1 ||
+      !validSettingValues(data.settings.values, catalog) ||
+      !(data.fields === null ||
+        validFieldUnlockData(data.fields, catalog.fieldIds)))
+    return false
+  if (!Object.hasOwn(data, 'sort')) return true
+  const sort = data.sort
+  return schemaMatches(sort, ['key', 'dirs']) &&
+    catalog.sortOptions.includes(sort.key) &&
+    schemaRecord(sort.dirs) &&
+    Object.keys(sort.dirs).every(k => catalog.sortOptions.includes(k)) &&
+    Object.values(sort.dirs).every(v => v === 'asc' || v === 'desc')
+}

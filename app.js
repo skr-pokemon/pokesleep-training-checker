@@ -1541,9 +1541,6 @@ $('stockRows').onchange = (event) => {
   updateStock([[key, input.value === '' ? null : Number(input.value)]], true)
   $('manualStatus').textContent = $('storeMsg').textContent || '保存しました。'
 }
-function saveStock() {
-  download([['系統', '所持数'], ...Object.entries(inventory)], 'アメ在庫')
-}
 let stockSession = 0
 $('stock').addEventListener('close', () => stockSession++)
 textFileInput('stockFile','stockMsg',async (f,active) => {
@@ -2294,7 +2291,7 @@ function persist5() {
   }
   $('storeMsg').textContent = storageProtected(store5)
     ? '保持中のボックスデータがあるため、変更は保存されていません。画面上部の案内を確認してください。'
-    : 'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
+    : 'ブラウザに保存できません。変更や削除は今回のみ有効です。必要なら設定から完全バックアップを保存してください。'
   return false
 }
 function restoreResources(saved) {
@@ -2356,7 +2353,7 @@ function boot5() {
         // 旧キーだけが残る（更新前）状態に戻す。移行した内容はそのまま写し、
         // 版1の形への書き換えは次回保存で行う。
         if (storageCommit([[store5, old], [legacyKey, null]]) !== 'ok')
-          $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、TXTで控えてください。'
+          $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、完全バックアップで控えてください。'
       }
     } else if (state !== 'empty') {
       // 未知版・不正な本体は上書きせず保持する。旧キー側が本体の場合は
@@ -2467,7 +2464,7 @@ function deleteSelected() {
   $('deleteData').disabled = true
   $('deleteMsg').textContent = result === 'ok' ? names + 'を初期化しました。' :
     result === 'rollback-failed' ?
-      '画面では初期化しましたが、保存状態が中途半端な可能性があります。再読み込み前にTXT／設定JSONで控えてください。' :
+      '画面では初期化しましたが、保存状態が中途半端な可能性があります。再読み込み前に完全バックアップ／設定JSONで控えてください。' :
       '画面では初期化しましたが、ブラウザに保存できませんでした。保存済みデータは初期化前の状態に戻しました。再読み込みすると初期化前の状態に戻ります。'
 }
 function clearBox() {
@@ -2481,17 +2478,6 @@ function clearBox() {
   started = false
   $('compareSlot').value = ''
   readBox('', 'マイボックス', 'txt', true)
-}
-function backupBox() {
-  if (!all.length) {
-    $('err').textContent = '保存する個体がありません。'
-    return
-  }
-  let a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([records5().join('\n')], { type: 'text/plain;charset=utf-8' }))
-  a.download = datedFile('SleepBox','txt')
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 for (const id of stock5) {
   $(id).addEventListener('input', () => {
