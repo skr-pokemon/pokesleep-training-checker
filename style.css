@@ -980,6 +980,7 @@ footer { margin-top: 20px }
 .opLabelShort { display:none }
 #filterDialog { width:min(560px,96vw) }
 #filterDialog h2 { margin:0 }
+#filterDialogClose { min-width:44px; min-height:44px; font-size:20px; line-height:1 }
 #filterDialog h3 { margin:18px 0 8px }
 .filterKeyword { display:block; font-weight:bold }
 .filterKeyword input { display:block; width:100%; margin-top:6px; padding:12px; border:1px solid #c8d8d4; border-radius:10px; font-size:16px; box-sizing:border-box }

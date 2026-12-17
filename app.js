@@ -1695,7 +1695,15 @@ $('openFilter').onclick = () => {
   $('filterDialog').showModal()
   $('q').focus()
 }
-$('filterClose').onclick = () => $('filterDialog').close()
+$('filterDialogClose').onclick = () => $('filterDialog').close()
+$('filterDialog').onclick = (e) => {
+  // 背景（領域外）クリックは×・Escと同じくキャンセルとして閉じる。
+  // 仮編集は適用されず、次に開いたときに適用済み条件から作り直される。
+  const r = e.currentTarget.getBoundingClientRect()
+  if (e.target === e.currentTarget &&
+      (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom))
+    e.currentTarget.close()
+}
 $("boxFilterClear").onclick = () => { draftFilter = emptyFilter(); renderFilterDraft() }
 $('filterApply').onclick = () => {
   appliedFilter = { q: draftFilter.q, types: new Set(draftFilter.types), d: draftFilter.d }

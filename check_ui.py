@@ -937,7 +937,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.inner_text("#filterApply") == "1匹を表示"
         p.keyboard.press("Escape")  # 仮編集は破棄される
         assert p.evaluate("view.length") == 2
+        # ×ボタン（役割絞り込みの閉じるボタンとIDが重複していないこと）と
+        # 領域外クリックでも、キャンセルとして閉じて仮編集が破棄される。
+        assert p.evaluate("document.querySelectorAll('#filterClose').length") == 1
         p.click("#openFilter")
+        box = p.locator("#filterDialogClose").bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, box
+        p.click('#typeFilters button[data-type="はがね"]')
+        p.click("#filterTitle")  # ダイアログ内クリックでは閉じない
+        assert p.evaluate("document.querySelector('#filterDialog').open")
+        p.click("#filterDialogClose")
+        assert not p.evaluate("document.querySelector('#filterDialog').open")
+        assert p.evaluate("view.length") == 2
+        p.click("#openFilter")
+        assert p.get_attribute('#typeFilters button[data-type="はがね"]', "aria-pressed") == "false"
+        p.click('#typeFilters button[data-type="はがね"]')
+        p.mouse.click(5, 5)  # 領域外クリック
+        assert not p.evaluate("document.querySelector('#filterDialog').open")
+        assert p.evaluate("view.length") == 2
+        p.click("#openFilter")
+        assert p.get_attribute('#typeFilters button[data-type="はがね"]', "aria-pressed") == "false"
         p.click('#typeFilters button[data-type="はがね"]')
         p.click("#filterApply")
         assert p.evaluate("view.map(x=>x.keepForm)") == [False]
