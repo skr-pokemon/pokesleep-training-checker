@@ -10,6 +10,32 @@ from threading import Thread
 from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 
+def check_first_ingredient_warning(p):
+    # 第1食材は同じでも、評価上の主食材は構成によって変わる。
+    cases = [(29, "ABA"), (30, "ABB"), (59, "ABC"), (60, "ABA"),
+             (29, "AAA"), (30, "AAB"), (59, "AAC")]
+    foods = dict(A="ワカクサコーン", B="マメミート", C="とくせんエッグ")
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3"]
+    for level, pattern in cases:
+        rows.append(f"キテルグマ,{level},1,てれや," + ",".join(foods[k] for k in pattern))
+    rows.append("ポッチャマ,29,1,てれや,とくせんエッグ,ふといながねぎ,あまいミツ")
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    assert p.evaluate("all.length") == len(rows) - 1
+    for i in range(len(rows) - 1):
+        p.locator(f'#list tr[data-i="{i}"] button').click()
+        warning = p.locator("#info .supplyPanel .foodWarning")
+        if i < 3:
+            assert warning.is_visible()
+            text = warning.inner_text()
+            assert "ワカクサコーンの量はLv.29の約半分" in text
+            assert ("Lv.30で" if i == 0 else "現在、") in text
+            assert ("回復します" if i == 0 else "3分の1") in text
+            assert warning.evaluate("el => el.scrollWidth <= el.clientWidth")
+        else:
+            assert warning.count() == 0
+        p.keyboard.press("Escape")
+
+
 handler = partial(
     SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parent)
 )
@@ -850,6 +876,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
         assert p.evaluate("all.length") == 9
+        check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
