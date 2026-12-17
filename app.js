@@ -2419,7 +2419,9 @@ function openSettings() {
   $('transfer').open = true
   $('parameterReset').open = false
   $('dataManagement').open = false
-  $('includeResources').checked = false
+  for (const id of Object.values(exportChoiceIds)) $(id).checked = true
+  updateExportUI()
+  $('exportMsg').textContent = ''
   $('transferMsg').textContent = $('transferText').value = $('transferFile').value = ''
   for (const id of Object.keys(deleteGroups)) $(id).checked = false
   $('resetMessage').textContent = ''

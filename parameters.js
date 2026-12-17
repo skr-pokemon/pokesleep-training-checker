@@ -510,20 +510,35 @@ function datedFile(title,ext,date = new Date()) {
   const stamp = localTimestamp(date).slice(0,19).replace(/[-:]/g,'').replace('T','_')
   return title + '_' + stamp + '.' + ext
 }
-function exportSettings(date = new Date()) {
+// 書き出し（#4）。設定ダイアログで含める内容を選び、初期値は
+// 全選択。選択は保存せず、開くたび全選択に戻す（うっかり欠けた
+// バックアップを防ぐ）。形式は選択で決まる：
+// - 全選択：完全バックアップ（sleep-checker-backup、全セクション）
+// - ボックスなし・パラメーターあり・並び順なし：従来の設定共有
+//   JSON（sleep-checker-settings。個体情報を含まず読み込み互換）
+// - それ以外：選んだセクションだけのバックアップ（部分選択。
+//   読み込み時は含まれない内容を現在値のまま保持する想定。PR2）
+// 個体情報（ボックス）を含む選択はファイルのみで、コピーは無効。
+const exportChoiceIds = {
+  box:'exportBox', parameters:'exportParameters', fields:'exportFields',
+  resources:'exportResources', sort:'exportSort',
+}
+function exportSelection() {
+  return Object.fromEntries(Object.entries(exportChoiceIds)
+    .map(([key,id]) => [key, !!$(id).checked]))
+}
+function exportSettings(date = new Date(),
+    selection = {fields:true, resources:false}) {
   const data = {
     format:'sleep-checker-settings', version:1,
     exportedAt:localTimestamp(date), appVersion:$('appVersion').textContent,
     values:settingValues(), policies:readPolicies(),
     roles:roleDefaults.map((_,i) => chosenRole(i)),
   }
-  if (fieldUnlocked) data.fields = fieldUnlockData()
-  if ($('includeResources').checked) data.resources = resourceSnapshot()
+  if (selection.fields && fieldUnlocked) data.fields = fieldUnlockData()
+  if (selection.resources) data.resources = resourceSnapshot()
   return data
 }
-// 完全バックアップ（#4）。本体レコード＋設定＋解放状況＋並び順を
-// 単一JSONに書き出す。個体情報を含むためファイルのみで、
-// クリップボードコピーは付けない。読み込みはPR2で追加する。
 function backupCatalog() {
   return {
     ...settingCatalog(),
@@ -535,29 +550,51 @@ function backupCatalog() {
 function validBackup(data) {
   return validBackupData(data,backupCatalog())
 }
-function exportBackup(date = new Date()) {
-  return {
+const fullExportSelection = {box:true, parameters:true, fields:true,
+  resources:true, sort:true}
+function exportBackup(date = new Date(), selection = fullExportSelection) {
+  const record = JSON.parse(recordPayload())
+  const data = {
     format:'sleep-checker-backup', version:1,
     exportedAt:localTimestamp(date), appVersion:$('appVersion').textContent,
-    record:JSON.parse(recordPayload()),
-    settings:{version:1, values:settingValues()},
-    fields:fieldUnlockData() || null,
-    sort:{key:$('sort').value, dirs:{...sortDirs}},
   }
+  if (selection.box) data.box = {
+    box:record.box, team:record.team, foodPicks:record.foodPicks,
+    keepForms:record.keepForms, levelLimits:record.levelLimits,
+  }
+  if (selection.parameters) data.parameters = {
+    values:settingValues(), policies:record.policies,
+    roles:record.team.map(slot => slot.role),
+  }
+  if (selection.fields) data.fields = fieldUnlockData() || null
+  if (selection.resources) data.resources = {
+    counts:record.counts, confirmedCounts:record.confirmedCounts,
+    items:record.items,
+  }
+  if (selection.sort)
+    data.sort = {key:$('sort').value, dirs:{...sortDirs}}
+  return data
 }
-function writeBackup() {
-  const now = new Date(), data = exportBackup(now), msg = $('backupMsg')
-  if (!validBackup(data)) {
-    msg.textContent = '設定値と所持数を確認してください。書き出せませんでした。'
-    return
-  }
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)],
-    {type:'application/json'}))
-  a.download = datedFile('SleepBackup','json',now)
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
-  msg.textContent = '完全バックアップの保存を開始しました。'
+function exportData(date = new Date(), selection = exportSelection()) {
+  return !selection.box && selection.parameters && !selection.sort
+    ? exportSettings(date,selection)
+    : exportBackup(date,selection)
+}
+function updateExportUI() {
+  const selection = exportSelection()
+  const any = Object.values(selection).some(Boolean)
+  const full = Object.values(selection).every(Boolean)
+  $('exportSave').disabled = !any
+  $('exportCopy').disabled = !any || selection.box
+  $('exportNote').textContent = !any
+    ? '書き出す内容を1つ以上選んでください。'
+    : full
+      ? 'すべて含む完全バックアップとして保存します。個体情報を含むため、コピーはできません。共有には使わないでください。'
+      : selection.box
+        ? '選んだ内容だけのバックアップとして保存します。個体情報を含むため、コピーはできません。'
+        : !selection.parameters || selection.sort
+          ? '個体情報を含まない、選んだ内容だけのバックアップとして保存・コピーできます。'
+          : '個体情報を含まない設定共有用JSONとして保存・コピーできます。'
 }
 function resourceSnapshot() {
   return {
@@ -578,9 +615,14 @@ function validTransfer(data) {
     shardsId:'shards',
   })
 }
-async function writeTransfer(copy) {
-  const now = new Date(), data = exportSettings(now), msg = $('transferMsg')
-  if (!validTransfer(data)) {
+async function writeExport(copy) {
+  const selection = exportSelection(), msg = $('exportMsg')
+  if (!Object.values(selection).some(Boolean) || (copy && selection.box))
+    return
+  const now = new Date(), data = exportData(now,selection)
+  const valid = data.format === 'sleep-checker-backup'
+    ? validBackup(data) : validTransfer(data)
+  if (!valid) {
     msg.textContent = '設定値と所持数を確認してください。書き出せませんでした。'
     return
   }
@@ -597,10 +639,15 @@ async function writeTransfer(copy) {
   } else {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([text],{type:'application/json'}))
-    a.download = datedFile(data.resources ? 'SleepSettings_Resources' : 'SleepSettings','json',now)
+    a.download = datedFile(data.format === 'sleep-checker-backup'
+      ? 'SleepBackup'
+      : data.resources ? 'SleepSettings_Resources' : 'SleepSettings',
+      'json',now)
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),5000)
-    msg.textContent = '保存を開始しました。'
+    msg.textContent = Object.values(selection).every(Boolean)
+      ? '完全バックアップの保存を開始しました。'
+      : '保存を開始しました。'
   }
 }
 async function loadTransfer(file,active) {
