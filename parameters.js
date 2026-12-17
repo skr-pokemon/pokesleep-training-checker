@@ -1,6 +1,10 @@
 // パラメーターのうち個体や在庫に依存しない値。既存の厳選方針・編成はボックスと一緒に保存する。
 const settingGroups = {
-  field: 'field ex weight mainB sub1 sub2',
+  // 島の週割り振りとEX島の好物指定（#13）。島の定義は
+  // species.js の fieldDefs が正で、入力欄は index.html に同じ
+  // 識別子で置く（ずれは check.cjs で照合する）。
+  field: fieldDefs.flatMap(def => [fieldWeekId(def.id),
+    ...(def.ex ? fieldFavIds(def.id) : [])]).join(' '),
   cooking: 'pot plus camp meal',
   training: 'evo',
   spending: 'use mode days rateS rateM rateL usePile strictShards boostCap',
@@ -61,10 +65,15 @@ function settingValues() {
 // 検証の定義は schema.js の仕様表・移行表に集約する（#35）。
 // 種族データ由来の列挙値だけ、ここでカタログとして渡す。
 function settingCatalog() {
-  return {options:{
+  const options = {
+    // field / berry は従来項目（旧形式）の検証用。
     field:['-1',...groups.map((_,i) => String(i))],
     berry:['',...berries],
-  }}
+  }
+  // シアンEXのメイン候補はシアンの好物3種だけ（#13）。
+  for (const def of fieldDefs)
+    if (def.mainBerries) options['mainBerry-' + def.id] = ['',...def.mainBerries]
+  return {options}
 }
 function validSetting(id,value) {
   return validSettingValue(id,value,settingCatalog())
@@ -98,9 +107,49 @@ function syncBoostQuick() {
 }
 function updateControls() {
   $('boostDays').hidden = $('mode').value === '1'
-  $('exOptions').hidden = $('ex').value === '0'
+  updateFieldPlan()
   syncBoostCap()
   syncBoostQuick()
+}
+// 週割り振りの合計表示、EX好物欄の出し分け、未解放の島への
+// 警告（#13）。未解放でも割り振りは可能で、警告だけ出す。
+// 解放状況が未設定なら警告しない。割り振り自体は勝手に変えない。
+function fieldPlanWeeks() {
+  return fieldDefs.map(def => {
+    const value = +$(fieldWeekId(def.id)).value
+    return Number.isFinite(value) ? Math.min(4, Math.max(0, value)) : 0
+  })
+}
+function updateFieldPlan() {
+  const weeks = fieldPlanWeeks()
+  const total = weeks.reduce((sum, w) => sum + w, 0)
+  const totalNode = $('fieldPlanTotal')
+  if (totalNode)
+    totalNode.textContent = total
+      ? '合計 ' + (Math.round(total * 100) / 100) + ' 週' +
+        (Math.abs(total - 4) < 0.005 ? '' : '（4週でなくても比率で評価します）')
+      : '未割り振りです。全ての島を均等に評価します。'
+  for (const [i, def] of fieldDefs.entries()) {
+    if (!def.ex) continue
+    const node = $('favOptions-' + def.id)
+    if (node) node.hidden = !(weeks[i] > 0)
+    for (const id of fieldFavIds(def.id)) {
+      const mark = $(id + 'Mark')
+      if (mark) mark.innerHTML = itemDot($(id).value)
+    }
+  }
+  const warnNode = $('fieldPlanWarn')
+  if (warnNode) {
+    const locked = fieldUnlocked
+      ? fieldDefs.filter((def, i) =>
+          weeks[i] > 0 && !fieldUnlocked.includes(def.id))
+      : []
+    warnNode.textContent = locked.length
+      ? '未解放の島に割り振っています：' +
+        locked.map(def => def.name).join('、') +
+        '。将来行く前提の評価として、そのまま計算します。'
+      : ''
+  }
 }
 // 設定の保存文字列。複数キー更新（復元・初期化・削除）では
 // storageCommit に渡すため、書き込みと分けて組み立てる。
@@ -419,11 +468,11 @@ function resetParameters(group) {
   if (full) $('resetMessage').textContent = text
 }
 
-// フィールドの解放状況。評価には使わず、今後の機能の土台として保存する。
+// フィールドの解放状況。週割り振りの未解放警告にだけ使い、評価の重みには使わない。
 // 未設定（null）と未解放を区別し、パラメーター初期化では消さない。
 // 通常フィールドは解放順序が固定なので累積で持ち、穴のある保存値は正規化する。
 // EXは個別。ただしシアンEXはシアン以前の解放を前提とする。
-const fieldUnlockIds = ['wakakusa','cyan','taupe','snowdrop','lapis','old-gold','amber','wakakusa-ex','cyan-ex']
+const fieldUnlockIds = fieldDefs.map(def => def.id)
 const normalFieldIds = fieldUnlockIds.slice(0, 7)
 let fieldUnlocked = null
 function normalizeFieldUnlock(unlocked) {
@@ -443,6 +492,7 @@ function renderFieldUnlock() {
     ? '解放済み ' + fieldUnlockData().unlocked.length + ' / ' + fieldUnlockIds.length +
       ' フィールド（ワカクサ含む）'
     : '未設定です。チェックすると解放状況として保存されます。'
+  updateFieldPlan()
 }
 function fieldUnlockPayload() {
   return JSON.stringify(fieldUnlockData())

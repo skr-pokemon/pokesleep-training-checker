@@ -688,6 +688,10 @@ header main > div { margin-right: auto }
 #paramsPanel select,#paramsPanel input { max-width: 100% }
 #paramsPanel label { white-space: normal }
 #conditions label { display: inline-block }
+.fieldPlan { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center }
+.fieldPlan input[type=number] { width:64px }
+.fieldPlan > div { flex-basis:100% }
+#fieldPlanTotal, #fieldPlanWarn { display:block; margin-top:4px }
 .fieldUnlock { margin-top: 10px }
 .fieldUnlock label { margin-right: 10px }
 .fieldUnlock small { display: block; margin-top: 4px }
