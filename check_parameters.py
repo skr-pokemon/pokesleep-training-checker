@@ -64,7 +64,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert not errors, errors
     print("PASS settings, inventory, team and deletion")
     p.evaluate("openSettings()")
-    p.click("#transfer summary")
+    assert p.is_visible("#transferText")
     assert p.evaluate("$('settings').scrollWidth <= $('settings').clientWidth")
     p.context.grant_permissions(["clipboard-read","clipboard-write"])
     copy = p.get_by_role("button",name="クリップボードへコピー",exact=True)
@@ -89,8 +89,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert data["appVersion"] == p.text_content("#appVersion") and data["exportedAt"]
     assert data["resources"]["counts"][:3] == [3,0,""]
     assert data["values"] == expected
+    p.click("#parameterReset summary")
+    p.once("dialog", lambda d:d.dismiss())
+    p.click("#parameterReset button")
+    assert p.evaluate("settingValues()") == expected
     p.once("dialog", lambda d:d.accept())
-    p.evaluate("resetParameters()")
+    p.click("#parameterReset button")
+    assert "初期化しました" in p.inner_text("#resetMessage")
     assert p.evaluate("settingValues()") == defaults
     assert p.evaluate("inventory[itemKeys[0]]") == 14 and p.input_value("#g") == "3"
     p.evaluate("()=>{inventory[itemKeys[0]]=0;$('g').value='8';persist5()}")
@@ -130,7 +135,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         }""",[zone,names,body])
 
     p.evaluate("openSettings()")
-    p.click("#transfer summary")
+    assert p.is_visible("#transferText")
     for files in [["a.png"],["a.json","b.json"]]:
         drop("transferFile",files,text)
         assert "1つ" in p.inner_text("#transferMsg")
@@ -169,6 +174,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     }""")
     for ids,counts in [(['wipePieces'],[9,9,9,0,0,0]), (['wipeShards','wipeSpecialCandy'],[9,9,0,0,0,0])]:
         p.evaluate('openSettings()')
+        p.click("#dataManagement summary")
         for key in ids:
             p.check('#'+key)
         p.once('dialog',lambda d:d.accept())
@@ -226,7 +232,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     exported = q.evaluate("exportSettings()")
     assert exported["fields"] == {"version":1,"unlocked":["wakakusa","cyan","wakakusa-ex"]}
     q.evaluate("openSettings()")
-    q.click("#transfer summary")
+    assert q.is_visible("#transferText")
     q.evaluate("$('unlock-cyan').click()")
     dialogs = []
     q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
@@ -304,7 +310,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     holed = json.loads(json.dumps(exported))
     holed["fields"] = {"version":1, "unlocked":["cyan-ex"]}
     q.evaluate("openSettings()")
-    q.click("#transfer summary")
+    assert q.is_visible("#transferText")
     dialogs = []
     q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
     q.fill("#transferText", json.dumps(holed))
@@ -330,7 +336,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     legacy = json.loads(json.dumps(exported))
     del legacy["values"]["strictShards"]
     q.evaluate("openSettings()")
-    q.click("#transfer summary")
+    assert q.is_visible("#transferText")
     dialogs = []
     q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
     q.fill("#transferText", json.dumps(legacy))
@@ -342,7 +348,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     invalid = json.loads(json.dumps(exported))
     invalid["values"]["strictShards"] = "yes"
     q.evaluate("openSettings()")
-    q.click("#transfer summary")
+    assert q.is_visible("#transferText")
     q.fill("#transferText", json.dumps(invalid))
     q.evaluate("restoreTransfer()")
     assert "正しくありません" in q.inner_text("#transferMsg")
@@ -379,7 +385,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     q.fill("#boostCap","10")
     assert q.input_value("#boostCap") == "10"
     q.evaluate("openSettings()")
-    q.click("#transfer summary")
+    assert q.is_visible("#transferText")
     dialogs = []
     q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
     q.fill("#transferText", json.dumps(exported))
@@ -406,7 +412,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         invalid = json.loads(json.dumps(exported))
         invalid["values"]["boostCap"] = bad
         q.evaluate("openSettings()")
-        q.click("#transfer summary")
+        assert q.is_visible("#transferText")
         q.fill("#transferText", json.dumps(invalid))
         q.evaluate("restoreTransfer()")
         assert "正しくありません" in q.inner_text("#transferMsg"), bad
@@ -427,7 +433,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         invalid = json.loads(json.dumps(exported))
         mutate(invalid)
         q.evaluate("openSettings()")
-        q.click("#transfer summary")
+        assert q.is_visible("#transferText")
         q.fill("#transferText", json.dumps(invalid))
         q.evaluate("restoreTransfer()")
         assert "正しくありません" in q.inner_text("#transferMsg")
@@ -491,7 +497,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         window.restoreSetItem = () => { Storage.prototype.setItem = original }
     }""")
     r.evaluate("openSettings()")
-    r.click("#transfer summary")
+    assert r.is_visible("#transferText")
     r.fill("#transferText", json.dumps(exported))
     r.once("dialog", lambda d:d.accept())
     r.evaluate("restoreTransfer()")

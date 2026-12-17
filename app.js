@@ -2359,7 +2359,10 @@ function selectedGroups() {
   return Object.keys(deleteGroups).filter(id => $(id).checked)
 }
 function openSettings() {
-  $('includeResources').checked = $('transfer').open = false
+  $('transfer').open = true
+  $('parameterReset').open = false
+  $('dataManagement').open = false
+  $('includeResources').checked = false
   $('transferMsg').textContent = $('transferText').value = $('transferFile').value = ''
   for (const id of Object.keys(deleteGroups)) $(id).checked = false
   $('resetMessage').textContent = ''
