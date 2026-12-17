@@ -303,12 +303,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.14.2までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2']))")
+        # v0.14.3までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.14.3" in p.locator("#newsList article").first.inner_text()
+        assert "v0.14.4" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -323,7 +323,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.14.3" in p.locator("#newsList article").first.inner_text()
+                assert "v0.14.4" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -906,7 +906,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.14.3" in p.locator("#newsList article").first.inner_text()
+        assert "v0.14.4" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

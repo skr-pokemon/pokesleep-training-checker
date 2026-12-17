@@ -189,6 +189,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     # 旧版の保存内容に編成・パラメーターがなくても、手持ちと所持数は失わない。
     p.evaluate("""() => {
         const saved = JSON.parse(localStorage.getItem(store5))
+        delete saved.version
         delete saved.team
         localStorage.setItem(store5, JSON.stringify(saved))
         localStorage.removeItem(settingsKey)
@@ -267,13 +268,22 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     q.once("dialog", lambda d:d.accept())
     q.evaluate("resetParameters()")
     assert q.evaluate("[...document.querySelectorAll('.fieldUnlockBox')].every(b=>b.checked)")
+    # 不正な解放状況は未設定扱いにせず保持し、通常操作では上書きしない（#35 PR2）。
     q.evaluate("localStorage.setItem(store5+':fields', JSON.stringify({version:1,unlocked:['nope']}))")
     q.reload()
     q.click("#paramsTab")
-    assert "未設定" in q.inner_text("#fieldUnlockState")
+    assert q.is_visible("#protectedNotice")
+    assert "保持" in q.inner_text("#fieldUnlockState")
     assert q.evaluate("exportSettings().fields === undefined")
-    # 累積チェック：未設定からの初回操作、チェックで以前が入り、外すと以降も外れる。
     q.check("#unlock-lapis")
+    assert q.evaluate("localStorage.getItem(store5+':fields')") == \
+        '{"version":1,"unlocked":["nope"]}'
+    # 明示的な破棄でのみ、画面の解放状況で上書きできる。
+    q.once("dialog", lambda d:d.accept())
+    q.click("#protectedDiscard-fields")
+    assert not q.is_visible("#protectedNotice")
+    # 累積チェック：初回操作で以前が入り、外すと以降も外れる。
+    assert q.is_checked("#unlock-lapis")
     for fid in ("cyan", "taupe", "snowdrop", "lapis"):
         assert q.is_checked(f"#unlock-{fid}"), fid
     for fid in ("old-gold", "amber", "wakakusa-ex", "cyan-ex"):
@@ -531,5 +541,79 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert r.input_value("#pot") == "48"
     assert not rerrors, rerrors
     print("PASS multi-key rollback on restore and reset")
+    ctx.close()
+    # 未知版・不正データの保持（#35 PR2）：起動しても保存値を上書きせず、
+    # 控え導線を出し、明示的な破棄でのみ上書きできる。
+    ctx = browser.new_context(viewport=dict(width=390, height=844))
+    s = ctx.new_page()
+    s.set_default_timeout(5000)
+    serrors = []
+    s.on("pageerror", lambda e: serrors.append(str(e)))
+    s.goto(f"http://127.0.0.1:{server.server_port}/")
+    s.evaluate("csv=>{readBox(csv,'TEST','csv');persist5()}", csv)
+    assert s.evaluate("JSON.parse(localStorage.getItem(store5)).version") == 1
+    # 未知の将来版の本体：空で開くが保存値は保持され、操作でも上書きしない。
+    future = s.evaluate("""() => {
+        const saved = JSON.parse(localStorage.getItem(store5))
+        saved.version = 2
+        const raw = JSON.stringify(saved)
+        localStorage.setItem(store5, raw)
+        return raw
+    }""")
+    s.reload()
+    assert s.evaluate("all.length") == 0
+    assert s.is_visible("#protectedNotice")
+    assert "新しい形式" in s.inner_text("#protectedNotice")
+    assert s.is_visible("#protectedExport-record")
+    s.evaluate("csv=>{readBox(csv,'TEST','csv');persist5()}", csv)
+    assert s.evaluate("all.length") == 2
+    assert s.evaluate("localStorage.getItem(store5)") == future
+    assert "保持中" in s.inner_text("#storeMsg")
+    # 控えをファイルに保存できる。
+    with s.expect_download() as download:
+        s.click("#protectedExport-record")
+    assert re.search(r'ProtectedData_\d{8}_\d{6}\.json$',
+                     download.value.suggested_filename)
+    # 明示的な破棄でのみ画面の内容で上書きできる。
+    s.once("dialog", lambda d:d.accept())
+    s.click("#protectedDiscard-record")
+    assert not s.is_visible("#protectedNotice")
+    assert s.evaluate("JSON.parse(localStorage.getItem(store5)).version") == 1
+    s.reload()
+    assert s.evaluate("all.length") == 2
+    # 不正な本体（個体別配列の長さ不一致）も保持する。
+    broken = s.evaluate("""() => {
+        const saved = JSON.parse(localStorage.getItem(store5))
+        saved.foodPicks = [null]
+        const raw = JSON.stringify(saved)
+        localStorage.setItem(store5, raw)
+        return raw
+    }""")
+    s.reload()
+    assert s.is_visible("#protectedNotice")
+    s.evaluate("persist5()")
+    assert s.evaluate("localStorage.getItem(store5)") == broken
+    s.once("dialog", lambda d:d.accept())
+    s.click("#protectedDiscard-record")
+    assert s.evaluate("JSON.parse(localStorage.getItem(store5)).foodPicks.length") == 0
+    # 未知版の設定：既定値で開くが保存値は保持され、変更でも上書きしない。
+    s.evaluate("""localStorage.setItem(settingsKey,
+        JSON.stringify({version:2,values:{pot:'99'}}))""")
+    s.reload()
+    assert s.is_visible("#protectedNotice")
+    assert s.input_value("#pot") == "30"
+    s.click("#paramsTab")
+    s.fill("#pot", "48")
+    assert s.evaluate("localStorage.getItem(settingsKey)") == \
+        '{"version":2,"values":{"pot":"99"}}'
+    s.once("dialog", lambda d:d.accept())
+    s.click("#protectedDiscard-settings")
+    assert s.evaluate("JSON.parse(localStorage.getItem(settingsKey)).version") == 1
+    assert s.input_value("#pot") == "48"
+    s.reload()
+    assert s.input_value("#pot") == "48"
+    assert not s.is_visible("#protectedNotice")
+    assert not serrors, serrors
+    print("PASS protected unknown/invalid storage data")
     ctx.close()
     browser.close()
