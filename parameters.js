@@ -58,20 +58,16 @@ function settingValues() {
     return [id,node.type === 'checkbox' ? node.checked : node.value]
   }))
 }
+// 検証の定義は schema.js の仕様表・移行表に集約する（#35）。
+// 種族データ由来の列挙値だけ、ここでカタログとして渡す。
+function settingCatalog() {
+  return {options:{
+    field:['-1',...groups.map((_,i) => String(i))],
+    berry:['',...berries],
+  }}
+}
 function validSetting(id,value) {
-  // 空欄は未設定（設定枠そのまま）。0〜3500の整数文字列だけを受け付ける。
-  if (id === 'boostCap')
-    return value === '' ||
-      (typeof value === 'string' && /^(?:0|[1-9][0-9]*)$/.test(value) && +value <= 3500)
-  const node = $(id)
-  if (node.type === 'checkbox') return typeof value === 'boolean'
-  if (typeof value !== 'string') return false
-  if (node.options) return Array.from(node.options).some(o => o.value === value)
-  if (node.type !== 'number') return true
-  if (!/^(?:[0-9]+|[0-9]*[.][0-9]+)$/.test(value) || !Number.isFinite(+value) || +value > Number.MAX_SAFE_INTEGER) return false
-  const step = Number(node.step || 1)
-  return +value >= Number(node.min) && (!node.max || +value <= +node.max) &&
-    Number.isInteger((+value - Number(node.min))/step)
+  return validSettingValue(id,value,settingCatalog())
 }
 function applySettings(values,ids = settingIds) {
   for (const id of ids) {
@@ -127,7 +123,8 @@ function initSettings() {
     const read = storageRead(settingsKey)
     if (!read.ok) throw new Error()
     const data = JSON.parse(read.value)
-    if (data?.version === 1 && data.values) applySettings(data.values)
+    // 旧形式（追加項目なし）は移行表で補ってから項目単位で適用する。
+    if (validSettingsData(data)) applySettings(migrateSettingValues(data.values))
   } catch {
     $('settingsError').textContent = '保存した設定を読み込めませんでした。'
   }
@@ -218,18 +215,10 @@ const fieldUnlockIds = ['wakakusa','cyan','taupe','snowdrop','lapis','old-gold',
 const normalFieldIds = fieldUnlockIds.slice(0, 7)
 let fieldUnlocked = null
 function normalizeFieldUnlock(unlocked) {
-  const set = new Set(unlocked)
-  let furthest = Math.max(0, ...normalFieldIds.map((id, i) => set.has(id) ? i : 0))
-  if (set.has('cyan-ex')) furthest = Math.max(furthest, normalFieldIds.indexOf('cyan'))
-  return fieldUnlockIds.filter((id, i) =>
-    i < normalFieldIds.length ? i <= furthest : set.has(id))
+  return normalizeFieldUnlockData(unlocked,fieldUnlockIds,normalFieldIds)
 }
 function validFieldUnlock(data) {
-  return !!data && typeof data === 'object' && !Array.isArray(data) &&
-    Object.keys(data).length === 2 && data.version === 1 &&
-    Array.isArray(data.unlocked) &&
-    data.unlocked.every(id => fieldUnlockIds.includes(id)) &&
-    new Set(data.unlocked).size === data.unlocked.length
+  return validFieldUnlockData(data,fieldUnlockIds)
 }
 function fieldUnlockData() {
   return fieldUnlocked &&
@@ -331,34 +320,18 @@ function resourceSnapshot() {
   }
 }
 function validTransfer(data) {
-  const record = v => v && typeof v === 'object' && !Array.isArray(v)
-  const matches = (v,keys) => record(v) && Object.keys(v).length === keys.length &&
-    keys.every(k => Object.hasOwn(v,k))
-  const count = v => Number.isSafeInteger(v) && v >= 0
-  // strictShards は v0.13.0、boostCap は v0.14.0 で追加。旧形式（項目なし）は
-  // strictShards は既定オン、boostCap は未設定（設定枠そのまま）として受け付ける。
-  const valueIds = settingIds.filter(id =>
-    !['strictShards','boostCap'].includes(id) ||
-    (record(data?.values) && Object.hasOwn(data.values,id)))
-  if (data?.format !== 'sleep-checker-settings' || data.version !== 1 ||
-      !matches(data.values,valueIds) || !valueIds.every(id => validSetting(id,data.values[id])) ||
-      !matches(data.policies,Object.keys(policies))) return false
-  for (const [type,{fields}] of Object.entries(policies)) {
-    const values = data.policies[type]
-    if (!Array.isArray(values) || values.length !== fields.length ||
-        !fields.every((id,i) => policyOptions(id).some(([n]) => n === values[i]))) return false
-  }
-  const options = [...roles,...foodList.map(k=>'食材・'+k)]
-  if (!Array.isArray(data.roles) || data.roles.length !== roleDefaults.length ||
-      !data.roles.every(role => options.includes(role))) return false
-  if (Object.hasOwn(data,'fields') && !validFieldUnlock(data.fields)) return false
-  if (!Object.hasOwn(data,'resources')) return true
-  const r = data.resources
-  return matches(r,['counts','items','confirmedCounts']) &&
-    Array.isArray(r.counts) && r.counts.length === stock5.length &&
-    r.counts.every((v,i) => count(v) || (stock5[i] === 'shards' && v === '')) &&
-    Array.isArray(r.confirmedCounts) && r.confirmedCounts.every(k => stock5.includes(k)) &&
-    matches(r.items,itemKeys) && itemKeys.every(k => r.items[k] === null || count(r.items[k]))
+  return validTransferData(data,{
+    ...settingCatalog(),
+    policies:Object.fromEntries(Object.entries(policies).map(([type,{fields}]) =>
+      [type,{fields,options:Object.fromEntries(fields.map(id =>
+        [id,policyOptions(id).map(([n]) => n)]))}])),
+    roleOptions:[...roles,...foodList.map(k=>'食材・'+k)],
+    roleCount:roleDefaults.length,
+    fieldIds:fieldUnlockIds,
+    stockIds:stock5,
+    itemKeys,
+    shardsId:'shards',
+  })
 }
 async function writeTransfer(copy) {
   const now = new Date(), data = exportSettings(now), msg = $('transferMsg')
@@ -418,9 +391,8 @@ function restoreTransfer() {
     msg.textContent = '復元をキャンセルしました。'
     return
   }
-  applySettings(data.values)
-  if (!Object.hasOwn(data.values,'strictShards')) $('strictShards').checked = true
-  if (!Object.hasOwn(data.values,'boostCap')) boostCapValue = null
+  // 旧形式（追加項目なし）の補完は移行表に任せる。
+  applySettings(migrateSettingValues(data.values))
   syncBoostCap()
   for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
   data.roles.forEach((role,i) => $('role'+i).value = role)

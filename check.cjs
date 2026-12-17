@@ -40,6 +40,48 @@ const document = {
   querySelector: el,
   querySelectorAll: () => [],
 }
+// #35：schema.js の仕様表と index.html 入力欄（options/min/max/step/既定値）の照合。
+{
+ const schema = vm.runInNewContext(
+  require('node:fs').readFileSync(__dirname + '/schema.js', 'utf8') +
+  ';({settingSpecs,settingSpecIds,settingMigrations})')
+ const attr = (tag, name) => tag.match(new RegExp('\\b' + name + '="([^"]*)"'))?.[1]
+ for (const id of schema.settingSpecIds) {
+  const spec = schema.settingSpecs[id]
+  const m = html.match(new RegExp('<(input|select)\\b[^>]*\\bid="' + id + '"[^>]*>'))
+  assert(m, id)
+  const tag = m[0]
+  if (spec.type === 'checkbox') {
+   assert(tag.includes('type="checkbox"'), id)
+   assert.equal(tag.includes('checked'), spec.default, id)
+  } else if (spec.type === 'select') {
+   assert.equal(m[1], 'select', id)
+   if (spec.options) {
+    const body = html.slice(m.index).split('</select>')[0]
+    const values = [...body.matchAll(/<option(?:\s[^>]*)?>/g)].map(o =>
+     attr(o[0], 'value') ?? o[0].replace(/<[^>]+>/g, ''))
+    assert.equal(values.join('\n'), [...spec.options].join('\n'), id)
+   }
+   // 動的生成（field/mainB/sub1/sub2）は既定値が先頭選択肢であることだけ見る。
+   assert.equal(spec.default, spec.options ? spec.options[0] : spec.default, id)
+  } else {
+   assert(tag.includes('type="number"'), id)
+   if (spec.type === 'boostCap') {
+    assert.equal(attr(tag, 'min'), '0', id)
+    assert.equal(attr(tag, 'max'), '3500', id)
+    assert.equal(attr(tag, 'step'), '1', id)
+   } else {
+    assert.equal(Number(attr(tag, 'min')), spec.min, id)
+    assert.equal(attr(tag, 'max') === undefined ? undefined : Number(attr(tag, 'max')),
+     spec.max, id)
+    assert.equal(Number(attr(tag, 'step') || 1), spec.step, id)
+    assert.equal(attr(tag, 'value'), spec.default, id)
+   }
+  }
+ }
+ // 移行表の項目は仕様表にあり、項目なしの値自体も仕様に合う。
+ for (const {id, absent} of schema.settingMigrations) assert(schema.settingSpecs[id], id)
+}
 vm.runInNewContext(
   source +
     String.raw`
@@ -568,6 +610,94 @@ deleteMon(1);boot5()
 assert.deepEqual(levelLimits5(),[29,59,60,'current',30])
 assert(readBox(cappedBox.join('\n'),'TEST','txt'))
 assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
+// スキーマ検証・移行表（#35 PR1）：現行・旧形式・未知版・型違い・欠落・
+// 余分・範囲外・重複の検出と、空欄・0・null・未設定の区別保持。
+{
+ assert.deepEqual([...settingSpecIds].sort(),[...settingIds].sort())
+ const catalog=settingCatalog()
+ const clone=v=>JSON.parse(JSON.stringify(v))
+ const current={format:'sleep-checker-settings',version:1,
+  exportedAt:'2026-12-17T00:00:00+09:00',appVersion:'0.14.3',
+  values:Object.fromEntries(settingIds.map(id=>[id,settingSpecs[id].default])),
+  policies:{berry:[...policies.berry.presets[1]],food:[...policies.food.presets[1]]},
+  roles:roleDefaults.map(n=>roles[n])}
+ assert(validTransfer(current))
+ // 旧形式（strictShards・boostCapなし、exportedAt・appVersionなし）は
+ // 移行表で既定オン・未設定に補われ、意味が保たれる。
+ const legacy=clone(current)
+ delete legacy.values.strictShards; delete legacy.values.boostCap
+ delete legacy.exportedAt; delete legacy.appVersion
+ assert(validTransfer(legacy))
+ const migrated=migrateSettingValues(legacy.values)
+ assert.equal(migrated.strictShards,true); assert.equal(migrated.boostCap,'')
+ assert(!Object.hasOwn(legacy.values,'strictShards')) // 入力は書き換えない
+ assert.deepEqual(migrateSettingValues(migrated),migrated) // 往復で不変
+ assert(validSettingValues(legacy.values,catalog))
+ assert(validSettingValues(migrated,catalog))
+ // 既にある値は移行で変えない（空欄・0の区別を含む）。
+ assert.equal(migrateSettingValues({strictShards:false,boostCap:'0'}).strictShards,false)
+ assert.equal(migrateSettingValues({strictShards:false,boostCap:'0'}).boostCap,'0')
+ // 未知の将来版は現行版・不正形式と区別し、検証は通さない。
+ assert.equal(schemaVersionState({version:1},1),'current')
+ assert.equal(schemaVersionState({version:2},1),'unknown')
+ assert.equal(schemaVersionState({version:'1'},1),'invalid')
+ assert.equal(schemaVersionState(null,1),'invalid')
+ const future=clone(current); future.version=2
+ assert(!validTransfer(future))
+ assert(!validSettingsData({version:2,values:{}}))
+ assert(validSettingsData({version:1,values:{}}))
+ assert(!validSettingsData({version:1,values:[]}))
+ assert(!validFieldUnlock({version:2,unlocked:['wakakusa']}))
+ // 型違い・範囲外・刻み違い・欠落・余分は全体拒否。
+ const badValues=[
+  v=>{v.weight='101'}, v=>{v.weight=50}, v=>{v.camp='true'},
+  v=>{v.gather='2.3'}, v=>{v.pot='0'}, v=>{v.days='8'},
+  v=>{delete v.pot}, v=>{v.unknown='1'}, v=>{v.field='6'},
+  v=>{v.mainB='存在しないのみ'}, v=>{v.boostCap=123},
+  v=>{v.strictShards='yes'}, v=>{v.energy='.5'},
+ ]
+ for(const mutate of badValues){
+  const data=clone(current); mutate(data.values)
+  assert(!validTransfer(data),JSON.stringify(data.values))
+ }
+ // 境界と空欄・0は受け付ける。
+ for(const [id,value] of [['weight','0'],['weight','100'],['gather','2.25'],
+   ['capInv','0'],['boostCap',''],['boostCap','0'],['field','5'],
+   ['mainB',berries[0]],['mainB','']])
+  assert(validSetting(id,value),id+'='+value)
+ // 方針・役割・解放状況・資源の検出。
+ const badData=[
+  d=>{d.policies.berry.pop()}, d=>{d.policies.food[0]=999},
+  d=>{delete d.policies.food}, d=>{d.roles.pop()},
+  d=>{d.roles[0]='存在しない役割'},
+  d=>{d.fields={version:1,unlocked:['wakakusa','wakakusa']}},
+  d=>{d.fields={version:1,unlocked:['nope']}},
+  d=>{d.extra=1}, d=>{d.exportedAt=123},
+ ]
+ for(const mutate of badData){
+  const data=clone(current); mutate(data)
+  assert(!validTransfer(data))
+ }
+ // 穴のある解放状況は現行互換で通し、累積形に正規化する。
+ assert(validFieldUnlock({version:1,unlocked:['cyan-ex']}))
+ assert.deepEqual(normalizeFieldUnlock(['cyan-ex']),['wakakusa','cyan','cyan-ex'])
+ const withResources=clone(current)
+ withResources.resources={counts:[0,0,'',0,0,0],confirmedCounts:['g'],
+  items:Object.fromEntries(itemKeys.map(k=>[k,null]))}
+ assert(validTransfer(withResources)) // shards空欄＝無制限、items null＝不明
+ withResources.resources.items[itemKeys[0]]=0 // 0個で確認済みも区別して通す
+ assert(validTransfer(withResources))
+ const badResources=[
+  r=>{r.counts[0]=''}, r=>{r.counts[2]=-1}, r=>{r.counts[2]=1.5},
+  r=>{r.counts.pop()}, r=>{r.confirmedCounts=['g','g']},
+  r=>{r.confirmedCounts=['nope']}, r=>{delete r.items[itemKeys[0]]},
+  r=>{r.items.extra=0}, r=>{r.items[itemKeys[0]]=-1},
+ ]
+ for(const mutate of badResources){
+  const data=clone(withResources); mutate(data.resources)
+  assert(!validTransfer(data))
+ }
+}
 // 保存アダプタ（#34）：複数キー更新の途中失敗で更新前に戻ることを
 // キー不在・既存値・削除の組み合わせと各書き込み位置で確認する。
 {

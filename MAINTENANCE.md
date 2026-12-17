@@ -46,6 +46,7 @@
 |scoring.js|個体の復号・素質、育成費用計算、日産、編成、独自の優先度評価|
 |import.js|TXT・CSV・TSV の変換、同名候補の判定|
 |storage.js|ブラウザ保存の共通入口。複数キー更新のロールバック（#34）|
+|schema.js|保存・移行データのスキーマ検証と移行表（#35）。DOM依存のない純粋関数|
 |box-record.js|本体とスクショ登録で共有する保存先と個体情報の読み取り|
 |announcements.js|お知らせ、更新履歴、ブラウザ別の既読管理|
 |parameters.js|パラメーターの自動保存・初期化、設定の移行、出力日時|
@@ -65,6 +66,8 @@
 |store5 + ':sort' / ':sortDirs'|並び順・方向|app.js saveSort()|app.js restoreSort()|低（失敗は無言で画面内保持）|
 |store5 + ':news'|お知らせ既読ID配列|announcements.js syncNews()|announcements.js initAnnouncements()|低（同上）|
 |sessionStorage 'reader:<パス>'|スクショ登録の一時ドラフト|status-reader/ui.js|app.js receiveReaderEntry()|対象外（トークン方式を維持）|
+
+検証と移行（#35 PR1）：設定項目の仕様（型・列挙値・範囲・刻み・既定値）は schema.js の仕様表が正本で、index.html 入力欄とのずれは check.cjs で照合する。設定項目を追加するときは、仕様表に1行と移行表に「項目なし＝○○」を1行足す（検証・復元側に項目ごとの例外は書かない）。版を上げるのは既存の読み手が意味を取り違える変更のときだけとし、任意項目の追加では上げない。設定移行JSONは未知版・余分なキー・型違い・欠落・範囲外・重複を全体拒否する。本体レコードの版付与・起動時検証・未知版保持は #35 PR2 で扱う。
 
 ローカルでも開けるよう、通常の script タグでデータ、計算、変換、画面の順に読み込む。ファイル追加時は .gitignore の許可リストも更新する。実行時に外部サービスやビルドは不要。
 
