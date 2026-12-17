@@ -406,12 +406,26 @@ function foodDone(p) {
   if (p.ceiling < 70 && (p.L < 60 || p.supply.now < (daily(p,70,opt.bb).food[p.target] || 0)*0.95)) return false
   return !p.steps && p.goal === p.L && p.supply.now > 0 && p.supply.now >= p.supply.peak * 0.95
 }
+function firstIngredientWarning(p) {
+  if (!p.food || p.L >= 60 || !p.pat.startsWith('AB')) return ''
+  // 評価上の主食材は育成上限や構成で変わるため、第1枠の名前を使う。
+  const first = p.ings.split(' / ')[0]
+  const timing = p.L < 30 ? 'Lv.30で第1食材が減ります' : '現在、第1食材が減っています'
+  const later = p.pat === 'ABA'
+    ? 'Lv.60で第3枠も同じ食材になり、手に入る量が回復します。'
+    : 'Lv.60では第1食材が選ばれる割合がさらに下がり、3分の1になります。'
+  return '<p class="foodWarning"><b>' + timing + '</b><br>' +
+    'Lv.30〜59は食材2種類が半々で選ばれるため、同じ条件なら' + esc(first) +
+    'の量はLv.29の約半分です。' + later + '</p>'
+}
+
 function supplyPanel(p) {
   const s = p.supply
   const owner = summary.supply.owners[p.target]
   const stat = (title,n) => '<span>' + title + '<strong>' + dec(n) + '</strong></span>'
   return '<section class="supplyPanel"><b>' + itemLabel(p.target) + 'の推定個数／日</b>' +
     '<div>' + stat('現在',s.now) + (s.mid == null ? '' : stat('Lv.60',s.mid)) + stat('Lv.'+p.ceiling,s.future) + '</div>' +
+    firstIngredientWarning(p) +
     (owner.p === p ? '' : '<small>評価上の担当　' + nicks(owner.p) + '</small>') +
     '<small>この個体は基準の' + dec(p.foodRatio) + '%（ライン ' + s.line + '%）' +
     (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
