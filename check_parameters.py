@@ -500,7 +500,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert q.is_visible("#transferText")
         q.fill("#transferText", json.dumps(invalid))
         q.evaluate("restoreTransfer()")
-        assert "正しくありません" in q.inner_text("#transferMsg")
+        # 未知版は #4 PR2 で専用の案内文になった。
+        msg = q.inner_text("#transferMsg")
+        assert "正しくありません" in msg or "新しい形式" in msg, msg
         assert q.input_value("#boostCap") == "123"
         q.evaluate("$('settings').close()")
     print("PASS schema rejection for unknown version and extra keys")
@@ -672,6 +674,156 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))") == snapshot
     assert not rerrors, rerrors
     print("PASS multi-key rollback on restore and reset")
+    ctx.close()
+    # 完全バックアップの復元（#4 PR2）：往復・部分選択・キャンセル・
+    # 不正形式・未知版・取り違え・保持中ブロック・保存失敗の両復帰。
+    ctx = browser.new_context(viewport=dict(width=390, height=844))
+    t = ctx.new_page()
+    t.set_default_timeout(5000)
+    terrors = []
+    t.on("pageerror", lambda e: terrors.append(str(e)))
+    t.goto(f"http://127.0.0.1:{server.server_port}/")
+    t.evaluate("csv=>{readBox(csv,'TEST','csv');persist5()}", csv)
+    t.click("#paramsTab")
+    t.fill("#pot", "69")
+    t.check("#unlock-cyan")
+    t.evaluate("""() => {
+        const first = all.find(p=>p.i===0)
+        first.pick = first.target; first.keepForm = true; first.levelLimit = 59
+        $('who0').value = '1'; setMember(0)
+        $('role4').value = '鍋'; setRole(4)
+        $('g').value = '3'; confirmedCounts.add('g'); $('shards').value = ''
+        inventory[itemKeys[0]] = 14; inventory[itemKeys[1]] = 0
+        $('sort').value = 'dex'; sortDirs = {dex:'desc'}; saveSort()
+        saveSettings(); persist5()
+    }""")
+    backup = t.evaluate("exportBackup()")
+    assert t.evaluate("data=>validBackup(data)", backup)
+    # 別プロファイル相当へ完全バックアップを復元する往復。
+    ctx2 = browser.new_context(viewport=dict(width=390, height=844))
+    u = ctx2.new_page()
+    u.set_default_timeout(5000)
+    u.goto(f"http://127.0.0.1:{server.server_port}/")
+    assert u.evaluate("all.length") == 0
+    u.evaluate("openSettings()")
+    u.fill("#transferText", json.dumps(backup))
+    dialogs = []
+    u.once("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+    u.evaluate("restoreTransfer()")
+    assert "完全バックアップ" in dialogs[0] and "現在 0 匹 → 復元後 2 匹" in dialogs[0]
+    assert "復元しました" in u.inner_text("#transferMsg")
+    assert u.evaluate("all.length") == 2
+    assert u.evaluate("picks5()[0]") == backup["box"]["foodPicks"][0]
+    assert u.evaluate("keepForms5()") == [True, False]
+    assert u.evaluate("levelLimits5()") == [59, None]
+    assert u.evaluate("member(0)?.L") == 18 and u.input_value("#role4") == "鍋"
+    assert u.input_value("#pot") == "69" and u.input_value("#g") == "3"
+    assert u.input_value("#shards") == ""  # 空欄＝無制限を保持
+    assert u.evaluate("inventory[itemKeys[0]]") == 14
+    assert u.evaluate("inventory[itemKeys[1]]") == 0  # 0個で確認済み
+    assert u.evaluate("inventory[itemKeys[2]]") is None  # 不明と区別
+    assert u.evaluate("fieldUnlockData().unlocked") == ["wakakusa", "cyan"]
+    assert u.input_value("#sort") == "dex"
+    assert u.evaluate("sortDirs") == {"dex": "desc"}
+    u.reload()
+    assert u.evaluate("all.length") == 2 and u.input_value("#pot") == "69"
+    assert u.evaluate("keepForms5()") == [True, False]
+    ctx2.close()
+    # 現在値を変えてから、キャンセルでは何も変わらないこと。
+    t.evaluate("""() => {
+        readBox('ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム\\n' +
+            'ポッチャマ,10,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ,別個体',
+            'TEST', 'csv')
+        $('pot').value = '48'; $('g').value = '9'; $('shards').value = '100'
+        inventory[itemKeys[0]] = null
+        $('sort').value = 'lv'; sortDirs = {}; saveSort()
+        saveSettings(); persist5()
+    }""")
+    t.evaluate("$('unlock-taupe').click()")
+    before = t.evaluate("""({n:all.length,pot:$('pot').value,g:$('g').value,
+        fields:fieldUnlockData(),sort:$('sort').value})""")
+    stored = t.evaluate(
+        "[store5,settingsKey,store5+':fields',store5+':sort'].map(k=>localStorage.getItem(k))")
+    t.evaluate("openSettings()")
+    t.fill("#transferText", json.dumps(backup))
+    dialogs = []
+    t.once("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    t.evaluate("restoreTransfer()")
+    assert "現在 1 匹 → 復元後 2 匹" in dialogs[0]
+    assert "キャンセル" in t.inner_text("#transferMsg")
+    assert t.evaluate("""({n:all.length,pot:$('pot').value,g:$('g').value,
+        fields:fieldUnlockData(),sort:$('sort').value})""") == before
+    assert t.evaluate(
+        "[store5,settingsKey,store5+':fields',store5+':sort'].map(k=>localStorage.getItem(k))") == stored
+    # 不正形式・未知版・旧形式の取り違えは変更せず案内する。
+    bad = json.loads(json.dumps(backup)); bad["box"]["foodPicks"].pop()
+    t.fill("#transferText", json.dumps(bad))
+    t.evaluate("restoreTransfer()")
+    assert "正しくありません" in t.inner_text("#transferMsg")
+    future = json.loads(json.dumps(backup)); future["version"] = 2
+    t.fill("#transferText", json.dumps(future))
+    t.evaluate("restoreTransfer()")
+    assert "新しい形式" in t.inner_text("#transferMsg")
+    t.fill("#transferText", csv)
+    t.evaluate("restoreTransfer()")
+    assert "ボックス管理・読込" in t.inner_text("#transferMsg")
+    assert t.evaluate("all.length") == 1 and t.input_value("#pot") == "48"
+    # 部分選択：boxだけでは現在の役割とパラメーターを保持する。
+    t.evaluate("()=>{$('role4').value='自由';persist5()}")
+    box_only = {k: backup[k] for k in ("format", "version", "exportedAt", "appVersion", "box")}
+    t.fill("#transferText", json.dumps(box_only))
+    dialogs = []
+    t.once("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+    t.evaluate("restoreTransfer()")
+    assert "保持する内容" in dialogs[0] and "現在のまま保持" in dialogs[0]
+    assert t.evaluate("all.length") == 2 and t.input_value("#pot") == "48"
+    assert t.input_value("#role4") == "自由"
+    assert t.evaluate("keepForms5()") == [True, False]
+    # fields:null は未設定へ戻し、キーも削除する。ボックスは保持。
+    fields_only = {k: backup[k] for k in ("format", "version")}
+    fields_only["fields"] = None
+    t.fill("#transferText", json.dumps(fields_only))
+    t.once("dialog", lambda d: d.accept())
+    t.evaluate("restoreTransfer()")
+    assert t.evaluate("fieldUnlocked") is None
+    assert t.evaluate("localStorage.getItem(store5+':fields')") is None
+    assert t.evaluate("all.length") == 2
+    # 書き込み先が保持中なら確認ダイアログの前に止まる。
+    t.evaluate("""protectStorageData('fields','フィールド解放状況','invalid',
+        {[store5+':fields']:'{}'})""")
+    t.fill("#transferText", json.dumps(backup))
+    t.evaluate("restoreTransfer()")
+    assert "保持中のデータがあるため、復元を開始できません" in t.inner_text("#transferMsg")
+    assert t.evaluate("all.length") == 2 and t.input_value("#pot") == "48"
+    t.evaluate("storageUnprotect(store5+':fields');renderProtectedNotice()")
+    # 保存失敗（途中）では画面と保存の両方が復元前に戻る。
+    before = t.evaluate("""({n:all.length,pot:$('pot').value,g:$('g').value,
+        sort:$('sort').value,scores:all.map(p=>p.lv)})""")
+    stored = t.evaluate(
+        "[store5,settingsKey,store5+':fields',store5+':sort',store5+':sortDirs']"
+        ".map(k=>localStorage.getItem(k))")
+    t.evaluate("""() => {
+        const original = Storage.prototype.setItem
+        let calls = 0
+        Storage.prototype.setItem = function(k,v) {
+            if (++calls === 2) throw Error('injected')
+            return original.call(this,k,v)
+        }
+        window.restoreSetItem = () => { Storage.prototype.setItem = original }
+    }""")
+    t.fill("#transferText", json.dumps(backup))
+    t.once("dialog", lambda d: d.accept())
+    t.evaluate("restoreTransfer()")
+    t.evaluate("restoreSetItem()")
+    msg = t.inner_text("#transferMsg")
+    assert "保存できませんでした" in msg and "画面も復元前の状態に戻しました" in msg, msg
+    assert t.evaluate("""({n:all.length,pot:$('pot').value,g:$('g').value,
+        sort:$('sort').value,scores:all.map(p=>p.lv)})""") == before
+    assert t.evaluate(
+        "[store5,settingsKey,store5+':fields',store5+':sort',store5+':sortDirs']"
+        ".map(k=>localStorage.getItem(k))") == stored
+    assert not terrors, terrors
+    print("PASS full backup restore, partial sections and rollback")
     ctx.close()
     # 未知版・不正データの保持（#35 PR2）：起動しても保存値を上書きせず、
     # 控え導線を出し、明示的な破棄でのみ上書きできる。
