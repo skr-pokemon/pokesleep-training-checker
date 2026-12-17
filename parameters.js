@@ -291,6 +291,13 @@ function captureScreenState(scope = {}) {
     } : null,
     hasFields: !!scope.fields,
     fields: scope.fields && fieldUnlocked ? [...fieldUnlocked] : null,
+    // ボックス本体（#4）。復元前の個体行と個体別指定・編成を控え、
+    // 失敗時は readBox の既存経路で読み直して画面を戻す。
+    box: scope.box ? {
+      raw, label, picks:picks5(), keepForms:keepForms5(),
+      limits:levelLimits5(), team:teamSettings(),
+    } : null,
+    sort: scope.sort ? {key:$('sort').value, dirs:{...sortDirs}} : null,
     planShown: !!$('plan').innerHTML,
   }
 }
@@ -325,7 +332,19 @@ function restoreScreenSnapshot(snapshot) {
     fieldUnlocked = snapshot.fields ? [...snapshot.fields] : null
     renderFieldUnlock()
   }
+  if (snapshot.sort) {
+    $('sort').value = snapshot.sort.key
+    sortDirs = {...snapshot.sort.dirs}
+  }
   updateControls()
+  if (snapshot.box) {
+    // 設定・方針・資源を戻したうえで個体行を読み直す。編成枠の
+    // 役割と個体指定は控えた team から復元される。
+    const box = snapshot.box
+    if (!readBox(box.raw, box.label || 'マイボックス', 'txt', true,
+        box.picks, box.keepForms, box.team, box.limits))
+      throw new Error('box restore failed')
+  }
   refresh()
   if (snapshot.planShown) try { allocate() } catch {}
 }
@@ -517,7 +536,7 @@ function datedFile(title,ext,date = new Date()) {
 // - ボックスなし・パラメーターあり・並び順なし：従来の設定共有
 //   JSON（sleep-checker-settings。個体情報を含まず読み込み互換）
 // - それ以外：選んだセクションだけのバックアップ（部分選択。
-//   読み込み時は含まれない内容を現在値のまま保持する想定。PR2）
+//   読み込み時は含まれない内容を現在値のまま保持する）
 // 個体情報（ボックス）を含む選択はファイルのみで、コピーは無効。
 const exportChoiceIds = {
   box:'exportBox', parameters:'exportParameters', fields:'exportFields',
@@ -651,7 +670,10 @@ async function writeExport(copy) {
   }
 }
 async function loadTransfer(file,active) {
-  if (file.size > 500000) throw new Error()
+  // 完全バックアップはボックス分が増える。個体行は1匹あたり
+  // 数十バイト程度で、数千匹でも1MBに届かないため、上限は
+  // 余裕を持って5MBとする（設定共有JSONも同じ読み込み口）。
+  if (file.size > 5000000) throw new Error()
   const text = await file.text()
   if (!active()) return
   $('transferText').value = text
@@ -664,14 +686,38 @@ function transferSummary(data) {
     ? 'v' + data.appVersion : '不明'
   return '保存日時（端末時間）　' + time + '\n保存時のバージョン　' + version + '\n\n'
 }
+// 読み込み口の統一（#4 PR2）。完全バックアップと設定共有JSONを
+// format で判別して振り分ける。旧形式（ボックスTXT・CSV・TSV、
+// アメ在庫CSV・TSV）は形式も確認の粒度も違うため現行導線のまま
+// 残し、ここに入れられた場合は案内だけ出す。
 function restoreTransfer() {
   const msg = $('transferMsg')
   let data
   try {
     data = JSON.parse($('transferText').value)
-    if (!validTransfer(data)) throw new Error()
   } catch {
-    msg.textContent = '形式や設定値が正しくありません。変更はありません。'
+    msg.textContent = 'JSONとして読み込めません。変更はありません。旧形式のボックス（TXT・CSV・TSV）は「ボックス管理・読込」から、アメ在庫（CSV・TSV）は「アメ在庫」から読み込んでください。'
+    return
+  }
+  if (data?.format === 'sleep-checker-backup') {
+    if (Number.isSafeInteger(data.version) && data.version !== 1) {
+      msg.textContent = '新しい形式のバックアップです。このバージョンでは読み込めません。変更はありません。'
+      return
+    }
+    if (!validBackup(data)) {
+      msg.textContent = 'バックアップの形式や値が正しくありません。変更はありません。'
+      return
+    }
+    restoreBackup(data)
+    return
+  }
+  if (data?.format === 'sleep-checker-settings' &&
+      Number.isSafeInteger(data.version) && data.version !== 1) {
+    msg.textContent = '新しい形式の設定JSONです。このバージョンでは読み込めません。変更はありません。'
+    return
+  }
+  if (!validTransfer(data)) {
+    msg.textContent = '形式や設定値が正しくありません。変更はありません。完全バックアップと設定共有用JSONを読み込めます。'
     return
   }
   const r = data.resources
@@ -722,6 +768,134 @@ function restoreTransfer() {
     msg.textContent = '復元しました。'
   } else if (result === 'rollback-failed') {
     msg.textContent = '保存状態が中途半端な可能性があります。画面は復元前の状態に戻しました。再読み込み前に完全バックアップ／設定JSONで控えてください。'
+  } else if (result === 'apply-failed') {
+    msg.textContent = '復元できませんでした。画面と保存済みデータは復元前の状態に戻しました。'
+  } else {
+    msg.textContent = 'ブラウザに保存できませんでした。保存済みデータは復元前の状態に戻し、画面も復元前の状態に戻しました。'
+  }
+}
+
+// 完全バックアップの復元（#4 PR2）。含まれるセクションだけを
+// 置き換え、含まれないセクションは現在値を保持する。追加・マージは
+// しない（個体の同一性判定ができないため）。検証・正規化を先に
+// 終え、書き込み先が保持中なら確認の前に止める。画面スナップ
+// ショット（ボックス本体含む）を控えてから適用し、保存は
+// storageCommit で一括する。保存失敗・反映例外・容量不足では
+// 画面と保存の両方を復元前に戻し、成功表示は全成功時のみ。
+const backupSectionNames = {
+  box:'ボックス・個体別の指定・編成',
+  parameters:'パラメーター・厳選方針・編成の役割',
+  fields:'フィールド解放状況',
+  resources:'育成資源・アメ在庫',
+  sort:'ボックスの並び順',
+}
+function restoreBackup(data) {
+  const msg = $('transferMsg')
+  const sections = Object.keys(backupSectionNames)
+    .filter(key => Object.hasOwn(data, key))
+  const has = key => sections.includes(key)
+  // 書き込み先キー。並び順は低重要度だが、失敗時に画面と保存を
+  // そろえるため同じ一括更新に含める。
+  const keys = []
+  if (has('box') || has('parameters') || has('resources')) keys.push(store5)
+  if (has('parameters')) keys.push(settingsKey)
+  if (has('fields')) keys.push(store5 + ':fields')
+  if (has('sort')) keys.push(store5 + ':sort', store5 + ':sortDirs')
+  if (hasProtectedWrite(keys)) {
+    msg.textContent = '保持中のデータがあるため、復元を開始できません。画面上部の案内を確認してください。'
+    return
+  }
+  const kept = Object.keys(backupSectionNames).filter(key => !has(key))
+  const lines = [transferSummary(data).trimEnd(),
+    sections.length === Object.keys(backupSectionNames).length
+      ? '完全バックアップを復元しますか？現在の内容はすべて置き換わります。'
+      : 'バックアップを復元しますか？含まれる内容だけを置き換えます。',
+    '上書きする内容：' + sections.map(key => backupSectionNames[key]).join('、')]
+  if (has('box')) {
+    const box = data.box
+    const count = values => values.filter(Boolean).length
+    lines.push('個体数　現在 ' + all.length + ' 匹 → 復元後 ' +
+      box.box.length + ' 匹（厳選終了・食材指定 ' +
+      count(box.foodPicks) + ' 件、進化させない指定 ' +
+      count(box.keepForms) + ' 件、育成上限 ' +
+      count(box.levelLimits) + ' 件、編成の個体指定 ' +
+      box.team.filter(slot => slot.index >= 0).length + ' 枠）')
+    if (!has('parameters'))
+      lines.push('編成の役割は現在のまま保持し、個体指定だけを復元します。')
+  }
+  if (has('fields'))
+    lines.push(data.fields === null
+      ? 'フィールド解放状況は未設定に戻ります。'
+      : 'フィールド解放状況は保存時点の内容に置き換わります。')
+  if (kept.length)
+    lines.push('保持する内容：' +
+      kept.map(key => backupSectionNames[key]).join('、'))
+  if (!confirm(lines.join('\n'))) {
+    msg.textContent = '復元をキャンセルしました。'
+    return
+  }
+  // 旧形式（追加項目なし）の補完は移行表に任せ、正規化まで終えてから適用する。
+  const values = has('parameters') ? migrateSettingValues(data.parameters.values) : null
+  const result = runAtomicUpdate(
+    {settings:has('parameters') ? settingIds : [],
+      policies:has('parameters'), roles:has('parameters') || has('box'),
+      resources:has('resources'), fields:has('fields'),
+      box:has('box'), sort:has('sort')},
+    () => {
+      if (has('parameters')) {
+        applySettings(values)
+        syncBoostCap()
+        for (const type of Object.keys(policies))
+          setPolicy(type, data.parameters.policies[type])
+        data.parameters.roles.forEach((role, i) => $('role' + i).value = role)
+      }
+      if (has('resources')) {
+        restoreResources(data.resources)
+        $('stockRows').replaceChildren()
+      }
+      if (has('fields')) {
+        if (data.fields === null) {
+          fieldUnlocked = null
+          renderFieldUnlock()
+        } else setFieldUnlock(data.fields)
+      }
+      if (has('sort')) {
+        $('sort').value = data.sort.key
+        sortDirs = {...data.sort.dirs}
+      }
+      if (has('box')) {
+        // parameters が無い場合は現在の役割を保持し、個体指定だけ使う。
+        const slots = data.box.team.map((slot, i) => ({
+          role: has('parameters') ? slot.role : chosenRole(i),
+          index: slot.index,
+        }))
+        const restored = readBox(data.box.box.join('\n'), 'マイボックス',
+          'txt', true, data.box.foodPicks, data.box.keepForms, slots,
+          data.box.levelLimits)
+        if (!restored || all.length !== data.box.box.length)
+          throw new Error('box restore failed')
+      } else refresh()
+    },
+    () => {
+      const entries = []
+      if (has('box') || has('parameters') || has('resources'))
+        entries.push([store5, recordPayload()])
+      if (has('parameters')) entries.push([settingsKey, settingsPayload()])
+      if (has('fields'))
+        entries.push([store5 + ':fields',
+          data.fields === null ? null : fieldUnlockPayload()])
+      if (has('sort'))
+        entries.push([store5 + ':sort', data.sort.key],
+          [store5 + ':sortDirs', JSON.stringify(data.sort.dirs)])
+      return storageCommit(entries)
+    },
+    true)
+  if (result === 'ok') {
+    $('settingsError').textContent = $('storeMsg').textContent = ''
+    renderFieldUnlock()
+    msg.textContent = '復元しました。'
+  } else if (result === 'rollback-failed') {
+    msg.textContent = '保存状態が中途半端な可能性があります。画面は復元前の状態に戻しました。再読み込み前に完全バックアップで控えてください。'
   } else if (result === 'apply-failed') {
     msg.textContent = '復元できませんでした。画面と保存済みデータは復元前の状態に戻しました。'
   } else {

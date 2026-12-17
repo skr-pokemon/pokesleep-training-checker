@@ -359,7 +359,7 @@ function migrateRecordData(data, catalog) {
 // exportedAt?, appVersion?, box?, parameters?, fields?, resources?,
 // sort?}（#4）。書き出しUIのチェック項目と1対1のセクション型で、
 // 含まれるセクションだけを読み込み時に置き換え、含まれない
-// セクションは現在値を保持する（読み込みはPR2）。全セクション
+// セクションは現在値を保持する。全セクション
 // そろったものが完全バックアップ。少なくとも1セクションは必要。
 //   box        {box, team, foodPicks, keepForms, levelLimits}
 //              個体・個体別指定・編成（team は役割と個体index）
@@ -370,7 +370,7 @@ function migrateRecordData(data, catalog) {
 //   sort       {key, dirs} 並び順・方向
 // box と parameters が両方あるときは、team の役割と roles が
 // 一致すること（どちらを正とするか曖昧にしない）。box だけの
-// 読み込みでは team の役割は使わず、現在の役割を保持する想定。
+// 読み込みでは team の役割は使わず、現在の役割を保持する。
 // 個体情報を含まない設定共有（parameters＋任意で fields /
 // resources、sort なし）は従来の設定移行JSONで書き出すため、
 // この形式には現れない。お知らせ既読・スクショドラフト・旧キーは
