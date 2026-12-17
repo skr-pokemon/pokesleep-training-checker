@@ -734,7 +734,7 @@ footer { margin-top: 20px }
 #dreamBudget .inputs label { display: flex; flex-wrap: wrap; gap: 4px; align-items: center }
 #confirmZeros { margin-top: 10px; font-size: 13px }
 #coverage { padding: 9px 12px; margin: 10px 0; font-size: 14px }
-#coverageValue { color: #106ac5 }
+#coverageValue { color: #106ac5; display:inline-block }
 #normalFood[hidden],#specialFood[hidden] { display:none }
 #specialSlots label { display:grid; grid-template-columns:4em auto minmax(0,1fr); align-items:center }
 
@@ -974,7 +974,7 @@ footer { margin-top: 20px }
 .familyName .itemDot { flex:none; width:.8em; height:.8em; align-self:flex-start; margin-top:.32em }
 
 #boostQuick { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; font-size:13px }
-#boostQuick label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+#boostQuick label { display:inline-flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:5px; white-space:nowrap }
 #boostQuick select { padding:5px 6px; max-width:100% }
 #boostQuick select:disabled { opacity:.5 }
 #boostCapControl { justify-content: flex-start; margin: 10px 0 }

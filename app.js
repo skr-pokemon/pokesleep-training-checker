@@ -1392,7 +1392,7 @@ function allocate() {
     limit +
     '個（在庫は変更しません）</p>' +
     (cap !== cfg.limit
-      ? '<p class="note">個体詳細・短期点は設定枠前提です。かけら予算厳守がオンの場合は、上限枠とかげら予算の先に当たった方でブーストが止まります。</p>'
+      ? '<p class="note">個体詳細・短期点は設定枠前提です。かけら予算厳守がオンの場合は、使用上限とかけら予算のどちらかに先に達した時点でブーストが止まります。</p>'
       : '') +
     '<table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
     list.join('') +
@@ -2245,8 +2245,10 @@ function updateCoverage() {
   }
   const total = counts.length + candy.size
   const done = total - missing.length
-  $('coverageValue').textContent = Math.floor(100 * done / total) + '%（' + done + '/' + total + '）'
-  $('missingResources').textContent = missing.length ? '未入力・未確認　' + missing.join('、') : '対象の資源はすべて入力済みです。'
+  $('coverageValue').textContent = missing.length
+    ? total + '項目中' + done + '項目を確認済み'
+    : '全' + total + '項目を確認済み'
+  $('missingResources').textContent = missing.length ? '未入力・未確認　' + missing.join('、') : '対象の資源はすべて確認済みです。'
 }
 $('reviewResources').onclick = () => {
   selectPage($('paramsTab'))

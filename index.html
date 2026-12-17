@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0151">
+<link rel="stylesheet" href="./style.css?v=0152">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.15.1</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.15.2</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -36,12 +36,12 @@
 <a class="method scanLink" href="./status-reader/" onclick="$('addMethod').close()">スクショから入力</a>
 </dialog>
 <section>
-<div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span><span id="boostQuick" title="全体設定です。短期点・個体詳細・配分案すべてに反映され、パラメーターの育成資源と同期します"><label>アメブースト（全体設定） <select id="modeQuick" aria-label="アメブーストの種類（全体設定）"><option value="1">使用しない</option><option value="4">ミニアメブースト</option><option value="5">ホリデー</option></select></label><label>使用日数 <select id="daysQuick" aria-label="アメブーストの使用日数（全体設定）"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option></select></label></span></div>
+<div class="line"><b id="stats"></b><span class="muted" id="boxConditions"></span><span id="boostQuick" title="全体設定です。短期点・個体詳細・配分案すべてに反映され、パラメーターの育成資源と同期します"><label>全体のアメブースト <select id="modeQuick" aria-label="アメブーストの種類（全体設定）"><option value="1">使用しない</option><option value="4">ミニアメブースト</option><option value="5">ホリデー</option></select></label><label>使用日数 <select id="daysQuick" aria-label="アメブーストの使用日数（全体設定）"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option></select></label></span></div>
 <p id="status" role="status"></p>
 <div id="results">
 <details id="coverage">
-<summary>育成資源の入力率　<strong id="coverageValue"></strong></summary>
-<p>メインスキルのたね・サブスキルのたね・ゆめのかけらと、手持ちや設定に応じて使うアメ・ゆめのかたまりの入力状況です。同じ系統は1回だけ数えます。提案の正確さを示す割合ではありません。</p>
+<summary>育成資源　<strong id="coverageValue"></strong></summary>
+<p>メインスキルのたね、サブスキルのたね、ゆめのかけらのほか、手持ちや設定に応じてアメとゆめのかたまりを数えます。同じ系統のアメは1項目です。確認した0個も含みます。</p>
 <p id="missingResources"></p>
 <button id="reviewResources">資源を確認する</button>
 </details>
@@ -49,7 +49,10 @@
 <div class="line" id="filters"><input id="q" placeholder="名前・食材・技・サブスキル"><select id="d"><option value="">全とくい</option><option>きのみ</option><option>食材</option><option>スキル</option><option>オール</option></select><select id="sort"><option value="lv">総合順</option><option value="short">短期順</option><option value="long">長期順</option><option value="gold">メイン種優先順</option><option value="silver">サブ種優先順</option><option value="delta">編成差順</option><option value="gap">代替の少ない順</option><option value="q">適性順</option><option value="i">登録順</option><option value="dex">図鑑番号順</option><option value="level">レベル順</option><option value="name">名前順</option></select><button id="sortDir" type="button" onclick="toggleSortDir()" aria-label="昇順／降順の切り替え（現在：降順）" title="昇順／降順の切り替え（現在：降順）">▼</button><span id="count"></span><label class="columns"><input id="allColumns" type="checkbox">全列を表示</label></div>
 <div class="wrap"><table><thead id="head"></thead><tbody id="list"></tbody></table></div>
 <details><summary>一覧を出力</summary><button onclick="save()">CSV出力</button> <button onclick="save(true)">TSV出力</button></details>
-<details id="allocation"><summary>手持ち資源の配分案を試す</summary><p>表示順に同じ系統は1匹まで。長期目標まで届かなければ予算内の最高Lvまで。ブーストは低Lvから先に使い、残りは通常育成。絞り込みと並べ替えで候補を変更できます。</p><div class="line" id="boostCapControl"><label>ブースト使用上限 <input id="boostCap" type="number" min="0" max="3500" step="1"> 個</label><input id="boostCapRange" type="range" min="0" max="0" step="10" aria-label="ブースト使用上限（スライダー）"><button type="button" id="boostCapReset">設定枠に戻す</button></div><p class="note">ブースト使用上限は保存され、再読み込みしても保持されます。配分案のみに反映され、個体詳細・短期点は設定枠（種類×日数）前提です。「かけら予算を超えたらブーストを打ち切る」がオンの場合は、上限枠とかげら予算の先に当たった方でブーストが止まります。</p><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
+<details id="allocation"><summary>手持ち資源の配分案を試す</summary><p>一覧の上から順に、各系統1匹まで配分します。絞り込みや並べ替えで候補を変更できます。</p><div class="line" id="boostCapControl"><label>ブースト使用上限 <input id="boostCap" type="number" min="0" max="3500" step="1"> 個</label><input id="boostCapRange" type="range" min="0" max="0" step="10" aria-label="ブースト使用上限（スライダー）"><button type="button" id="boostCapReset">設定枠に戻す</button></div><p class="note">この上限は配分案だけに適用し、自動保存します。個体詳細と短期点には種類と日数で決まる設定枠を使います。</p>
+<details class="explainMore"><summary>配分とブーストの計算方法</summary>
+<p>長期目標に届かない場合は、予算内で上げられる最高Lvまで育てます。低Lvから先にブーストを使い、残りは通常育成です。</p>
+<p>「かけら予算を超えたらブーストを打ち切る」がオンの場合、使用上限とかけら予算のどちらかに先に達した時点でブーストを止めます。</p></details><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
 </div>
 </section>
 <details><summary>点数の見方・前提・参照資料</summary>
@@ -91,8 +94,8 @@
 </div>
 <small id="sortNote" hidden></small>
 <div class="roleOptions"><b>推定個数／日</b><label><input type="checkbox" id="roleAll"> 全個体を表示</label></div>
-<small>現在は今の姿、育成後は進化設定と育成上限（指定なしはLv.70）を反映した姿で比較します。名前を押すと詳細が開きます。</small>
-<details><summary>担当の見方</summary><p>食材・きのみ単位で絞り込みます。「育成済みなし」は担当がいて全員が育成途中の場合です。「厳選終了」は手動指定または条件達成の個体がいる場合で、それ以外は担当なしも含め「厳選継続中」です。上限到達と育成完了は別に判定します。</p><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
+<small>名前を押すと個体の詳細が開きます。</small>
+<details><summary>担当の見方</summary><p>「現在」は今の姿で、「育成後」は進化設定と育成上限（指定なしはLv.70）を反映した姿で比較します。</p><p>食材・きのみ単位で絞り込みます。「育成済みなし」は担当がいて全員が育成途中の場合です。「厳選終了」は手動指定または条件達成の個体がいる場合で、それ以外は担当なしも含め「厳選継続中」です。上限到達と育成完了は別に判定します。</p><p id="roleGuide"></p><p>きのみは評価する姿で分類します。個体編集で「進化させない」を選ぶと、今の姿で評価します。この設定はブラウザに保存され、TXTには含まれません。全個体を表示すると、同じ担当のほかの候補も確認できます。きのみの厳選目安はこの一覧だけで使います。</p></details>
 <div id="roleList"></div>
 </section>
 <details id="mealReport"><summary>現在の供給力と上位料理</summary>
@@ -106,7 +109,7 @@
 </div>
 <div id="paramsPanel" role="tabpanel" aria-labelledby="paramsTab" hidden>
 <section id="playStyle"><h2>プレイスタイル</h2>
-<p class="muted">設定はこのブラウザに自動保存されます。週が変わっても設定は引き継がれます。</p><p id="settingsError" role="alert"></p>
+<p class="muted">設定・厳選方針・所持数はこのブラウザに自動保存され、翌週も引き継がれます。</p><p id="settingsError" role="alert"></p>
 <div id="conditions">
 <div><div class="line"><b>フィールド</b><button onclick="resetParameters('field')">標準に戻す</button></div>
 <label>通常 <select id="field"><option value="-1">通常フィールドを均等に評価</option></select></label>
@@ -125,7 +128,7 @@
 <label><input type="checkbox" class="fieldUnlockBox" id="unlock-wakakusa-ex" value="wakakusa-ex"> ワカクサEX</label>
 <label><input type="checkbox" class="fieldUnlockBox" id="unlock-cyan-ex" value="cyan-ex"> シアンEX</label>
 <small id="fieldUnlockState" role="status"></small>
-<small>現在の評価には影響しません。今後の機能（よく行くフィールドの選択など）で使うための保存です。</small></div></div>
+<small>解放状況は記録用です。評価には影響しません。</small></div></div>
 <div><div class="line"><b>料理 <button type="button" class="hint" data-help="16" aria-label="説明を表示" aria-expanded="false">?</button></b><button onclick="resetParameters('cooking')">標準に戻す</button></div>
 <label>基本の鍋容量 <input type="number" min="1" id="pot" value="30"></label> ＋ <label>拡張 <input type="number" min="0" id="plus" value="0"></label>
 <label><input type="checkbox" id="camp"> いいキャンプチケット</label>
@@ -174,7 +177,7 @@
 <button id="foodReset">標準に戻す</button>
 </details></div>
 </div>
-<small>厳選方針は自動保存されます。食材の担当が決まると、同じ主食材のほかの個体の育成点に反映されます。</small>
+<small>食材の担当が決まると、同じ主食材のほかの個体の育成点に反映されます。</small>
 </div>
 </section>
 <section id="resources">
@@ -191,22 +194,22 @@
 <button onclick="resetParameters('spending')">アメの使用条件と交換設定を戻す</button>
 <button id="confirmZeros">未入力の資源を 0 個として確認</button>
 <p id="meta" class="note"></p>
-<small>資源の所持数は自動保存されます。アメ不明は一覧では無制限、配分では除外。各個体に単独で使う場合の比較です。アメは個体を選んで入力できます。個体別の試算値は再読み込みでリセットされます。</small></section>
+<small>一覧では各個体に資源を単独で使う想定です。不明のアメは一覧では無制限、配分案では対象外です。アメは個体を選んで入力できます。個体別の試算値は再読み込みでリセットされます。</small></section>
 <details><summary>5匹の編成比較　<span class="muted">同じ枠で候補を入れ替える</span></summary>
-<p>役割で絞る <button type="button" class="hint" data-help="13" aria-label="説明を表示" aria-expanded="false">?</button>　または「全員から選ぶ」で個体を先に指定できます。</p><small>図鑑番号順 → 同種は高Lv順 → 登録順　／　手動指定を優先 <button type="button" class="hint" data-help="12" aria-label="説明を表示" aria-expanded="false">?</button></small><p id="specialNote"></p><div id="slotUI"></div><p id="baseline" class="note"></p>
+<p>役割で絞る <button type="button" class="hint" data-help="13" aria-label="説明を表示" aria-expanded="false">?</button>　または「全員から選ぶ」で個体を先に指定できます。</p><small>手動指定を優先 <button type="button" class="hint" data-help="12" aria-label="説明を表示" aria-expanded="false">?</button></small><p id="specialNote"></p><div id="slotUI"></div><p id="baseline" class="note"></p>
 <label>比較する枠 <select id="compareSlot" onchange="refresh()"><option value="">自動（変化率が最大の枠）</option><option value="1">1枠目のみ</option><option value="2">2枠目のみ</option><option value="3">3枠目のみ</option><option value="4">4枠目のみ</option><option value="5">5枠目のみ</option></select></label> <label>候補の育成地点 <select id="horizon"><option value="goal">長期目標</option><option class="advancedOnly" value="short">短期の効率Lv</option></select></label>
 <label><input type="checkbox" id="goldPlan"> 候補に手持ちのメインスキルのたねも使用</label> <button onclick="resetSlots()">編成比較を初期化</button>
-<details class="explainMore"><summary>編成差の読み方</summary><p>一覧の「編成差」は同役割の枠の中で、入れ替え後に最も改善する指標の変化率です。きのみ・直接火力・自由はエナジー、食材は個数、全体回復は回復量、鍋は容量、大成功は加算幅、おてブは追加回数で比較。現在値ゼロのときは差の実数を表示し、自動選択では新しく生産できる枠を優先します。役割の違う変化率は直接比べず、枠を指定してご覧ください。比較結果は総合点から独立しています。</p></details>
+<details class="explainMore"><summary>編成差の読み方</summary><p>候補は図鑑番号順です。同じ種類は高Lv順、同じLvなら登録順です。</p><p>一覧の「編成差」は同役割の枠の中で、入れ替え後に最も改善する指標の変化率です。きのみ・直接火力・自由はエナジー、食材は個数、全体回復は回復量、鍋は容量、大成功は加算幅、おてブは追加回数で比較。現在値ゼロのときは差の実数を表示し、自動選択では新しく生産できる枠を優先します。役割の違う変化率は直接比べず、枠を指定してご覧ください。比較結果は総合点から独立しています。</p></details>
 </details>
 <details><summary>1日の期待値と回収条件</summary>
-<p>日中15.5時間＋夜8.5時間。個体詳細で現在値と目標値を比較できます。他のツールで算出した1日値を入力すると差を確認できます。</p>
+<p>日中15.5時間＋夜8.5時間。</p>
 <div class="inputs"><label>げんき <select id="energy"><option value=".45">81以上</option><option value=".52">61〜80</option><option value=".58">41〜60</option><option value=".66">1〜40</option><option value="1">0</option></select></label>
 <div class="period"><label>日中の回収間隔 <input type="number" id="gather" value="2" min=".25" max="24" step=".25"> h</label><label><input type="checkbox" id="noDay"> 回収なし</label><button type="button" class="hint" data-help="14" aria-label="説明を表示" aria-expanded="false">?</button></div><div class="period"><label>夜間 <input type="number" id="night" min=".25" max="24" step=".25" value="8"> h</label><label><input type="checkbox" id="noNight"> 回収なし</label><button type="button" class="hint" data-help="14" aria-label="説明を表示" aria-expanded="false">?</button></div>
 <label>個体比較の他のおてボ <input id="buff" type="number" min="0" max="4" value="0"> 匹</label>
 <label>所持上限の仮定 <input id="capInv" type="number" min="0" max="120" value="0">（0＝無制限）</label>
 <label>発動天井 <select id="pity"><option value="144000">Wiki推定</option><option value="142000">142000基準</option><option value="0">補正なし</option></select></label></div>
 <button onclick="resetParameters('daily')">回収・期待値の設定を戻す</button>
-<details class="explainMore"><summary>期待値の計算範囲と注意点</summary><p>各種族の基礎確率に性格・サブを適用。おてスピ・おてボは最大35%。回収間隔ごとの発動ストック上限と、天井の長期平均を近似。所持上限は全員共通の仮定で、超過分はきのみのみ扱います。げんき推移・個別の所持上限・イベント効果・EXの一時SLv上昇・フィールドボーナスは未反映です。</p><p>エナジーは通常の実と対応するチャージ・きのみ技・おてブ増分。大成功・料理エナジー・回復による再加速や他の特殊効果は含みません。全体回復と鍋は標準スキル換算。ミュウ・ダークライは対象レベルまでの入力済み食材枠を均等に集計。ランダム食材は食材ゲットSとビルドアップのみ。鍋と大成功は上限や消費を適用する前の加算量です。</p></details>
+<details class="explainMore"><summary>期待値の計算範囲と注意点</summary><p>個体詳細で現在値と目標値を比較できます。他のツールで算出した1日値を入力すると差を確認できます。</p><p>各種族の基礎確率に性格・サブを適用。おてスピ・おてボは最大35%。回収間隔ごとの発動ストック上限と、天井の長期平均を近似。所持上限は全員共通の仮定で、超過分はきのみのみ扱います。げんき推移・個別の所持上限・イベント効果・EXの一時SLv上昇・フィールドボーナスは未反映です。</p><p>エナジーは通常の実と対応するチャージ・きのみ技・おてブ増分。大成功・料理エナジー・回復による再加速や他の特殊効果は含みません。全体回復と鍋は標準スキル換算。ミュウ・ダークライは対象レベルまでの入力済み食材枠を均等に集計。ランダム食材は食材ゲットSとビルドアップのみ。鍋と大成功は上限や消費を適用する前の加算量です。</p></details>
 </details>
 <details><summary>上級者向け　評価の重み</summary><div class="weights"><fieldset><legend>総合評価</legend><label>個体適性の比重 <input id="qualityW" type="number" value="57" min="0" max="100">%</label><label>短期の比重 <input id="quickW" type="number" value="30" min="0" max="100">%</label><small>個体適性の残りは代替不足、短期の残りは長期に配分します。</small></fieldset><fieldset><legend>おてつだいブースト</legend><label>おてブ貯めの比重 <input id="stackW" type="number" value="35" min="0" max="100">%</label><label>オンフィールドの同タイプ種数（本人含む） <input id="varieties" type="number" value="3" min="1" max="5">種</label><small>貯めでは全タイプを比較。残りは同タイプだけを比較するオンフィールドに配分します。</small></fieldset><fieldset><legend>食材と食材補助</legend><label>Lv60食材担当の最低点 <input id="limitFood" type="number" value="49" min="0" max="100">点</label><label>食材補助の最大減点 <input id="weakW" type="number" value="63" min="0" max="100">%</label><small>食材補助とたねの評価に使用します。Lv60以上のAAA・ABBが対象。ビルドアップの減点幅は食材補助の約54%です。</small></fieldset></div><button onclick="resetWeights()">標準に戻す</button></details>
 <button class="primary" id="backToBox">ボックスで結果を見る</button>
@@ -385,8 +388,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0151"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0151"></script>
-<script src="./announcements.js?v=0151"></script>
+<script src="./app.js?v=0152"></script>
+<script src="./announcements.js?v=0152"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>

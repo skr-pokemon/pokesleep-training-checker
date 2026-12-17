@@ -142,8 +142,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#allocation summary")
         assert p.input_value("#boostCap") == "350" and p.input_value("#boostCapRange") == "350"
         assert p.is_disabled("#boostCapReset")
-        assert "再読み込みしても保持" in p.inner_text("#allocation")
-        assert "個体詳細・短期点は設定枠" in p.inner_text("#allocation")
+        assert "配分案だけに適用し、自動保存" in p.inner_text("#allocation")
+        assert "個体詳細と短期点には種類と日数" in p.inner_text("#allocation")
+        assert not p.is_visible("#allocation details p")
+        p.get_by_text("配分とブーストの計算方法", exact=True).click()
+        assert "使用上限とかけら予算" in p.inner_text("#allocation details")
         plan_rows = "[...document.querySelectorAll('#plan tr')].slice(1).map(tr=>[...tr.cells].map(td=>td.textContent))"
         p.evaluate("allocate()")
         plan = p.text_content("#plan")
@@ -211,7 +214,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         # 条件表示のブースト表記はクイック切替に統合され重複しない。
         assert p.input_value("#modeQuick") == "1" and p.input_value("#daysQuick") == "7"
         assert p.is_disabled("#daysQuick")
-        assert "全体設定" in p.inner_text("#boostQuick")
+        assert "全体のアメブースト" in p.inner_text("#boostQuick")
         conditions = p.inner_text("#boxConditions")
         assert "ミニアメブ" not in conditions and "ホリデー" not in conditions, conditions
         assert p.evaluate("cfg.limit") == 0
@@ -303,12 +306,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.15.0までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0']))")
+        # v0.15.1までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.15.1" in p.locator("#newsList article").first.inner_text()
+        assert "v0.15.2" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -323,7 +326,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.15.1" in p.locator("#newsList article").first.inner_text()
+                assert "v0.15.2" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -469,25 +472,27 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert p.evaluate("picks5()") == [None,"ウブのみ"]
         # 同じ系統の2匹は1項目。ゆめのかけら720のみ入力済み。
-        assert p.inner_text("#coverageValue") == "25%（1/4）"
+        assert p.inner_text("#coverageValue") == "4項目中1項目を確認済み"
         p.click("#coverage summary")
+        assert "同じ系統のアメは1項目" in p.inner_text("#coverage")
+        assert "未入力・未確認" in p.inner_text("#missingResources")
         p.click("#reviewResources")
         assert p.is_visible("#dreamBudget #shards")
         p.click("#confirmZeros")
-        assert p.text_content("#coverageValue") == "75%（3/4）"
+        assert p.text_content("#coverageValue") == "4項目中3項目を確認済み"
         p.click("#resourceStock")
         assert p.is_visible("#stock")
         family_input = p.evaluate("'#inv'+itemKeys.indexOf(all[0].fam)")
         p.fill(family_input, "0")
         p.locator("#stock > button").first.click()
-        assert p.text_content("#coverageValue") == "100%（4/4）"
+        assert p.text_content("#coverageValue") == "全4項目を確認済み"
         p.select_option("#use", "2")
-        assert p.text_content("#coverageValue") == "44%（4/9）"
+        assert p.text_content("#coverageValue") == "9項目中4項目を確認済み"
         p.click("#dreamBudget summary")
         p.check("#usePile")
-        assert p.text_content("#coverageValue") == "33%（4/12）"
+        assert p.text_content("#coverageValue") == "12項目中4項目を確認済み"
         p.reload()
-        assert p.inner_text("#coverageValue") == "33%（4/12）"
+        assert p.inner_text("#coverageValue") == "12項目中4項目を確認済み"
         assert p.is_checked("#usePile") and p.input_value("#use") == "2"
         # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
         before = p.evaluate("all.map(x=>x.lv)")
@@ -906,7 +911,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.15.1" in p.locator("#newsList article").first.inner_text()
+        assert "v0.15.2" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
