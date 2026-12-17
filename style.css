@@ -613,6 +613,10 @@ button.danger:hover {
 }
 #stockRows[hidden] {display:none}
 .stockTabs button {flex:auto;white-space:nowrap}
+#settings > details { margin-bottom:8px; padding:12px }
+#settings > details:last-child { margin-bottom:0 }
+#transfer h3 { margin:10px 0 4px }
+#settings [role="status"]:empty { display:none }
 #settings label {white-space:normal;display:flex;align-items:center;gap:8px;padding:12px 6px;border-bottom:1px solid #dbe6e4}
 #settings input {width:19px;height:19px;flex-shrink:0;accent-color:#ad261b}
 #deleteData:disabled {opacity:.45;cursor:default}

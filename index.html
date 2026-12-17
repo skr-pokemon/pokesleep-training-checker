@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0144">
+<link rel="stylesheet" href="./style.css?v=0145">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.14.4</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.14.5</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -273,7 +273,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <dialog id="settings" aria-labelledby="settingsTitle">
 <button style="float:right" onclick="$('settings').close()">閉じる</button>
 <h2 id="settingsTitle">設定</h2>
-<details id="transfer"><summary>設定の保存・読み込み</summary>
+<details id="transfer" open><summary>パラメーターの保存・読み込み</summary>
 <p>パラメーター、厳選方針、編成の役割を移せます。ボックスや個体の指定は含みません。</p>
 <h3>書き出す</h3>
 <label><input type="checkbox" id="includeResources"> 育成資源・アメ在庫も含める</label>
@@ -284,10 +284,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <button onclick="restoreTransfer()">内容を確認して復元…</button>
 <p id="transferMsg" role="status"></p>
 </details>
-<h3>パラメーター</h3>
+<details id="parameterReset"><summary>パラメーターの初期化</summary>
+<p>パラメーター、厳選方針、編成を初期化します。ボックス、個体別の指定、所持数は残ります。</p>
 <button onclick="resetParameters()">全設定と編成を初期化…</button>
 <p id="resetMessage" role="status"></p>
-<h3>データ管理</h3>
+</details>
+<details id="dataManagement"><summary>データ管理</summary>
 <p>このブラウザで初期化するデータを選んでください。選択しない項目と書き出したファイルは残ります。</p>
 <label><input type="checkbox" id="wipeBoxData"> 手持ちポケモン・編成</label>
 <label><input type="checkbox" id="wipeCandy"> ポケモンのアメ</label>
@@ -298,6 +300,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <p>初期化後はアメが「不明」、たね・ゆめのかけら・ゆめのかたまりが0に戻ります。交換レートや使用条件は変わりません。</p>
 <button class="danger" id="deleteData" disabled onclick="deleteSelected()">選択したデータを初期化…</button>
 <p role="status" id="deleteMsg"></p>
+</details>
 </dialog>
 <dialog id="detail"><button id="x" onclick="$('detail').close()">閉じる</button><button id="editBtn" onclick="editMon(editIndex)">個体を編集</button><button class="danger" id="deleteBtn" onclick="deleteMon(editIndex)">この個体を削除</button><div id="info"></div></dialog>
 <dialog id="stock" aria-labelledby="stockTitle">
@@ -376,8 +379,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0144"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0144"></script>
-<script src="./announcements.js?v=0144"></script>
+<script src="./app.js?v=0145"></script>
+<script src="./announcements.js?v=0145"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
