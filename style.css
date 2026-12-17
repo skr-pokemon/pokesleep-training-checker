@@ -575,6 +575,17 @@ button.danger:hover {
   background: #fff3d6;
   color: #522f00;
 }
+#protectedNotice {
+  padding: 12px;
+  background: #fdecea;
+  color: #5f1a12;
+}
+#protectedNotice p {
+  margin: 8px 0;
+}
+#protectedNotice button {
+  margin-right: 8px;
+}
 
 /* アメ在庫と画像取込 */
 #stockRows label[hidden] { display:none }

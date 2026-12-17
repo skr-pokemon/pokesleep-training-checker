@@ -2276,6 +2276,7 @@ function exportLegacy(json = false) {
 // storageCommit に渡すため、書き込みと分けて組み立てる。
 function recordPayload() {
   return JSON.stringify({
+    version: 1,
     box: records5(),
     team: teamSettings(),
     foodPicks: picks5(),
@@ -2291,8 +2292,9 @@ function persist5() {
     $('storeMsg').textContent = ''
     return true
   }
-  $('storeMsg').textContent =
-    'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
+  $('storeMsg').textContent = storageProtected(store5)
+    ? '保持中のボックスデータがあるため、変更は保存されていません。画面上部の案内を確認してください。'
+    : 'ブラウザに保存できません。変更や削除は今回のみ有効です。必要ならボックス管理からTXTを保存してください。'
   return false
 }
 function restoreResources(saved) {
@@ -2301,41 +2303,99 @@ function restoreResources(saved) {
   for (let k of itemKeys) inventory[k] = saved.items[k] ?? null
   stock5.forEach((id, i) => ($(id).value = saved.counts[i] ?? 0))
 }
+// 本体レコード検証のカタログ。検証・移行の定義は schema.js（#35）。
+function recordCatalog() {
+  return {
+    policies: policyCatalog(),
+    roleOptions: [...roles, ...foodList.map(k => '食材・' + k)],
+    roleCount: roleDefaults.length,
+    stockIds: stock5,
+    itemKeys,
+    shardsId: 'shards',
+    pickOptions: [...berries, ...foodList],
+    validBoxLine: line => {
+      try { recordHeader(line); return true } catch { return false }
+    },
+    defaultPolicies: {
+      berry: policies.berry.presets[1],
+      food: policies.food.presets[1],
+    },
+    oldBerryPolicy: [50, 0, 1, 0, 70, 0, 3, 50],
+    defaultTeam: roleDefaults.map(n => ({ role: roles[n], index: -1 })),
+  }
+}
 function boot5() {
-  let saved
+  // 再読み込みのたびに保持判定をやり直す（試験での再実行も含む）。
+  storageUnprotect(store5)
+  if (legacyKey) storageUnprotect(legacyKey)
+  renderProtectedNotice()
+  $('storeMsg').textContent = ''
+  let saved = null, raw = null, fromLegacy = false, state = 'empty'
   try {
     const currentRead = storageRead(store5)
     const oldRead = legacyKey ? storageRead(legacyKey) : { ok: true, value: null }
     if (!currentRead.ok || !oldRead.ok) throw new Error()
     const current = currentRead.value, old = oldRead.value
-    saved = JSON.parse(current ?? old)
+    raw = current ?? old
+    fromLegacy = current === null && old !== null
     legacyRecord = current !== null && old && current !== old ? old : null
     $('legacyNotice').hidden = !legacyRecord
-    if (current !== null && current === old && legacyKey && !storageRemove(legacyKey))
-      $('storeMsg').textContent = '旧データの控えを削除できませんでした。データ自体は読み込めています。'
-    if (current === null && old && Array.isArray(saved?.box) && saved.items && Array.isArray(saved.counts)) {
-      // 新しいキーへの書き込みと旧キーの削除をまとめて行い、途中失敗時は
-      // 旧キーだけが残る（更新前）状態に戻す。
-      if (storageCommit([[store5, old], [legacyKey, null]]) !== 'ok')
-        $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、TXTで控えてください。'
+    if (raw !== null) {
+      try {
+        saved = JSON.parse(raw)
+        state = recordDataState(saved, recordCatalog())
+      } catch {
+        state = 'invalid'
+      }
+    }
+    if (state === 'current' || state === 'legacy') {
+      if (current !== null && current === old && legacyKey && !storageRemove(legacyKey))
+        $('storeMsg').textContent = '旧データの控えを削除できませんでした。データ自体は読み込めています。'
+      if (fromLegacy) {
+        // 新しいキーへの書き込みと旧キーの削除をまとめて行い、途中失敗時は
+        // 旧キーだけが残る（更新前）状態に戻す。移行した内容はそのまま写し、
+        // 版1の形への書き換えは次回保存で行う。
+        if (storageCommit([[store5, old], [legacyKey, null]]) !== 'ok')
+          $('storeMsg').textContent = '旧データを開きました。保存先の移行に失敗したため、TXTで控えてください。'
+      }
+    } else if (state !== 'empty') {
+      // 未知版・不正な本体は上書きせず保持する。旧キー側が本体の場合は
+      // 新キーへの書き込みで影に隠れないよう、両キーを保持する。
+      const rawByKey = fromLegacy
+        ? { [store5]: raw, [legacyKey]: raw }
+        : { [store5]: raw }
+      if (!fromLegacy && legacyKey && current === old) rawByKey[legacyKey] = raw
+      protectStorageData('record', 'ボックスデータ', state, rawByKey)
+      $('storeMsg').textContent = state === 'unknown'
+        ? '新しい形式の保存データがあります。上書きせず保持しています。'
+        : '保存データを読み込めませんでした。上書きせず保持しています。'
     }
   } catch {
     $('storeMsg').textContent = '保存データを参照できません。初期データで開きました。'
+    state = 'empty'
   }
   confirmedCounts.clear()
-  if (saved && Array.isArray(saved.box) && saved.items && Array.isArray(saved.counts)) {
-    restoreResources(saved)
-    restoreBerryPolicy(saved)
-    setPolicy('food',saved.policies?.food ?? [Number(saved.foodLine),0,0,0,70])
-    const picks = Array.isArray(saved.foodPicks) && saved.foodPicks.length === saved.box.length ? saved.foodPicks : []
-    const keepForms = Array.isArray(saved.keepForms) && saved.keepForms.length === saved.box.length ? saved.keepForms : []
-    const limits = Array.isArray(saved.levelLimits) && saved.levelLimits.length === saved.box.length ? saved.levelLimits : []
-    if (!readBox(saved.box.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, saved.team, limits))
-      $('storeMsg').textContent = '保存データの復元に失敗しました。'
-    return !$('storeMsg').textContent && all.length === saved.box.length
+  if (state === 'current' || state === 'legacy') {
+    // 旧形式は移行表で現行形式へ寄せてから画面へ反映する。
+    const record = migrateRecordData(saved, recordCatalog())
+    restoreResources(record)
+    setPolicy('berry', record.policies.berry)
+    setPolicy('food', record.policies.food)
+    const restored = readBox(record.box.join('\n'), 'マイボックス', 'txt', true,
+      record.foodPicks, record.keepForms, record.team, record.levelLimits)
+    if (!restored || all.length !== record.box.length) {
+      // 個体行の解釈に失敗した分を次回保存で消さないよう保持する。
+      const rawByKey = { [store5]: raw }
+      if (legacyKey && storageRead(legacyKey).value === raw)
+        rawByKey[legacyKey] = raw
+      protectStorageData('record', 'ボックスデータ', 'invalid', rawByKey)
+      $('storeMsg').textContent = '保存データの復元に失敗しました。上書きせず保持しています。'
+      return false
+    }
+    return !$('storeMsg').textContent
   }
   readBox('', 'マイボックス', 'txt', true)
-  return saved === null && !$('storeMsg').textContent
+  return state === 'empty' && !$('storeMsg').textContent
 }
 function import5() {
   let txt = $('paste').value

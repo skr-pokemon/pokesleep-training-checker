@@ -125,19 +125,29 @@ function validSettingValues(values, catalog) {
 }
 
 // ブラウザ保存の設定 {version:1, values}。起動時は項目単位の退避を
-// するため、ここでは「適用してよい形か」だけを見る。
+// するため、ここでは「適用してよい形か」だけを見る。未知版・不正形式は
+// 保持して上書きしない扱い（呼び出し側）のため状態を区別して返す。
+function settingsDataState(data) {
+  const state = schemaVersionState(data, 1)
+  if (state !== 'current') return state
+  return schemaRecord(data.values) ? 'current' : 'invalid'
+}
 function validSettingsData(data) {
-  return schemaVersionState(data, 1) === 'current' && schemaRecord(data.values)
+  return settingsDataState(data) === 'current'
 }
 
 // フィールド解放状況 {version:1, unlocked}。キー不在（未設定）と
 // 未解放は呼び出し側で区別する。穴のある値は検証を通し、
 // normalizeFieldUnlockData で累積形に寄せる（現行互換）。
-function validFieldUnlockData(data, fieldIds) {
-  return schemaRecord(data) && Object.keys(data).length === 2 &&
-    data.version === 1 && Array.isArray(data.unlocked) &&
+function fieldUnlockDataState(data, fieldIds) {
+  const state = schemaVersionState(data, 1)
+  if (state !== 'current') return state
+  return Object.keys(data).length === 2 && Array.isArray(data.unlocked) &&
     data.unlocked.every(id => fieldIds.includes(id)) &&
-    new Set(data.unlocked).size === data.unlocked.length
+    new Set(data.unlocked).size === data.unlocked.length ? 'current' : 'invalid'
+}
+function validFieldUnlockData(data, fieldIds) {
+  return fieldUnlockDataState(data, fieldIds) === 'current'
 }
 // 通常フィールドは解放順序が固定なので累積にし、シアンEXは
 // シアン以前の解放を前提とする。
@@ -177,14 +187,159 @@ function validTransferData(data, catalog) {
   if (Object.hasOwn(data, 'fields') &&
       !validFieldUnlockData(data.fields, catalog.fieldIds)) return false
   if (!Object.hasOwn(data, 'resources')) return true
-  const r = data.resources
-  return schemaMatches(r, ['counts', 'items', 'confirmedCounts']) &&
-    Array.isArray(r.counts) && r.counts.length === catalog.stockIds.length &&
-    r.counts.every((v, i) => schemaCount(v) ||
-      (catalog.stockIds[i] === catalog.shardsId && v === '')) &&
-    Array.isArray(r.confirmedCounts) &&
-    r.confirmedCounts.every(k => catalog.stockIds.includes(k)) &&
-    new Set(r.confirmedCounts).size === r.confirmedCounts.length &&
-    schemaMatches(r.items, catalog.itemKeys) &&
-    catalog.itemKeys.every(k => r.items[k] === null || schemaCount(r.items[k]))
+  return validResourceData(data.resources, catalog)
+}
+
+// 資源 {counts, items, confirmedCounts}。counts の shardsId だけ
+// 空欄（無制限）を許し、0 は予算なし。items の null は不明（未入力）、
+// 0 は0個で確認済み。legacy では counts の後ろの欠落、items の
+// 一部キー欠落、confirmedCounts の項目なしを旧形式として許す
+// （欠落分は 0 / null / 未確認として読み込む）。
+function validResourceData(r, catalog, legacy = false) {
+  if (!schemaRecord(r)) return false
+  const keys = legacy ? ['counts', 'items', 'confirmedCounts'] : null
+  if (legacy
+    ? !Object.keys(r).every(k => keys.includes(k)) ||
+      !Object.hasOwn(r, 'counts') || !Object.hasOwn(r, 'items')
+    : !schemaMatches(r, ['counts', 'items', 'confirmedCounts'])) return false
+  if (!Array.isArray(r.counts) ||
+      (legacy ? r.counts.length > catalog.stockIds.length
+        : r.counts.length !== catalog.stockIds.length) ||
+      !r.counts.every((v, i) => schemaCount(v) ||
+        (catalog.stockIds[i] === catalog.shardsId && v === ''))) return false
+  if (!legacy || Object.hasOwn(r, 'confirmedCounts')) {
+    if (!Array.isArray(r.confirmedCounts) ||
+        !r.confirmedCounts.every(k => catalog.stockIds.includes(k)) ||
+        new Set(r.confirmedCounts).size !== r.confirmedCounts.length) return false
+  }
+  if (!schemaRecord(r.items)) return false
+  const itemKeys = Object.keys(r.items)
+  return (legacy ? itemKeys.every(k => catalog.itemKeys.includes(k))
+      : schemaMatches(r.items, catalog.itemKeys)) &&
+    itemKeys.every(k => r.items[k] === null || schemaCount(r.items[k]))
+}
+
+// 本体レコード。現行版（version:1）は
+// {version, box, team, foodPicks, keepForms, levelLimits, policies,
+//  berryPolicyVersion, counts, confirmedCounts, items} の全項目がそろう形。
+// 版なしは旧形式として読み込む。旧形式では team / foodPicks / keepForms /
+// levelLimits / policies / berryPolicyVersion / confirmedCounts の項目なし、
+// counts の後ろの欠落、items の一部キー欠落、policies の代わりの
+// foodLine、berry 方針の旧5項目を許す（移行表は migrateRecordData）。
+// 項目があるのに型違い・長さ不一致・範囲外・余分なキーの場合は、
+// 旧形式でも不正として扱い、黙って既定値に落とさない。
+// berryPolicyVersion は部分版で、全体の版とは別に残す。
+// catalog は呼び出し側が用意する：
+// {policies, roleOptions, roleCount, stockIds, itemKeys, shardsId,
+//  pickOptions, validBoxLine, defaultPolicies, oldBerryPolicy, defaultTeam}
+const recordKeys = ['version', 'box', 'team', 'foodPicks', 'keepForms',
+  'levelLimits', 'policies', 'berryPolicyVersion', 'counts',
+  'confirmedCounts', 'items']
+const legacyRecordKeys = [...recordKeys.slice(1), 'foodLine']
+function validPolicyValues(values, spec, legacyLengths = []) {
+  return Array.isArray(values) &&
+    (values.length === spec.fields.length || legacyLengths.includes(values.length)) &&
+    values.every((v, i) => spec.options[spec.fields[i]].includes(v))
+}
+function recordDataState(data, catalog) {
+  if (!schemaRecord(data)) return 'invalid'
+  if (Object.hasOwn(data, 'version')) {
+    if (!Number.isSafeInteger(data.version) || data.version < 1) return 'invalid'
+    if (data.version !== 1) return 'unknown'
+  }
+  const legacy = !Object.hasOwn(data, 'version')
+  const keys = Object.keys(data)
+  if (!keys.every(k => (legacy ? legacyRecordKeys : recordKeys).includes(k)) ||
+      (legacy
+        ? !['box', 'counts', 'items'].every(k => Object.hasOwn(data, k))
+        : !schemaMatches(data, recordKeys))) return 'invalid'
+  const box = data.box
+  if (!Array.isArray(box) ||
+      !box.every(line => typeof line === 'string' && catalog.validBoxLine(line)))
+    return 'invalid'
+  const perBox = (values, valid) => Array.isArray(values) &&
+    values.length === box.length && values.every(valid)
+  if (Object.hasOwn(data, 'team')) {
+    if (!Array.isArray(data.team) || data.team.length !== catalog.roleCount ||
+        !data.team.every(slot => schemaMatches(slot, ['role', 'index']) &&
+          catalog.roleOptions.includes(slot.role) &&
+          Number.isSafeInteger(slot.index) &&
+          slot.index >= -1 && slot.index < box.length)) return 'invalid'
+  } else if (!legacy) return 'invalid'
+  if (Object.hasOwn(data, 'foodPicks')) {
+    // null は指定なし。きのみ・食材の名前はカタログで照合する。
+    if (!perBox(data.foodPicks,
+      v => v === null || catalog.pickOptions.includes(v))) return 'invalid'
+  } else if (!legacy) return 'invalid'
+  if (Object.hasOwn(data, 'keepForms')) {
+    if (!perBox(data.keepForms, v => typeof v === 'boolean')) return 'invalid'
+  } else if (!legacy) return 'invalid'
+  if (Object.hasOwn(data, 'levelLimits')) {
+    // null は上限なし、'current' は現在Lv止め、数値は上限Lv。
+    if (!perBox(data.levelLimits, v => v === null || v === 'current' ||
+      (Number.isSafeInteger(v) && v >= 1 && v <= 70))) return 'invalid'
+  } else if (!legacy) return 'invalid'
+  if (Object.hasOwn(data, 'policies')) {
+    if (!schemaMatches(data.policies, Object.keys(catalog.policies)) ||
+        !validPolicyValues(data.policies.berry, catalog.policies.berry,
+          legacy ? [5] : []) ||
+        !validPolicyValues(data.policies.food, catalog.policies.food))
+      return 'invalid'
+  } else if (!legacy) return 'invalid'
+  if (Object.hasOwn(data, 'foodLine')) {
+    // policies が無い旧形式だけの項目。食材方針の第1条件として読む。
+    if (!legacy || Object.hasOwn(data, 'policies') ||
+        !catalog.policies.food.options[catalog.policies.food.fields[0]]
+          .includes(Number(data.foodLine))) return 'invalid'
+  }
+  if (Object.hasOwn(data, 'berryPolicyVersion')) {
+    if (!Number.isSafeInteger(data.berryPolicyVersion) ||
+        data.berryPolicyVersion < 1) return 'invalid'
+    if (data.berryPolicyVersion !== 2) return 'unknown'
+  } else if (!legacy) return 'invalid'
+  const resources = { counts: data.counts, items: data.items }
+  if (Object.hasOwn(data, 'confirmedCounts'))
+    resources.confirmedCounts = data.confirmedCounts
+  if (!validResourceData(resources, catalog, legacy)) return 'invalid'
+  return legacy ? 'legacy' : 'current'
+}
+function validRecordData(data, catalog) {
+  return ['current', 'legacy'].includes(recordDataState(data, catalog))
+}
+
+// 旧形式の本体レコードを現行形式へ寄せる移行表。欠落項目は
+// 指定なし・既定値として補い、既にある値（空欄・0・null を含む）は
+// 変えない。入力は書き換えず新しいオブジェクトを返す。
+// 旧標準のきのみ方針（berryPolicyVersion なしで旧標準と完全一致）は
+// 現行の標準へ移行する（従来の restoreBerryPolicy と同じ扱い）。
+function migrateRecordData(data, catalog) {
+  const box = data.box
+  const berry = data.policies?.berry
+  const oldBerry = !data.berryPolicyVersion && Array.isArray(berry) &&
+    [5, 8].includes(berry.length) &&
+    berry.every((n, i) => n === catalog.oldBerryPolicy[i])
+  return {
+    version: 1,
+    box: [...box],
+    team: data.team
+      ? data.team.map(slot => ({ ...slot }))
+      : catalog.defaultTeam.map(slot => ({ ...slot })),
+    foodPicks: data.foodPicks ? [...data.foodPicks] : box.map(() => null),
+    keepForms: data.keepForms ? [...data.keepForms] : box.map(() => false),
+    levelLimits: data.levelLimits ? [...data.levelLimits] : box.map(() => null),
+    policies: {
+      berry: oldBerry ? [...catalog.defaultPolicies.berry]
+        : berry ? (berry.length === 5 ? [...berry, 0, 3, 50] : [...berry])
+        : [...catalog.defaultPolicies.berry],
+      food: data.policies?.food ? [...data.policies.food]
+        : Object.hasOwn(data, 'foodLine')
+          ? [Number(data.foodLine), 0, 0, 0, 70]
+          : [...catalog.defaultPolicies.food],
+    },
+    berryPolicyVersion: 2,
+    counts: catalog.stockIds.map((_, i) => data.counts[i] ?? 0),
+    confirmedCounts: [...(data.confirmedCounts ?? [])],
+    items: Object.fromEntries(catalog.itemKeys.map(k =>
+      [k, data.items[k] ?? null])),
+  }
 }
