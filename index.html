@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0150">
+<link rel="stylesheet" href="./style.css?v=0151">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.15.0</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.15.1</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><button onclick="openStock()">アメ在庫</button><button onclick="$('importer').showModal()">ボックス管理・読込</button><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button><button onclick="openSettings()">設定</button></main></header>
 <main id="workspace">
@@ -289,9 +289,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <div class="transferActions"><button id="exportSave" onclick="writeExport(false)">JSONで保存</button><button id="exportCopy" onclick="writeExport(true)">クリップボード<wbr>へコピー</button></div>
 <p id="exportMsg" role="status"></p>
 <h3 class="transferRead">読み込む</h3>
-<p>現在読み込めるのは、個体情報を含まない設定共有用JSONです。完全バックアップの読み込みは次回のアップデートで追加します。</p>
-<div class="fileDrop" id="transferFileDrop"><span class="dropHint">JSONをここにドロップ、または</span><input type="file" accept=".json,application/json" id="transferFile" aria-label="設定ファイル"></div>
-<textarea id="transferText" rows="3" aria-label="設定データ" placeholder="またはコピーした設定を貼り付け" oninput="$('transferMsg').textContent=''"></textarea>
+<p>完全バックアップと、個体情報を含まない設定共有用JSONを読み込めます。含まれる内容だけを置き換え、含まれない内容は現在のまま保持します。復元前に上書き範囲を確認します。</p>
+<div class="fileDrop" id="transferFileDrop"><span class="dropHint">JSONをここにドロップ、または</span><input type="file" accept=".json,application/json" id="transferFile" aria-label="バックアップ・設定ファイル"></div>
+<textarea id="transferText" rows="3" aria-label="バックアップ・設定データ" placeholder="またはコピーしたJSONを貼り付け" oninput="$('transferMsg').textContent=''"></textarea>
 <button onclick="restoreTransfer()">内容を確認して復元…</button>
 <p id="transferMsg" role="status"></p>
 </details>
@@ -379,17 +379,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./game-data.js?v=090"></script>
 <script src="./recipes.js?v=food2"></script>
 <script src="./storage.js?v=0144"></script>
-<script src="./schema.js?v=0150"></script>
+<script src="./schema.js?v=0151"></script>
 <script src="./box-record.js?v=food2"></script>
 <script src="./scoring.js?v=0130"></script>
 <script src="./import.js?v=090"></script>
 <script src="./selection.js?v=090"></script>
 <script src="./food-priority.js?v=090"></script>
-<script src="./parameters.js?v=0150"></script>
+<script src="./parameters.js?v=0151"></script>
 <script src="./image-input.js?v=080"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0150"></script>
-<script src="./announcements.js?v=0150"></script>
+<script src="./app.js?v=0151"></script>
+<script src="./announcements.js?v=0151"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
