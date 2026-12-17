@@ -306,12 +306,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.15.2までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2']))")
+        # v0.16.0までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.16.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -326,7 +326,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.16.0" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -496,13 +496,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.is_checked("#usePile") and p.input_value("#use") == "2"
         # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
         before = p.evaluate("all.map(x=>x.lv)")
-        assert p.locator('#head th').count() == 2
-        assert p.locator('#head th').first.inner_text().startswith('個体')
+        assert p.locator('#head th').first.inner_text().startswith('順位')
         assert p.locator('#head th').last.inner_text().startswith('総合')
         for width in (320,393,w):
             p.set_viewport_size(dict(width=width,height=900))
             assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth")
-            assert p.locator('#list tr').first.locator('td').nth(1).inner_text()==str(max(before))
+            assert p.evaluate("document.querySelector('#list tr td:nth-child(6) b').textContent")==str(max(before))
+        p.click('#openFilter')
         for mode in ('compact','full'):
             p.set_checked('#allColumns', mode == 'full')
             assert p.evaluate("""[...document.querySelectorAll('#list tr')].every(row => {
@@ -512,24 +512,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             })""")
         assert p.locator('#head th').count()==12
         p.uncheck('#allColumns')
+        p.click('#filterApply')
         assert p.evaluate("all.map(x=>x.lv)")==before
         for key in ('short','gold','silver','delta','gap','q','i','dex','level','name','lv','long'):
             p.select_option("#sort", key)
-            columns = 2 if key in ('lv','i','dex','level','name') else 3
-            assert p.locator('#head th').count() == columns
+            score = key not in ('i','dex','level','name')
+            assert p.locator('#head .colRank').count() == (1 if score else 0)
             assert p.evaluate("""Array.from(document.querySelectorAll('#list tr')).every(row => {
                 const mon = all.find(x => x.i === Number(row.dataset.i))
                 return row.cells.length === document.querySelectorAll('#head th').length &&
-                    row.cells[0].innerText.includes('Lv.' + mon.L) &&
-                    row.cells[1].innerText === String(mon.lv)
+                    row.querySelector('.colMon').textContent.includes('Lv.' + mon.L) &&
+                    row.cells[row.cells.length - (document.querySelector('.colMetric') ? 2 : 1)]
+                        .innerText.trim() === String(mon.lv)
             })""")
         assert p.locator('#head th').last.inner_text()=='長期'
         add = p.locator("#addMon")
         pos = add.bounding_box()
-        assert w - 90 < pos["x"] < w - 50 and 800 < pos["y"] < 850
+        assert pos["x"] > w - 160 and (pos["y"] > 800 if w < 720 else pos["y"] < 400)
         p.evaluate("document.querySelector('#boxPanel > details').open=true")
         p.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-        assert p.evaluate("scrollY > 0") and add.bounding_box() == pos
+        assert p.evaluate("scrollY > 0") and (add.bounding_box() == pos if w < 720 else add.bounding_box()["y"] < pos["y"])
         assert p.locator("#boxTab").bounding_box()["y"] == 0
         p.click("#paramsTab")
         assert add.is_hidden() and p.is_visible("#paramsPanel")
@@ -838,9 +840,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.select_option("#sort", "name")
         assert p.evaluate(rows) == [6, 7, 0, 5, 3, 8, 1, 4, 2], p.evaluate(rows)
         # 検索と行クリックの個体対応は従来どおり。
+        p.click("#openFilter")
         p.fill("#q", "フシギダネ")
+        assert p.inner_text("#filterApply") == "3匹を表示"
+        p.click("#filterApply")
         assert p.evaluate(rows) == [7, 3, 8], p.evaluate(rows)
-        p.fill("#q", "")
+        assert "絞り込み中" in p.inner_text("#filterState")
+        p.click("#openFilter")
+        p.click("#boxFilterClear")
+        p.click("#filterApply")
+        assert p.evaluate("view.length") == 9
         p.locator('#list tr[data-i="6"] button').first.click()
         assert "あお" in p.inner_text("#info h2") and "Lv.30" in p.inner_text("#info h2")
         # 再読み込みしても並び順が復元される。
@@ -911,10 +920,55 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.16.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
+        # #72/#46: タイプ絞り込み（評価時の姿）と一覧出力の設定移動。
+        p.evaluate("""readBox([
+            'ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3',
+            'ポッチャマ,10,1,てれや,とくせんエッグ,ふといながねぎ,あまいミツ',
+            'ポッチャマ,10,1,てれや,とくせんエッグ,ふといながねぎ,あまいミツ',
+        ].join('\\n'), 'TEST', 'csv', true, [], [false, true])""")
+        assert p.evaluate("[evalType(all.find(x=>!x.keepForm)), evalType(all.find(x=>x.keepForm))]") == ["はがね", "みず"]
+        scores = p.evaluate("all.map(x=>x.lv)")
+        p.click("#openFilter")
+        p.click('#typeFilters button[data-type="はがね"]')
+        assert p.inner_text("#filterApply") == "1匹を表示"
+        p.keyboard.press("Escape")  # 仮編集は破棄される
+        assert p.evaluate("view.length") == 2
+        p.click("#openFilter")
+        p.click('#typeFilters button[data-type="はがね"]')
+        p.click("#filterApply")
+        assert p.evaluate("view.map(x=>x.keepForm)") == [False]
+        assert p.evaluate("all.map(x=>x.lv)") == scores
+        p.click("#openFilter")
+        p.click('#typeFilters button[data-type="みず"]')
+        p.click("#filterApply")
+        assert p.evaluate("view.length") == 2
+        p.evaluate("openSettings()")
+        assert p.inner_text("#exportCount") == "2匹"
+        with p.expect_download() as dl:
+            p.click("#exportCsv")
+        assert len(dl.value.path().read_text(encoding="utf-8-sig").strip().splitlines()) == 3
+        p.keyboard.press("Escape")
+        p.click("#openFilter")
+        p.fill("#q", "存在しない名前")
+        p.click("#filterApply")
+        assert p.evaluate("view.length") == 0
+        p.evaluate("openSettings()")
+        assert p.is_disabled("#exportCsv") and p.is_disabled("#exportTsv")
+        assert "0匹" in p.inner_text("#exportListNote")
+        p.keyboard.press("Escape")
+        p.click("#openFilter")
+        p.click("#boxFilterClear")
+        p.click("#filterApply")
+        assert p.evaluate("view.length") == 2
+        for width in (320,390,768,834,1194,1440):
+            p.set_viewport_size(dict(width=width,height=900))
+            assert p.is_visible("#boxToolbar") and p.is_visible("#addMon")
+            assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth + 1"), width
+        p.set_viewport_size(dict(width=w,height=900))
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
