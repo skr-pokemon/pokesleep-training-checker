@@ -1,6 +1,15 @@
 // 新しい順。date と expires は日本時間の YYYY-MM-DD。過去分は一覧のみ。
 const announcements = [
   {
+    id: 'v0.14.1', category: 'アップデート',
+    title: '保存まわりの信頼性を改善しました',
+    summary: '設定の復元や初期化の途中で保存に失敗しても、保存済みデータが中途半端な状態にならないようにしました。',
+    details: [
+      '設定JSONの復元、パラメーターの初期化、データ管理の削除など、複数の保存先をまとめて更新する操作で、途中の保存に失敗した場合は保存済みデータを操作前の状態に戻します。成功したときだけ成功と表示します。',
+      '保存形式や評価・順位は変わりません。既存の保存データはそのまま読み込めます。',
+    ],
+  },
+  {
     id: 'v0.14.0', category: 'アップデート',
     title: '配分案でブーストの使用上限を調整できるようになりました',
     summary: '「手持ち資源の配分案を試す」にブースト使用上限を追加し、ボックス上部でブーストの種類・日数も切り替えられるようにしました。',
@@ -116,9 +125,9 @@ function initAnnouncements() {
   // 保存データがある旧版ユーザーには、導入時のお知らせも届ける。
   let seen = new Set(items.map(a => a.id))
   try {
-    const saved = JSON.parse(localStorage.getItem(key))
+    const saved = JSON.parse(storageRead(key).value)
     if (Array.isArray(saved)) seen = new Set(saved)
-    else if (localStorage.getItem(store5) || (legacyKey && localStorage.getItem(legacyKey))) seen.clear()
+    else if (storageRead(store5).value || (legacyKey && storageRead(legacyKey).value)) seen.clear()
   } catch { /* 保存不可のときも一覧は閲覧できる。 */ }
 
   function syncNews() {
@@ -136,7 +145,7 @@ function initAnnouncements() {
         bell.focus({preventScroll:true})
       }
     }
-    try { localStorage.setItem(key, JSON.stringify([...seen])) } catch { /* このページ内だけで保持 */ }
+    storageWrite(key, JSON.stringify([...seen])) // 失敗時はこのページ内だけで保持
   }
 
   function openNews(first) {
