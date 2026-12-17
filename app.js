@@ -857,7 +857,8 @@ const cancelBoxFile = textFileInput('file','err',async (file,active) => {
   $('paste').value = ext = ''
   $('formChoices').replaceChildren()
 })
-$('importer').addEventListener('close',cancelBoxFile)
+// 閉じた直後にドロップで開き直した場合、遅れて届くcloseで読み込みを止めない。
+$('importer').addEventListener('close', () => { if (!$('importer').open) cancelBoxFile() })
 // 空ボックス案内へのドロップも、ボックス管理・読込と同じ検証・確認手順を通す。
 bindDropZone($('emptyBox'), files => {
   if (!files.length) return
