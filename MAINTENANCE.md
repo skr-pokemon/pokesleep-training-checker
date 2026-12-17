@@ -45,11 +45,26 @@
 |food-priority.js / selection.js|主食材の供給力評価・厳選条件の判定|
 |scoring.js|個体の復号・素質、育成費用計算、日産、編成、独自の優先度評価|
 |import.js|TXT・CSV・TSV の変換、同名候補の判定|
+|storage.js|ブラウザ保存の共通入口。複数キー更新のロールバック（#34）|
 |box-record.js|本体とスクショ登録で共有する保存先と個体情報の読み取り|
 |announcements.js|お知らせ、更新履歴、ブラウザ別の既読管理|
 |parameters.js|パラメーターの自動保存・初期化、設定の移行、出力日時|
 |app.js|入力設定、表示、編成操作、保存・移行|
 |check.cjs / check_ui.py / check_parameters.py / check_candy.py|Node.js 回帰テストと任意の Chromium 操作試験|
+
+## 保存キー一覧
+
+キー基底は box-record.js の storageKeys(path) が生成する `pokesleep-public-v1:<パス>`（以下 store5）。旧キーは末尾 index.html 付きの変種。読み書きは storage.js のアダプタ（storageRead / storageWrite / storageRemove / storageCommit）を通す。複数キー更新（設定JSON復元、パラメーター初期化、データ管理の選択削除、旧キー移行）は storageCommit で途中失敗時に更新前へ戻す。キー名と保存形式は変更しない。
+
+|キー|内容|書き手|読み手|重要度|
+|---|---|---|---|---|
+|store5（本体）|ボックス、編成、食材指定、進化指定、育成上限、厳選方針、在庫、資源|app.js persist5()（複数キー時は storageCommit）|app.js boot5()、announcements.js（存在確認）、status-reader/ui.js（読み取りのみ）|必須|
+|旧キー（legacyKey）|旧形式の本体レコード|なし（移行元）|app.js boot5()、announcements.js、status-reader/ui.js|必須（移行・削除は storageCommit / storageRemove）|
+|store5 + ':parameters'|パラメーター設定 {version:1, values}|parameters.js saveSettings()（複数キー時は storageCommit）|parameters.js initSettings()|必須|
+|store5 + ':fields'|フィールド解放状況 {version:1, unlocked}|parameters.js saveFieldUnlock()（復元時は storageCommit）|parameters.js initFieldUnlock()|必須|
+|store5 + ':sort' / ':sortDirs'|並び順・方向|app.js saveSort()|app.js restoreSort()|低（失敗は無言で画面内保持）|
+|store5 + ':news'|お知らせ既読ID配列|announcements.js syncNews()|announcements.js initAnnouncements()|低（同上）|
+|sessionStorage 'reader:<パス>'|スクショ登録の一時ドラフト|status-reader/ui.js|app.js receiveReaderEntry()|対象外（トークン方式を維持）|
 
 ローカルでも開けるよう、通常の script タグでデータ、計算、変換、画面の順に読み込む。ファイル追加時は .gitignore の許可リストも更新する。実行時に外部サービスやビルドは不要。
 

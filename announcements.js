@@ -1,6 +1,15 @@
 // 新しい順。date と expires は日本時間の YYYY-MM-DD。過去分は一覧のみ。
 const announcements = [
   {
+    id: 'v0.14.2', category: 'アップデート',
+    title: '保存まわりの信頼性を改善しました',
+    summary: '設定の復元や初期化の途中で保存に失敗しても、保存済みデータが中途半端な状態にならないようにしました。',
+    details: [
+      '設定JSONの復元、パラメーターの初期化、データ管理の削除など、複数の保存先をまとめて更新する操作で、途中の保存に失敗した場合は保存済みデータを操作前の状態に戻します。成功したときだけ成功と表示します。',
+      '保存形式や評価・順位は変わりません。既存の保存データはそのまま読み込めます。',
+    ],
+  },
+  {
     id: 'v0.14.1', category: 'アップデート',
     title: 'Lv.30で第1食材が減る個体に注意書きを追加しました',
     summary: '食材とくいで第1・第2食材が異なる個体は、Lv.30〜59で第1食材の量が同じ条件ならLv.29の約半分になります。',
@@ -126,9 +135,9 @@ function initAnnouncements() {
   // 保存データがある旧版ユーザーには、導入時のお知らせも届ける。
   let seen = new Set(items.map(a => a.id))
   try {
-    const saved = JSON.parse(localStorage.getItem(key))
+    const saved = JSON.parse(storageRead(key).value)
     if (Array.isArray(saved)) seen = new Set(saved)
-    else if (localStorage.getItem(store5) || (legacyKey && localStorage.getItem(legacyKey))) seen.clear()
+    else if (storageRead(store5).value || (legacyKey && storageRead(legacyKey).value)) seen.clear()
   } catch { /* 保存不可のときも一覧は閲覧できる。 */ }
 
   function syncNews() {
@@ -146,7 +155,7 @@ function initAnnouncements() {
         bell.focus({preventScroll:true})
       }
     }
-    try { localStorage.setItem(key, JSON.stringify([...seen])) } catch { /* このページ内だけで保持 */ }
+    storageWrite(key, JSON.stringify([...seen])) // 失敗時はこのページ内だけで保持
   }
 
   function openNews(first) {

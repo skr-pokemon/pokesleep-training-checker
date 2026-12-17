@@ -568,6 +568,41 @@ deleteMon(1);boot5()
 assert.deepEqual(levelLimits5(),[29,59,60,'current',30])
 assert(readBox(cappedBox.join('\n'),'TEST','txt'))
 assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
+// 保存アダプタ（#34）：複数キー更新の途中失敗で更新前に戻ることを
+// キー不在・既存値・削除の組み合わせと各書き込み位置で確認する。
+{
+ const rawSet=localStorage.setItem, rawRemove=localStorage.removeItem, rawGet=localStorage.getItem
+ const reset=()=>{localStorage.setItem=rawSet;localStorage.removeItem=rawRemove;localStorage.getItem=rawGet
+  for(const k of ['t:a','t:b','t:c']) rawRemove(k); rawSet('t:a','old-a'); rawSet('t:c','old-c')}
+ const state=()=>[rawGet('t:a'),rawGet('t:b'),rawGet('t:c')]
+ // 全成功（更新・新規・削除）
+ reset()
+ assert.equal(storageCommit([['t:a','new-a'],['t:b','new-b'],['t:c',null]]),'ok')
+ assert.deepEqual(state(),['new-a','new-b',null])
+ // 各位置で1回だけ失敗させる。保存状態は更新前にそろう。
+ for(const failAt of [1,2,3]){
+  reset(); let calls=0
+  const fail=fn=>(k,v)=>{ if(++calls===failAt) throw Error('injected'); return fn(k,v) }
+  localStorage.setItem=fail(rawSet); localStorage.removeItem=fail(rawRemove)
+  assert.equal(storageCommit([['t:a','new-a'],['t:b','new-b'],['t:c',null]]),'rolled-back')
+  assert.deepEqual(state(),['old-a',null,'old-c'])
+ }
+ // ロールバック自体も失敗したら区別して返す。
+ reset(); let calls=0
+ localStorage.setItem=(k,v)=>{ if(++calls>=2) throw Error('injected'); return rawSet(k,v) }
+ assert.equal(storageCommit([['t:a','new-a'],['t:b','new-b']]),'rollback-failed')
+ // 現値を控えられない場合は何も書かない。
+ reset(); localStorage.getItem=()=>{throw Error('injected')}
+ assert.equal(storageCommit([['t:a','new-a']]),'rolled-back')
+ localStorage.getItem=rawGet; assert.deepEqual(state(),['old-a',null,'old-c'])
+ // 単一キーの成功・失敗の明示。
+ assert.equal(storageWrite('t:a','x'),true); assert.deepEqual(storageRead('t:a'),{ok:true,value:'x'})
+ assert.equal(storageRemove('t:a'),true); assert.deepEqual(storageRead('t:a'),{ok:true,value:null})
+ localStorage.setItem=()=>{throw Error('injected')}; assert.equal(storageWrite('t:a','x'),false)
+ localStorage.removeItem=()=>{throw Error('injected')}; assert.equal(storageRemove('t:a'),false)
+ localStorage.getItem=()=>{throw Error('injected')}; assert.deepEqual(storageRead('t:a'),{ok:false,value:null})
+ reset(); for(const k of ['t:a','t:b','t:c']) rawRemove(k)
+}
 console.log('PASS',dex5.length,'species/forms',itemKeys.length,'inventory fields')
 `,
   {

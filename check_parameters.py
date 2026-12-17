@@ -441,4 +441,67 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert not qerrors, qerrors
     print("PASS boost cap storage, legacy JSON, clamp and reset")
     ctx.close()
+    # 複数キー更新の途中失敗（#34）：復元・初期化で2番目の書き込みだけ
+    # 失敗させても、保存済みデータは更新前にそろい、成功表示は出ない。
+    ctx = browser.new_context(viewport=dict(width=390, height=844))
+    r = ctx.new_page()
+    r.set_default_timeout(5000)
+    rerrors = []
+    r.on("pageerror", lambda e: rerrors.append(str(e)))
+    r.goto(f"http://127.0.0.1:{server.server_port}/")
+    r.evaluate("csv=>{readBox(csv,'TEST','csv');persist5()}", csv)
+    r.click("#paramsTab")
+    r.fill("#pot","69")
+    r.check("#unlock-cyan")
+    exported = r.evaluate("exportSettings()")
+    assert exported["fields"]["unlocked"] == ["wakakusa","cyan"]
+    r.fill("#pot","48")
+    r.evaluate("$('unlock-taupe').click()")
+    snapshot = r.evaluate(
+        "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))")
+    r.evaluate("""() => {
+        const original = Storage.prototype.setItem
+        let calls = 0
+        Storage.prototype.setItem = function(k,v) {
+            if (++calls === 2) throw Error('injected')
+            return original.call(this,k,v)
+        }
+        window.restoreSetItem = () => { Storage.prototype.setItem = original }
+    }""")
+    r.evaluate("openSettings()")
+    r.click("#transfer summary")
+    r.fill("#transferText", json.dumps(exported))
+    r.once("dialog", lambda d:d.accept())
+    r.evaluate("restoreTransfer()")
+    r.evaluate("restoreSetItem()")
+    msg = r.inner_text("#transferMsg")
+    assert "保存できませんでした" in msg and "復元前の状態に戻しました" in msg, msg
+    assert r.evaluate(
+        "[store5,settingsKey,store5+':fields'].map(k=>localStorage.getItem(k))") == snapshot
+    r.reload()
+    assert r.input_value("#pot") == "48"
+    r.click("#paramsTab")
+    assert r.is_checked("#unlock-taupe")
+    # 全パラメーター初期化（設定＋本体）でも途中失敗時は更新前に戻る。
+    snapshot = r.evaluate("[store5,settingsKey].map(k=>localStorage.getItem(k))")
+    r.evaluate("""() => {
+        const original = Storage.prototype.setItem
+        let calls = 0
+        Storage.prototype.setItem = function(k,v) {
+            if (++calls === 2) throw Error('injected')
+            return original.call(this,k,v)
+        }
+        window.restoreSetItem = () => { Storage.prototype.setItem = original }
+    }""")
+    r.once("dialog", lambda d:d.accept())
+    r.evaluate("resetParameters()")
+    r.evaluate("restoreSetItem()")
+    msg = r.inner_text("#resetMessage")
+    assert "保存できませんでした" in msg and "初期化前の状態に戻しました" in msg, msg
+    assert r.evaluate("[store5,settingsKey].map(k=>localStorage.getItem(k))") == snapshot
+    r.reload()
+    assert r.input_value("#pot") == "48"
+    assert not rerrors, rerrors
+    print("PASS multi-key rollback on restore and reset")
+    ctx.close()
     browser.close()
