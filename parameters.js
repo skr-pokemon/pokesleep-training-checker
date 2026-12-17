@@ -69,6 +69,11 @@ function settingCatalog() {
 function validSetting(id,value) {
   return validSettingValue(id,value,settingCatalog())
 }
+function policyCatalog() {
+  return Object.fromEntries(Object.entries(policies).map(([type,{fields}]) =>
+    [type,{fields,options:Object.fromEntries(fields.map(id =>
+      [id,policyOptions(id).map(([n]) => n)]))}]))
+}
 function applySettings(values,ids = settingIds) {
   for (const id of ids) {
     if (!validSetting(id,values[id])) continue
@@ -109,8 +114,70 @@ function saveSettings() {
     $('settingsError').textContent = ''
     return true
   }
-  $('settingsError').textContent = '設定をブラウザに保存できません。'
+  $('settingsError').textContent = storageProtected(settingsKey)
+    ? '保持中の設定データがあるため、設定は保存されていません。画面上部の案内を確認してください。'
+    : '設定をブラウザに保存できません。'
   return false
+}
+// 未知版・不正な必須データの保持案内（#35 PR2）。保持中は保存値を
+// 上書きせず、控えのファイル保存と、明示的な破棄による上書き許可を出す。
+function protectStorageData(kind,label,reason,rawByKey) {
+  const entry = {kind,label,reason,keys:Object.keys(rawByKey),raw:rawByKey}
+  for (const key of entry.keys) storageProtect(key,entry)
+  renderProtectedNotice()
+  return entry
+}
+function renderProtectedNotice() {
+  const notice = $('protectedNotice')
+  if (!notice) return
+  const entries = [...new Set(storageProtectedEntries())]
+  notice.hidden = !entries.length
+  notice.replaceChildren()
+  for (const entry of entries) {
+    const text = document.createElement('p')
+    text.textContent = (entry.reason === 'unknown'
+      ? '新しい形式の' + entry.label + 'が保存されています。このバージョンでは読み込めないため、上書きせず保持しています。'
+      : '読み込めない' + entry.label + 'が保存されています。上書きせず保持しています。') +
+      '画面の変更はこのデータには保存されません。新しいバージョンで開くか、控えを保存してから破棄してください。'
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.id = 'protectedExport-' + entry.kind
+    save.textContent = '保持中のデータをファイルに保存'
+    save.onclick = () => exportProtectedData(entry)
+    const discard = document.createElement('button')
+    discard.type = 'button'
+    discard.id = 'protectedDiscard-' + entry.kind
+    discard.textContent = '破棄して上書きを許可'
+    discard.onclick = () => discardProtectedData(entry)
+    notice.append(text,save,discard)
+  }
+}
+function exportProtectedData(entry) {
+  const data = Object.fromEntries(Object.entries(entry.raw).map(([key,raw]) => {
+    try { return [key,JSON.parse(raw)] } catch { return [key,raw] }
+  }))
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(
+    [JSON.stringify({label:entry.label,data},null,2)],
+    {type:'application/json;charset=utf-8'}))
+  link.download = datedFile('ProtectedData','json')
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href),5000)
+}
+function discardProtectedData(entry) {
+  if (!confirm('保持中の' + entry.label + 'を破棄し、現在の画面の内容で上書きを許可しますか？\nこの操作は取り消せません。')) return
+  for (const key of entry.keys) storageUnprotect(key)
+  if (entry.kind === 'record') {
+    // 旧キー側を保持していた場合は、破棄とあわせて旧キーを消す。
+    if (legacyKey && entry.keys.includes(legacyKey)) storageRemove(legacyKey)
+    persist5()
+  } else if (entry.kind === 'settings') saveSettings()
+  else if (fieldUnlocked) saveFieldUnlock()
+  else {
+    storageRemove(store5 + ':fields')
+    renderFieldUnlock()
+  }
+  renderProtectedNotice()
 }
 function initSettings() {
   initFieldUnlock()
@@ -122,9 +189,22 @@ function initSettings() {
   try {
     const read = storageRead(settingsKey)
     if (!read.ok) throw new Error()
-    const data = JSON.parse(read.value)
-    // 旧形式（追加項目なし）は移行表で補ってから項目単位で適用する。
-    if (validSettingsData(data)) applySettings(migrateSettingValues(data.values))
+    if (read.value !== null) {
+      let data = null, state = 'invalid'
+      try {
+        data = JSON.parse(read.value)
+        state = settingsDataState(data)
+      } catch {}
+      if (state === 'current')
+        // 旧形式（追加項目なし）は移行表で補ってから項目単位で適用する。
+        applySettings(migrateSettingValues(data.values))
+      else {
+        // 未知版・不正形式は上書きせず保持する。
+        protectStorageData('settings','パラメーター設定',state,
+          {[settingsKey]:read.value})
+        $('settingsError').textContent = '保存した設定を読み込めませんでした。保持中のため上書きしません。'
+      }
+    }
   } catch {
     $('settingsError').textContent = '保存した設定を読み込めませんでした。'
   }
@@ -236,8 +316,13 @@ function fieldUnlockPayload() {
   return JSON.stringify(fieldUnlockData())
 }
 function saveFieldUnlock() {
-  if (storageWrite(store5 + ':fields', fieldUnlockPayload())) return true
-  $('fieldUnlockState').textContent = '解放状況をブラウザに保存できません。'
+  if (storageWrite(store5 + ':fields', fieldUnlockPayload())) {
+    renderFieldUnlock()
+    return true
+  }
+  $('fieldUnlockState').textContent = storageProtected(store5 + ':fields')
+    ? '保持中の解放状況があるため、解放状況は保存されていません。画面上部の案内を確認してください。'
+    : '解放状況をブラウザに保存できません。'
   return false
 }
 // 画面への反映だけ。複数キー更新（設定JSON復元）では保存を storageCommit に任せる。
@@ -251,15 +336,26 @@ function applyFieldUnlock(data) {
 }
 function initFieldUnlock() {
   let normalized = false
-  try {
-    const data = JSON.parse(storageRead(store5 + ':fields').value)
-    if (validFieldUnlock(data)) {
+  const read = storageRead(store5 + ':fields')
+  if (read.ok && read.value !== null) {
+    let data = null, state = 'invalid'
+    try {
+      data = JSON.parse(read.value)
+      state = fieldUnlockDataState(data,fieldUnlockIds)
+    } catch {}
+    if (state === 'current') {
       fieldUnlocked = normalizeFieldUnlock(data.unlocked)
       normalized = JSON.stringify(fieldUnlockData().unlocked) !==
         JSON.stringify(fieldUnlockIds.filter(id => data.unlocked.includes(id)))
-    }
-  } catch {}
+    } else
+      // 未知版・不正形式は上書きせず保持する。未設定とは区別する。
+      protectStorageData('fields','フィールド解放状況',state,
+        {[store5 + ':fields']:read.value})
+  }
   renderFieldUnlock()
+  if (storageProtected(store5 + ':fields'))
+    $('fieldUnlockState').textContent =
+      '読み込めない解放状況を保持中です。上書きしません。'
   if (normalized) saveFieldUnlock()
   for (const box of document.querySelectorAll('.fieldUnlockBox'))
     box.addEventListener('change', () => {
@@ -322,9 +418,7 @@ function resourceSnapshot() {
 function validTransfer(data) {
   return validTransferData(data,{
     ...settingCatalog(),
-    policies:Object.fromEntries(Object.entries(policies).map(([type,{fields}]) =>
-      [type,{fields,options:Object.fromEntries(fields.map(id =>
-        [id,policyOptions(id).map(([n]) => n)]))}])),
+    policies:policyCatalog(),
     roleOptions:[...roles,...foodList.map(k=>'食材・'+k)],
     roleCount:roleDefaults.length,
     fieldIds:fieldUnlockIds,

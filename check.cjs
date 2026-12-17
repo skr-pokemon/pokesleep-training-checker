@@ -698,6 +698,106 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
   assert(!validTransfer(data))
  }
 }
+// 本体レコードのスキーマ検証・移行表・保持（#35 PR2）：現行・旧形式・
+// 未知版・型違い・欠落・余分・配列長不一致・範囲外・重複の検出と、
+// 空欄・0・null・未設定の区別保持、往復で意味不変。
+{
+ const clone=v=>JSON.parse(JSON.stringify(v))
+ const catalog=recordCatalog()
+ const current=JSON.parse(recordPayload())
+ assert.equal(current.version,1)
+ assert.equal(recordDataState(current,catalog),'current')
+ assert(validRecordData(current,catalog))
+ assert.deepEqual(migrateRecordData(current,catalog),current) // 往復で不変
+ // 旧形式（版なし・項目なし・counts後ろ欠落・items一部欠落）は
+ // 移行表で現行形式へ寄せ、既にある値の意味を変えない。
+ const legacy=clone(current)
+ for(const k of ['version','team','foodPicks','keepForms','levelLimits',
+   'policies','berryPolicyVersion','confirmedCounts']) delete legacy[k]
+ legacy.counts=[1,0,'']
+ legacy.items={[itemKeys[0]]:0}
+ assert.equal(recordDataState(legacy,catalog),'legacy')
+ const migrated=migrateRecordData(legacy,catalog)
+ assert.equal(recordDataState(migrated,catalog),'current')
+ assert.deepEqual(migrated.box,current.box)
+ assert.deepEqual(migrated.counts,[1,0,'',0,0,0]) // 空欄＝無制限を保持
+ assert.equal(migrated.items[itemKeys[0]],0) // 0個で確認済み
+ assert.equal(migrated.items[itemKeys[1]],null) // 欠落＝不明
+ assert(migrated.foodPicks.every(v=>v===null))
+ assert(migrated.keepForms.every(v=>v===false))
+ assert(migrated.levelLimits.every(v=>v===null))
+ assert.deepEqual(migrateRecordData(migrated,catalog),migrated)
+ assert(!Object.hasOwn(legacy,'version')) // 入力は書き換えない
+ // 旧標準のきのみ方針は現行標準へ、旧5項目のカスタムは補って保持。
+ const oldBerry=clone(legacy)
+ oldBerry.policies={berry:[50,0,1,0,70],food:[85,0,0,0,70]}
+ assert.equal(recordDataState(oldBerry,catalog),'legacy')
+ assert.deepEqual(migrateRecordData(oldBerry,catalog).policies.berry,
+   policies.berry.presets[1])
+ const customBerry=clone(legacy)
+ customBerry.policies={berry:[25,0,1,0,70],food:[85,0,0,0,70]}
+ assert.deepEqual(migrateRecordData(customBerry,catalog).policies.berry,
+   [25,0,1,0,70,0,3,50])
+ // policies の代わりの foodLine も旧形式として読む。
+ const foodLine=clone(legacy); foodLine.foodLine=95
+ assert.equal(recordDataState(foodLine,catalog),'legacy')
+ assert.deepEqual(migrateRecordData(foodLine,catalog).policies.food,
+   [95,0,0,0,70])
+ // 未知の将来版は不正と区別し、検証は通さない。
+ const future=clone(current); future.version=2
+ assert.equal(recordDataState(future,catalog),'unknown')
+ assert(!validRecordData(future,catalog))
+ const futureBerry=clone(current); futureBerry.berryPolicyVersion=3
+ assert.equal(recordDataState(futureBerry,catalog),'unknown')
+ assert.equal(settingsDataState({version:2,values:{}}),'unknown')
+ assert.equal(settingsDataState({version:1,values:[]}),'invalid')
+ assert.equal(fieldUnlockDataState({version:2,unlocked:[]},fieldUnlockIds),
+   'unknown')
+ assert.equal(fieldUnlockDataState({version:1,unlocked:['nope']},
+   fieldUnlockIds),'invalid')
+ // 型違い・欠落・余分・配列長不一致・範囲外・重複は全体を不正とする。
+ const badRecords=[
+  d=>{d.version=0}, d=>{d.version='1'}, d=>{delete d.team},
+  d=>{d.extra=1}, d=>{d.box[0]=123}, d=>{d.box[0]='!!'},
+  d=>{d.team.pop()}, d=>{d.team[0].role='存在しない役割'},
+  d=>{d.team[0].index=d.box.length}, d=>{d.team[0].extra=1},
+  d=>{d.foodPicks.pop()}, d=>{d.foodPicks[0]='存在しない食材'},
+  d=>{d.keepForms[0]='yes'}, d=>{d.levelLimits[0]=71},
+  d=>{d.levelLimits[0]=0}, d=>{d.policies.berry.pop()},
+  d=>{d.policies.food[0]=999}, d=>{delete d.policies.food},
+  d=>{d.counts.pop()}, d=>{d.counts[0]=''}, d=>{d.counts[2]=-1},
+  d=>{d.confirmedCounts=['g','g']}, d=>{d.confirmedCounts=['nope']},
+  d=>{delete d.items[itemKeys[0]]}, d=>{d.items.extra=0},
+  d=>{d.items[itemKeys[0]]=-1}, d=>{d.berryPolicyVersion='2'},
+ ]
+ for(const mutate of badRecords){
+  const data=clone(current); mutate(data)
+  assert.equal(recordDataState(data,catalog),'invalid',JSON.stringify(data))
+ }
+ // 旧形式でも、項目があるのに長さ不一致・型違いなら黙って落とさない。
+ const badLegacy=[
+  d=>{d.foodPicks=[null]}, d=>{d.keepForms=['yes']},
+  d=>{d.levelLimits=[71]}, d=>{d.counts=[1,0,'',0,0,0,0]},
+  d=>{d.items={extra:0}}, d=>{d.foodLine=999}, d=>{d.extra=1},
+  d=>{delete d.box}, d=>{delete d.counts}, d=>{delete d.items},
+ ]
+ for(const mutate of badLegacy){
+  const data=clone(legacy); mutate(data)
+  assert.equal(recordDataState(data,catalog),'invalid',JSON.stringify(data))
+ }
+ // 保持中のキーへの書き込み・削除・複数キー更新は止まり、
+ // 明示的な解除でのみ書けるようになる。
+ localStorage.setItem('t:keep','old')
+ storageProtect('t:keep',{kind:'record'})
+ assert.equal(storageWrite('t:keep','new'),false)
+ assert.equal(storageRemove('t:keep'),false)
+ assert.equal(storageCommit([['t:keep','new'],['t:other','x']]),'rolled-back')
+ assert.equal(localStorage.getItem('t:keep'),'old')
+ assert.equal(localStorage.getItem('t:other'),null)
+ storageUnprotect('t:keep')
+ assert.equal(storageWrite('t:keep','new'),true)
+ localStorage.removeItem('t:keep')
+}
 // 保存アダプタ（#34）：複数キー更新の途中失敗で更新前に戻ることを
 // キー不在・既存値・削除の組み合わせと各書き込み位置で確認する。
 {

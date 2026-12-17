@@ -7,6 +7,24 @@
 // 失敗時は呼び出し側が表示する。低重要度（並び順・方向、お知らせ既読）は
 // 単一キー書き込みだけ通し、失敗は無言で画面内保持とする。
 // sessionStorage のスクショ登録ドラフトは対象外（トークン方式を維持）。
+//
+// 未知の将来版・検証に落ちた必須データは、保存値を上書きせず保持する
+// （#35 PR2）。保持中のキーへの書き込み・削除はここで止め、利用者が
+// 明示的に破棄を選んだときだけ storageUnprotect で解除する。
+// 保持の判定（スキーマ検証）と表示は呼び出し側の担当。
+const protectedStorage = new Map()
+function storageProtect(key, entry) {
+  protectedStorage.set(key, entry)
+}
+function storageUnprotect(key) {
+  protectedStorage.delete(key)
+}
+function storageProtected(key) {
+  return protectedStorage.get(key) || null
+}
+function storageProtectedEntries() {
+  return [...protectedStorage.values()]
+}
 
 // 読み取り。成功時は {ok:true, value}（value はキー不在なら null）、
 // localStorage 自体が使えない場合は {ok:false, value:null}。
@@ -20,6 +38,7 @@ function storageRead(key) {
 
 // 単一キーの書き込み・削除。成功したら true、失敗したら false。
 function storageWrite(key, value) {
+  if (protectedStorage.has(key)) return false
   try {
     localStorage.setItem(key, value)
     return true
@@ -28,6 +47,7 @@ function storageWrite(key, value) {
   }
 }
 function storageRemove(key) {
+  if (protectedStorage.has(key)) return false
   try {
     localStorage.removeItem(key)
     return true
@@ -45,6 +65,8 @@ function storageRemove(key) {
 // 新しい保存キーは作らない（キー追加自体が失敗要因になるため）。
 function storageCommit(entries) {
   const plan = [...new Map(entries)]
+  // 保持中のキーを含む更新は何も書かずに失敗として返す。
+  if (plan.some(([key]) => protectedStorage.has(key))) return 'rolled-back'
   const before = new Map()
   for (const [key] of plan) {
     const read = storageRead(key)
