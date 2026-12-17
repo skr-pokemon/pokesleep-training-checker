@@ -3,19 +3,63 @@ const settingGroups = {
   field: 'field ex weight mainB sub1 sub2',
   cooking: 'pot plus camp meal',
   training: 'evo',
-  spending: 'use mode days rateS rateM rateL usePile strictShards',
+  spending: 'use mode days rateS rateM rateL usePile strictShards boostCap',
   team: 'compareSlot horizon goldPlan',
   daily: 'energy gather noDay night noNight buff capInv pity',
   weights: 'qualityW quickW stackW varieties limitFood weakW',
 }
 const settingIds = Object.values(settingGroups).join(' ').split(' ')
+// 配分案のブースト使用上限。未設定（null）は設定枠そのままを意味し、
+// 数値入力欄には実効値を表示するため、保存値はこの変数で持つ。
+// 設定した値は保存され、リロードしても保持される。「設定枠に戻す」で未設定に戻る。
+let boostCapValue = null
+function boostFrame() {
+  const mode = +$('mode').value
+  const days = Math.min(7, Math.max(1, Math.floor(+$('days').value) || 1))
+  return days * (mode === 5 ? 500 : mode === 4 ? 50 : 0)
+}
+function boostCap() {
+  const frame = boostFrame()
+  return boostCapValue === null ? frame : Math.min(boostCapValue, frame)
+}
+function syncBoostCap() {
+  const frame = boostFrame()
+  // 設定枠が減ったら保存値を丸める。枠0（使用しない）の間は保存値を残し、
+  // 再び使う設定に戻したときに復元する。
+  if (frame && boostCapValue !== null && boostCapValue > frame) boostCapValue = frame
+  const cap = boostCap(), input = $('boostCap'), range = $('boostCapRange')
+  if (!input || !range) return
+  input.value = cap
+  input.max = frame
+  input.disabled = !frame
+  const step = +$('mode').value === 5 ? 50 : 10
+  // 数値入力の1個単位の値をスライダー位置にも正確に反映する。
+  range.step = cap % step ? 1 : step
+  range.max = frame
+  range.value = cap
+  range.disabled = !frame
+  $('boostCapReset').disabled = !frame || boostCapValue === null
+}
+function setBoostCap(value) {
+  boostCapValue = value === null ? null :
+    Math.min(Math.max(0, value), boostFrame())
+  syncBoostCap()
+  saveSettings()
+  if ($('plan').innerHTML) allocate()
+}
 function settingValues() {
   return Object.fromEntries(settingIds.map(id => {
+    if (id === 'boostCap')
+      return [id, boostCapValue === null ? '' : String(boostCapValue)]
     const node = $(id)
     return [id,node.type === 'checkbox' ? node.checked : node.value]
   }))
 }
 function validSetting(id,value) {
+  // 空欄は未設定（設定枠そのまま）。0〜3500の整数文字列だけを受け付ける。
+  if (id === 'boostCap')
+    return value === '' ||
+      (typeof value === 'string' && /^(?:0|[1-9][0-9]*)$/.test(value) && +value <= 3500)
   const node = $(id)
   if (node.type === 'checkbox') return typeof value === 'boolean'
   if (typeof value !== 'string') return false
@@ -29,7 +73,9 @@ function validSetting(id,value) {
 function applySettings(values,ids = settingIds) {
   for (const id of ids) {
     if (!validSetting(id,values[id])) continue
-    if ($(id).type === 'checkbox') $(id).checked = values[id]
+    if (id === 'boostCap')
+      boostCapValue = values[id] === '' ? null : +values[id]
+    else if ($(id).type === 'checkbox') $(id).checked = values[id]
     else $(id).value = values[id]
   }
   updateControls()
@@ -37,6 +83,7 @@ function applySettings(values,ids = settingIds) {
 function updateControls() {
   $('boostDays').hidden = $('mode').value === '1'
   $('exOptions').hidden = $('ex').value === '0'
+  syncBoostCap()
 }
 function saveSettings() {
   const values = settingValues()
@@ -80,7 +127,20 @@ function initSettings() {
       refresh()
     }
     saveSettings()
+    // 種類・日数の変更で実効上限が変わったら、表示済みの配分案も更新する。
+    if ((id === 'mode' || id === 'days') && $('plan').innerHTML) allocate()
   })
+  $('boostCap').addEventListener('input',e => {
+    const value = e.target.value
+    if (!/^(?:0|[1-9][0-9]*)$/.test(value)) return
+    setBoostCap(+value)
+  })
+  $('boostCap').addEventListener('change',() => syncBoostCap())
+  $('boostCapRange').addEventListener('input',e => {
+    const step = +$('mode').value === 5 ? 50 : 10
+    setBoostCap(Math.round(+e.target.value / step) * step)
+  })
+  $('boostCapReset').addEventListener('click',() => setBoostCap(null))
 }
 function teamSettings(skip = null) {
   const order = all.filter(p => p.i !== skip).sort((a,b) => a.i-b.i)
@@ -98,6 +158,7 @@ function resetParameters(group) {
   if (full || group === 'team') started = false
   refresh()
   const saved = saveSettings()
+  if ((full || group === 'spending') && $('plan').innerHTML) allocate()
   if (full || group === 'team') persist5()
   if (full) $('resetMessage').textContent = saved && !$('storeMsg').textContent ?
     '設定と編成を初期化しました。' : '初期化した内容を保存できませんでした。'
@@ -225,9 +286,11 @@ function validTransfer(data) {
   const matches = (v,keys) => record(v) && Object.keys(v).length === keys.length &&
     keys.every(k => Object.hasOwn(v,k))
   const count = v => Number.isSafeInteger(v) && v >= 0
-  // strictShards は v0.13.0 で追加。旧形式（項目なし）は既定オンとして受け付ける。
-  const valueIds = record(data?.values) && !Object.hasOwn(data.values,'strictShards')
-    ? settingIds.filter(id => id !== 'strictShards') : settingIds
+  // strictShards は v0.13.0、boostCap は v0.14.0 で追加。旧形式（項目なし）は
+  // strictShards は既定オン、boostCap は未設定（設定枠そのまま）として受け付ける。
+  const valueIds = settingIds.filter(id =>
+    !['strictShards','boostCap'].includes(id) ||
+    (record(data?.values) && Object.hasOwn(data.values,id)))
   if (data?.format !== 'sleep-checker-settings' || data.version !== 1 ||
       !matches(data.values,valueIds) || !valueIds.every(id => validSetting(id,data.values[id])) ||
       !matches(data.policies,Object.keys(policies))) return false
@@ -308,6 +371,8 @@ function restoreTransfer() {
   }
   applySettings(data.values)
   if (!Object.hasOwn(data.values,'strictShards')) $('strictShards').checked = true
+  if (!Object.hasOwn(data.values,'boostCap')) boostCapValue = null
+  syncBoostCap()
   for (const type of Object.keys(policies)) setPolicy(type,data.policies[type])
   data.roles.forEach((role,i) => $('role'+i).value = role)
   if (r) {
@@ -316,6 +381,7 @@ function restoreTransfer() {
   }
   const fieldsSaved = !data.fields || applyFieldUnlock(data.fields)
   refresh()
+  if ($('plan').innerHTML) allocate()
   persist5()
   msg.textContent = saveSettings() && fieldsSaved && !$('storeMsg').textContent ?
     '復元しました。' : '画面に反映しましたが、ブラウザに保存できませんでした。'

@@ -352,5 +352,89 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert q.is_checked("#strictShards")
     assert not qerrors, qerrors
     print("PASS strict shard budget storage, legacy JSON and reset")
+    # #14 ブースト使用上限：保存・復元、設定JSON往復、旧形式JSONは未設定、
+    # 不正な型は全体拒否、種類・日数変更で丸め、spending初期化で未設定に戻る。
+    q.evaluate("resetParameters('spending')")
+    q.select_option("#mode","4")
+    q.fill("#days","7")
+    q.click("#boxTab")
+    q.click("#allocation summary")
+    assert q.input_value("#boostCap") == "350" and q.input_value("#boostCapRange") == "350"
+    assert q.is_disabled("#boostCapReset")
+    assert q.evaluate("settingValues().boostCap") == ""
+    q.fill("#boostCap","123")
+    assert q.input_value("#boostCapRange") == "123"
+    assert not q.is_disabled("#boostCapReset")
+    q.reload()
+    assert q.input_value("#boostCap") == "123"
+    assert q.evaluate("settingValues().boostCap") == "123"
+    exported = q.evaluate("exportSettings()")
+    assert exported["values"]["boostCap"] == "123"
+    # 設定JSON往復：上限を変えてから復元すると書き出し時点に戻る。
+    q.click("#allocation summary")
+    q.fill("#boostCap","10")
+    assert q.input_value("#boostCap") == "10"
+    q.evaluate("openSettings()")
+    q.click("#transfer summary")
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(exported))
+    q.evaluate("restoreTransfer()")
+    assert "設定" + str(len(exported["values"])) + "項目" in dialogs[0]
+    assert "復元しました" in q.inner_text("#transferMsg")
+    assert q.input_value("#boostCap") == "123"
+    # 旧形式JSON（strictShards・boostCapなし）は既定オン・未設定として読み込む。
+    legacy = json.loads(json.dumps(exported))
+    del legacy["values"]["strictShards"], legacy["values"]["boostCap"]
+    dialogs = []
+    q.once("dialog", lambda d:(dialogs.append(d.message), d.accept()))
+    q.fill("#transferText", json.dumps(legacy))
+    q.evaluate("restoreTransfer()")
+    assert "設定" + str(len(legacy["values"])) + "項目" in dialogs[0]
+    assert "復元しました" in q.inner_text("#transferMsg")
+    assert q.is_checked("#strictShards")
+    assert q.evaluate("settingValues().boostCap") == ""
+    assert q.input_value("#boostCap") == "350" and q.is_disabled("#boostCapReset")
+    # 不正な型・範囲外は全体を拒否し、何も変更しない。
+    q.evaluate("$('settings').close()")
+    q.fill("#boostCap","123")
+    for bad in (123, "3501", "1.5"):
+        invalid = json.loads(json.dumps(exported))
+        invalid["values"]["boostCap"] = bad
+        q.evaluate("openSettings()")
+        q.click("#transfer summary")
+        q.fill("#transferText", json.dumps(invalid))
+        q.evaluate("restoreTransfer()")
+        assert "正しくありません" in q.inner_text("#transferMsg"), bad
+        assert q.input_value("#boostCap") == "123"
+        q.evaluate("$('settings').close()")
+    # 日数を減らして設定枠が上限を下回ると保存値が丸められ、
+    # 日数を戻しても保存値はそのまま維持される。
+    q.fill("#boostCap","300")
+    q.click("#paramsTab")
+    q.fill("#days","2")
+    assert q.input_value("#boostCap") == "100"
+    assert q.evaluate("settingValues().boostCap") == "100"
+    q.fill("#days","7")
+    assert q.input_value("#boostCap") == "100"
+    q.reload()
+    assert q.input_value("#boostCap") == "100"
+    # 「設定枠に戻す」で未設定に戻り、リロード後も未設定のまま。
+    q.click("#allocation summary")
+    q.click("#boostCapReset")
+    assert q.input_value("#boostCap") == "350" and q.is_disabled("#boostCapReset")
+    assert q.evaluate("settingValues().boostCap") == ""
+    q.reload()
+    assert q.input_value("#boostCap") == "350"
+    assert q.evaluate("settingValues().boostCap") == ""
+    # spending初期化でも未設定に戻る（種類も「使用しない」に戻り無効化）。
+    q.click("#allocation summary")
+    q.fill("#boostCap","50")
+    q.evaluate("resetParameters('spending')")
+    assert q.evaluate("settingValues().boostCap") == ""
+    assert q.input_value("#boostCap") == "0" and q.is_disabled("#boostCap")
+    assert q.is_disabled("#boostCapRange") and q.is_disabled("#boostCapReset")
+    assert not qerrors, qerrors
+    print("PASS boost cap storage, legacy JSON, clamp and reset")
     ctx.close()
     browser.close()

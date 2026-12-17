@@ -764,6 +764,7 @@ function settings() {
     meal: +$('meal').value,
     pot: Math.ceil((num('pot') + num('plus')) * ($('camp').checked ? 1.5 : 1)),
   }
+  syncBoostCap()
 }
 for (let [i, id] of ['mainB', 'sub1', 'sub2'].entries()) {
   $(id).add(new Option(i ? 'サブ' + i : 'メイン未指定', ''))
@@ -1314,7 +1315,8 @@ function evolutions(p) {
 }
 function allocate() {
   let bank = { ...inventory },
-    limit = cfg.limit,
+    cap = boostCap(),
+    limit = cap,
     h = cfg.shards,
     used = 0,
     done = new Set(),
@@ -1367,9 +1369,17 @@ function allocate() {
     list.length +
     '匹 ／ 使用したゆめのかけら ' +
     fmt(used) +
-    ' ／ ブースト残り ' +
+    ' ／ ブースト使用上限 ' +
+    cap +
+    '個（設定枠 ' +
+    cfg.limit +
+    '個）／ ブースト残り ' +
     limit +
-    '個（在庫は変更しません）</p><table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
+    '個（在庫は変更しません）</p>' +
+    (cap !== cfg.limit
+      ? '<p class="note">個体詳細・短期点は設定枠前提です。かけら予算厳守がオンの場合は、上限枠とかげら予算の先に当たった方でブーストが止まります。</p>'
+      : '') +
+    '<table><tr><th>個体</th><th>Lv</th><th>総アメ</th><th>ブースト</th><th>ゆめのかけら</th><th>変換</th></tr>' +
     list.join('') +
     '</table>'
 }

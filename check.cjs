@@ -173,6 +173,28 @@ assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
  assert.deepEqual(zero.map(x=>[x.c,x.h]),pricing(p,0,0).map(x=>[x.c,x.h]))
  Object.assign(cfg,saved)
 }
+{
+ // #14 ブースト使用上限：未設定（空欄）は設定枠そのまま。0〜3500の整数
+ // 文字列だけを受け付け、数値型・範囲外・小数は不正とする。
+ assert.equal(boostCapValue,null)
+ assert.equal(settingValues().boostCap,'')
+ for(const ok of ['','0','123','3500']) assert(validSetting('boostCap',ok),ok)
+ for(const ng of [0,123,'3501','1.5','-1',' 1','01']) assert(!validSetting('boostCap',ng),String(ng))
+ $('mode').value='4';$('days').value='7';updateControls()
+ assert.equal(boostFrame(),350)
+ assert.equal(boostCap(),350) // 未設定は設定枠
+ applySettings({boostCap:'123'})
+ assert.equal(boostCap(),123)
+ assert.equal(settingValues().boostCap,'123')
+ $('days').value='2';updateControls() // 設定枠100に減ると保存値も丸める
+ assert.equal(boostCapValue,100)
+ $('days').value='7';updateControls() // 設定枠が増えても保存値は維持
+ assert.equal(boostCap(),100)
+ applySettings({boostCap:''})
+ assert.equal(boostCapValue,null)
+ assert.equal(boostCap(),350)
+ $('mode').value='1';updateControls()
+}
 // 供給力評価を固定。v0.12.0（#28）で進化分アメを進化可能レベル到達行から
 // コストに含めたため、進化前個体のアメ累計と短期点・総合点のみが変わる。
 // 長期点・目標Lv・かけらは不変を確認済み。

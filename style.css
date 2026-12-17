@@ -950,3 +950,7 @@ footer { margin-top: 20px }
 
 .familyName { display:inline-flex; align-items:baseline; max-width:100%; overflow-wrap:anywhere }
 .familyName .itemDot { flex:none; width:.8em; height:.8em; align-self:flex-start; margin-top:.32em }
+
+#boostCapControl { justify-content: flex-start; margin: 10px 0 }
+#boostCapRange { flex: 1; min-width: 140px; padding: 0 }
+#boostCapControl input:disabled, #boostCapControl button:disabled { opacity: .5 }
