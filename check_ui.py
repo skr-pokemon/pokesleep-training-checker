@@ -77,9 +77,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.input_value("#berryPreset") == "1"
         assert p.input_value("#berryNature") == "3"
         assert p.input_value("#berryDeadline") == "70"
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        # #72: 空ボックスでは追加・読み込みの案内を出し、導線が開く。
+        assert p.is_visible("#emptyBox")
+        p.click("#emptyBox button.primary")
+        assert p.is_visible("#addMethod")
+        p.keyboard.press("Escape")
+        p.get_by_text("保存済みデータを読み込む", exact=True).click()
+        assert p.is_visible("#importer")
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ")
         p.click("#importer button.primary")
+        assert not p.is_visible("#emptyBox")
         assert p.evaluate("[all[0].name,all[0].kind,all[0].current.b]") == ["エンペルト","はがね","オレンのみ"]
         for keep in (True, False):
             p.locator('#list button').first.click()
@@ -306,12 +313,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.16.0までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0']))")
+        # v0.17.1までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -326,7 +333,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -486,8 +493,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.fill(family_input, "0")
         p.locator("#stock > button").first.click()
         assert p.text_content("#coverageValue") == "全4項目を確認済み"
+        # #72: 全項目確認済み（100%）では育成資源の表示自体を隠す。
+        assert p.evaluate("document.getElementById('coverage').hidden")
         p.select_option("#use", "2")
         assert p.text_content("#coverageValue") == "9項目中4項目を確認済み"
+        # 未入力・未確認が戻れば従来どおり表示する。
+        assert not p.evaluate("document.getElementById('coverage').hidden")
         p.click("#dreamBudget summary")
         p.check("#usePile")
         assert p.text_content("#coverageValue") == "12項目中4項目を確認済み"
@@ -920,7 +931,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.0" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

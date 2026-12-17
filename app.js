@@ -921,6 +921,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
+  $('emptyBox').hidden = !!all.length
   // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
   $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　島 ' + cfg.planText + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
@@ -929,9 +930,6 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   report()
   $('importer').close()
   draw()
-  if (!all.length)
-    $('status').textContent =
-      'ボックスは空です。「＋追加」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
   return true
 }
 // id は現在の姿の図鑑番号、f はフォーム番号。フォーム違いは通常の姿の直後に置く。
@@ -2378,6 +2376,9 @@ function updateCoverage() {
     ? total + '項目中' + done + '項目を確認済み'
     : '全' + total + '項目を確認済み'
   $('missingResources').textContent = missing.length ? '未入力・未確認　' + missing.join('、') : '対象の資源はすべて確認済みです。'
+  // 全項目確認済み（100%）のときは表示自体を隠し、未入力・未確認があるときだけ知らせる（#72）。
+  // 資源の確認・変更はパラメーターの育成資源とアメ在庫から従来どおり行える。
+  $('coverage').hidden = !missing.length
 }
 $('reviewResources').onclick = () => {
   selectPage($('paramsTab'))
