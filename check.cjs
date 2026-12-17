@@ -306,10 +306,31 @@ assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
  const low=labels({...base,gap:10,short:10,long:40,afford:[]})
  assert(low.includes('資源不足で今は上げられない'),low)
  assert(low.includes('同じ役割が充足'),low)
+ // 同じ評価軸の強弱表現を同時に出さない（ChatGPT確認で見つかった重複）。
+ const thin=labels({...base,L:70,goal:70,gap:90,short:0,long:0,afford:[]})
+ assert(thin.includes('役割が手薄') && !thin.includes('役割はやや手薄'),thin)
+ assert(!low.includes('同じ役割がやや充足'),low)
+ const strong=labels({...base,gap:50,short:80,long:50,q:90})
+ assert(strong.includes('今の資源で伸びやすい') && !strong.includes('短期でも伸びる'),strong)
+ assert(strong.includes('適性が高い') && !strong.includes('適性は高め'),strong)
+ const longStrong=labels({...base,gap:50,short:50,long:80,q:50})
+ assert(longStrong.includes('長期で伸びる') && !longStrong.includes('長期の伸びが見込める'),longStrong)
+ // 育成目標達成時は資源不足を出さない（未完了のように読めるため）。
+ const goalNoBudget=labels({...base,L:32,goal:32,gap:90,afford:[]})
+ assert(goalNoBudget.includes('育成目標達成'),goalNoBudget)
+ assert(!goalNoBudget.includes('資源不足で今は上げられない'),goalNoBudget)
+ assert(!thin.includes('資源不足で今は上げられない'),thin)
+ const pairs=[['役割が手薄','役割はやや手薄'],['同じ役割が充足','同じ役割がやや充足'],
+  ['今の資源で伸びやすい','短期でも伸びる'],['今の資源で伸びやすい','短期は控えめ'],
+  ['長期で伸びる','長期の伸びが見込める'],['適性が高い','適性は高め'],
+  ['供給力が高い','供給力は高め'],['育成目標達成','資源不足で今は上げられない']]
  for(const p of all){
   const chips=reasonChips(p)
   assert(chips.length>=1 && chips.length<=3,p.orig)
   assert(chips.every(c=>c.label && ['good','warn','done','info'].includes(c.kind)),p.orig)
+  const ls=chips.map(c=>c.label)
+  for(const [a,b] of pairs)
+   assert(!(ls.includes(a)&&ls.includes(b)),p.orig+': '+ls)
   assert(!/NaN|undefined/.test(scoreHead(p)),p.orig)
  }
  const top=[...all].sort((a,b)=>b.lv-a.lv)[0]

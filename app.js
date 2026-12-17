@@ -643,29 +643,40 @@ function supplyReport() {
 // 先に判定し、「育成目標達成」は肯定的に表示する。
 function reasonChips(p) {
   const chips = []
-  const add = (label, kind) => {
-    if (chips.length < 3 && !chips.some(c => c.label === label))
+  // 同じ評価軸からは最大1個だけ採用する。強い表現を満たす軸では
+  // 弱い表現（「やや〜」等）を重ねて出さない。
+  const axes = new Set()
+  const add = (label, kind, axis) => {
+    if (chips.length < 3 && !axes.has(axis)) {
+      axes.add(axis)
       chips.push({label, kind})
+    }
   }
-  if (atLimit(p)) add('指定上限に到達', 'done')
-  else if (p.L >= 70 || (p.supply && foodDone(p)) || p.goal === p.L)
-    add('育成目標達成', 'good')
-  if (p.L < p.ceiling && !(p.afford || []).length)
-    add('資源不足で今は上げられない', 'warn')
-  if (p.gap >= 70) add('役割が手薄', 'good')
-  else if (p.gap <= 25) add('同じ役割が充足', 'warn')
-  if (p.short >= 70) add('今の資源で伸びやすい', 'good')
-  if (p.long >= 70) add('長期で伸びる', 'good')
-  if (p.q >= 80) add(p.supply ? '供給力が高い' : '適性が高い', 'good')
-  // 部品が中程度でも理由が2つは読めるよう、しきい値を下げて補う。
-  if (p.gap >= 55) add('役割はやや手薄', 'good')
-  else if (p.gap <= 40) add('同じ役割がやや充足', 'warn')
-  if (p.short >= 55) add('短期でも伸びる', 'good')
-  else if (p.short <= 25 && p.long > p.short) add('短期は控えめ', 'warn')
-  if (p.long >= 55) add('長期の伸びが見込める', 'good')
-  if (p.q >= 65) add(p.supply ? '供給力は高め' : '適性は高め', 'good')
+  const goalDone = !atLimit(p) &&
+    (p.L >= 70 || (p.supply && foodDone(p)) || p.goal === p.L)
+  if (atLimit(p)) add('指定上限に到達', 'done', 'goal')
+  else if (goalDone) add('育成目標達成', 'good', 'goal')
+  // 育成目標を達成した個体に資源不足を付けると未完了のように
+  // 読めるため、目標達成時は資源不足の理由を出さない。
+  if (!goalDone && p.L < p.ceiling && !(p.afford || []).length)
+    add('資源不足で今は上げられない', 'warn', 'budget')
+  if (p.gap >= 70) add('役割が手薄', 'good', 'gap')
+  else if (p.gap <= 25) add('同じ役割が充足', 'warn', 'gap')
+  if (p.short >= 70) add('今の資源で伸びやすい', 'good', 'short')
+  if (p.long >= 70) add('長期で伸びる', 'good', 'long')
+  if (p.q >= 80) add(p.supply ? '供給力が高い' : '適性が高い', 'good', 'q')
+  // 部品が中程度でも理由が読めるよう、しきい値を下げて補う。
+  // すでに理由が出ている軸は補わない（add の軸判定で防ぐ）。
+  if (chips.length < 3) {
+    if (p.gap >= 55) add('役割はやや手薄', 'good', 'gap')
+    else if (p.gap <= 40) add('同じ役割がやや充足', 'warn', 'gap')
+    if (p.short >= 55) add('短期でも伸びる', 'good', 'short')
+    else if (p.short <= 25 && p.long > p.short) add('短期は控えめ', 'warn', 'short')
+    if (p.long >= 55) add('長期の伸びが見込める', 'good', 'long')
+    if (p.q >= 65) add(p.supply ? '供給力は高め' : '適性は高め', 'good', 'q')
+  }
   if (chips.length < 2)
-    add(p.long >= p.short ? '長期寄りの評価' : '短期寄りの評価', 'info')
+    add(p.long >= p.short ? '長期寄りの評価' : '短期寄りの評価', 'info', 'weight')
   return chips
 }
 function reasonChipsHTML(p) {
@@ -906,7 +917,14 @@ const cancelBoxFile = textFileInput('file','err',async (file,active) => {
   $('paste').value = ext = ''
   $('formChoices').replaceChildren()
 })
-$('importer').addEventListener('close',cancelBoxFile)
+// 閉じた直後にドロップで開き直した場合、遅れて届くcloseで読み込みを止めない。
+$('importer').addEventListener('close', () => { if (!$('importer').open) cancelBoxFile() })
+// 空ボックス案内へのドロップも、ボックス管理・読込と同じ検証・確認手順を通す。
+bindDropZone($('emptyBox'), files => {
+  if (!files.length) return
+  if (!$('importer').open) $('importer').showModal()
+  cancelBoxFile.accept(files)
+})
 $('paste').oninput = () => {
   cancelBoxFile()
   $('err').textContent = ext = ''
@@ -992,6 +1010,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   populate(changed || !internal, !bad.length && Array.isArray(slots) && slots.length === 5 ? slots : null)
   updateCoverage()
   $('results').hidden = !all.length
+  $('emptyBox').hidden = !!all.length
   // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
   $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　島 ' + cfg.planText + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
@@ -1000,9 +1019,6 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   report()
   $('importer').close()
   draw()
-  if (!all.length)
-    $('status').textContent =
-      'ボックスは空です。「＋追加」で手入力・スクショから入力を選ぶか、「ボックス管理・読込」から追加してください。'
   return true
 }
 // id は現在の姿の図鑑番号、f はフォーム番号。フォーム違いは通常の姿の直後に置く。
@@ -2450,6 +2466,9 @@ function updateCoverage() {
     ? total + '項目中' + done + '項目を確認済み'
     : '全' + total + '項目を確認済み'
   $('missingResources').textContent = missing.length ? '未入力・未確認　' + missing.join('、') : '対象の資源はすべて確認済みです。'
+  // 全項目確認済み（100%）のときは表示自体を隠し、未入力・未確認があるときだけ知らせる（#72）。
+  // 資源の確認・変更はパラメーターの育成資源とアメ在庫から従来どおり行える。
+  $('coverage').hidden = !missing.length
 }
 $('reviewResources').onclick = () => {
   selectPage($('paramsTab'))
