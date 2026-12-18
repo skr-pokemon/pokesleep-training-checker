@@ -2068,6 +2068,23 @@ function col(title, i, key, k) {
     '</th>'
   )
 }
+// #78：育成候補を絞った後に目的別の外部ツールへ案内する。通常リンクのみで、
+// 個体情報・ボックス・在庫は渡さない。#77の詳細再編でも末尾の独立セクションとして維持する。
+function externalTools() {
+  return '<details class="externalTools"><summary>他のツールでも見てみる</summary>' +
+    '<p>本ツールは、手持ち全体と限られた資源から「次に誰を、どこまで育てるか」の判断材料を示します。' +
+    '個体の性能や実際の編成は、目的に合う外部ツールでも確認できます。</p>' +
+    '<p>リンク先は本ツールと提携しているものではなく、計算条件や評価の重み付けが異なるため、' +
+    '結果が一致しないことがあります。リンクを開いても、個体情報・ボックス・在庫が送信されることはありません（通常のリンクです）。</p>' +
+    '<ul>' +
+    '<li><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">' +
+    '個体値計算機 for ポケモンスリープ（nitoyon）↗</a> — 個体の性能や、条件を変えた期待値を確認する</li>' +
+    '<li><a href="https://pks.raenonx.cc/ja" target="_blank" rel="noopener noreferrer">' +
+    'RaenonXポケスリ攻略ツール ↗</a> — チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）</li>' +
+    '<li><a href="https://wikiwiki.jp/poke_sleep/" target="_blank" rel="noopener noreferrer">' +
+    'ポケモンスリープ攻略・検証 Wiki ↗</a> — 仕様や検証情報を確認する</li>' +
+    '</ul></details>'
+}
 function showOverview(p) {
   $('info').innerHTML =
     '<h2>' +
@@ -2093,7 +2110,7 @@ function showOverview(p) {
     '点</p>' + skillNote(p) + rankGraph(p) +
     '<button onclick="show(' +
     p.i +
-    ',true)">詳しい計算を見る</button>'
+    ',true)">詳しい計算を見る</button>' + externalTools()
   $('detail').showModal()
 }
 

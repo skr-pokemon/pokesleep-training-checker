@@ -122,6 +122,42 @@ def check_score_guide(p, w):
     assert "順位どおりに育てる必要はなく" in guide
     assert p.evaluate("document.documentElement.scrollWidth") <= w
 
+def check_external_tools(p, w):
+    # #78：個体詳細末尾の「他のツールでも見てみる」（直上の「詳しい計算を見る」と意味を分ける見出し）。初期は閉、開くと文言と3リンク。
+    # 通常リンクのみで、個体情報がURLに含まれないことを確認する。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "フシギバナ,30,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト"]
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    assert p.evaluate("all.length") == 1
+    p.locator('#list tr[data-i="0"] button').click()
+    section = p.locator("#info .externalTools")
+    assert section.count() == 1
+    assert section.locator("summary").inner_text() == "他のツールでも見てみる"
+    assert not section.evaluate("el => el.open")
+    assert not section.locator("a").first.is_visible()
+    section.locator("summary").click()
+    assert section.evaluate("el => el.open")
+    text = section.inner_text()
+    assert "提携しているものではなく" in text
+    assert "結果が一致しないことがあります" in text
+    assert "個体情報・ボックス・在庫が送信されることはありません" in text
+    assert "おすすめ" not in text
+    links = section.evaluate("""el => [...el.querySelectorAll('a')].map(a =>
+        ({href: a.href, target: a.target, rel: a.rel, text: a.textContent}))""")
+    assert [link["href"] for link in links] == [
+        "https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html",
+        "https://pks.raenonx.cc/ja",
+        "https://wikiwiki.jp/poke_sleep/",
+    ], links
+    assert all(link["target"] == "_blank" and "noopener" in link["rel"] for link in links)
+    assert "個体値計算機 for ポケモンスリープ（nitoyon）" in links[0]["text"]
+    assert "条件を変えた期待値を確認する" in text
+    assert "チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）" in text
+    assert "仕様や検証情報を確認する" in text
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    p.click("#x")
+
+
 def open_header_item(p, text):
     # スマホ幅ではヘッダーの導線がメニュー内にあるため、先に開く。
     if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
@@ -545,12 +581,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.3までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3']))")
+        # v0.17.4までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -565,7 +601,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1163,7 +1199,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1233,6 +1269,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.set_viewport_size(dict(width=w,height=900))
         check_skill_coverage(p, w)
         check_score_guide(p, w)
+        check_external_tools(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
