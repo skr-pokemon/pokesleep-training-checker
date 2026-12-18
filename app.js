@@ -1953,6 +1953,55 @@ function dismissFilters(e) {
 document.addEventListener('click',dismissFilters)
 document.addEventListener('focusin',dismissFilters)
 
+// #72：スマホ幅ではヘッダーの導線をメニューに格納する（広い画面では常時横並び）。
+function closeHeaderMenu() {
+  $('headerMenu').classList.remove('open')
+  $('headerMenuToggle').setAttribute('aria-expanded','false')
+}
+$('headerMenuToggle').onclick = () => {
+  const open = !$('headerMenu').classList.contains('open')
+  $('headerMenu').classList.toggle('open',open)
+  $('headerMenuToggle').setAttribute('aria-expanded',String(open))
+}
+function dismissHeaderMenu(e) {
+  if ($('headerMenu').classList.contains('open') &&
+      !e.target.closest('.headerOps')) closeHeaderMenu()
+}
+document.addEventListener('click',dismissHeaderMenu)
+document.addEventListener('focusin',dismissHeaderMenu)
+document.addEventListener('keydown',e => {
+  if (e.key === 'Escape' && $('headerMenu').classList.contains('open')) {
+    closeHeaderMenu()
+    $('headerMenuToggle').focus()
+  }
+})
+// #87：ツールのURLと定型文だけを共有する。個体情報・ボックスデータは含めない。
+async function shareTool() {
+  const url = location.protocol.startsWith('http')
+    ? location.origin + location.pathname
+    : 'https://skr-pokemon.github.io/pokesleep-training-checker/'
+  const title = 'ポケスリ育成推奨チェッカー'
+  const text = '手持ちと育成資源から、次に誰をどこまで育てるかを評価する非公式ツール'
+  const msg = $('shareMsg')
+  if (navigator.share) {
+    try {
+      await navigator.share({title,text,url})
+      msg.textContent = ''
+      closeHeaderMenu()
+      return
+    } catch (e) {
+      if (e && e.name === 'AbortError') return
+      // 共有シートを開けない環境ではコピーへフォールバックする。
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url)
+    msg.textContent = '共有用URLをコピーしました'
+  } catch {
+    msg.textContent = 'コピーできませんでした。URL：' + url
+  }
+}
+
 const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
 function selectPage(tab) {
   closeHelp()

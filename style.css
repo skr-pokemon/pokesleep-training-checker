@@ -1042,3 +1042,47 @@ footer { margin-top: 20px }
   #boxPanel .compact :is(td,th) { padding:9px 5px }
 }
 .compact .colRank { white-space:nowrap }
+
+/* #72 ヘッダー1行化・メニュー格納／#87 共有ボタン */
+header { position:relative; z-index:20 }
+.headerOps { width:auto }
+#headerMenuToggle { display:none }
+.headerOps, #headerMenu { display:contents }
+.headerTitle { order:0 }
+#headerMenu .headerMenuItem[data-order="1"] { order:1 }
+#headerMenu .headerMenuItem[data-order="2"] { order:2 }
+#newsBell { order:3 }
+#headerMenu .headerMenuItem[data-order="4"] { order:4 }
+#headerMenu .headerMenuItem[data-order="5"] { order:5 }
+#shareMsg { display:none }
+#shareMsg:not(:empty) {
+  display:block; position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom));
+  transform:translateX(-50%); z-index:30; max-width:min(92vw,480px);
+  padding:10px 16px; background:#133545; color:white; border-radius:10px;
+  box-shadow:0 6px 20px #10395a40; overflow-wrap:anywhere; text-align:center;
+}
+@media (min-width:721px) {
+  header main > div.headerTitle { width:auto }
+}
+@media (max-width:720px) {
+  header main { flex-wrap:nowrap; gap:6px; padding-block:10px }
+  header main > div.headerTitle { width:auto; min-width:0; margin-right:auto }
+  header small { display:none }
+  header h1 { font-size:clamp(16px,4.8vw,19px); white-space:nowrap }
+  header main > button#newsBell { flex:0 0 42px; padding:0 }
+  .headerOps { display:block; position:relative; order:4; flex:0 0 42px }
+  #headerMenuToggle {
+    display:grid; place-items:center; width:42px; min-height:42px; padding:0;
+  }
+  #headerMenu {
+    display:none; position:absolute; right:0; top:calc(100% + 8px); z-index:25;
+    width:min(240px,80vw); padding:8px; background:white; color:#193648;
+    border:1px solid #dce6e3; border-radius:12px; box-shadow:0 10px 28px #10395a33;
+  }
+  #headerMenu.open { display:flex; flex-direction:column; gap:4px }
+  #headerMenu .headerMenuItem {
+    width:100%; min-height:44px; padding:10px 12px; text-align:left;
+    border:0; background:transparent; font-size:15px;
+  }
+  #headerMenu .headerMenuItem:hover { background:#e4f5ef }
+}
