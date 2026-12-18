@@ -122,6 +122,132 @@ def check_score_guide(p, w):
     assert "順位どおりに育てる必要はなく" in guide
     assert p.evaluate("document.documentElement.scrollWidth") <= w
 
+def open_header_item(p, text):
+    # スマホ幅ではヘッダーの導線がメニュー内にあるため、先に開く。
+    if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
+        p.click("#headerMenuToggle")
+    p.locator("#headerMenu").get_by_text(text, exact=True).click()
+
+
+def check_header_menu_share(p, w):
+    # #72：スマホ幅はヘッダー1行（タイトル・ベル・メニュー）、導線はメニュー内。
+    # 広い画面は従来の横並びで、共有ボタンも直接見える。
+    assert p.is_visible("#newsBell")
+    header = p.evaluate("""() => {
+        const r = sel => document.querySelector(sel).getBoundingClientRect()
+        const main = r('header main'), title = r('header h1'), bell = r('#newsBell')
+        return {height: main.height, titleY: title.y, bellY: bell.y,
+                scrollWidth: document.documentElement.scrollWidth}
+    }""")
+    assert header["scrollWidth"] <= w
+    if w <= 720:
+        assert header["height"] <= 70, header
+        assert abs(header["titleY"] - header["bellY"]) <= 16, header
+        assert p.is_visible("#headerMenuToggle")
+        assert not p.is_visible("#headerMenu")
+        assert p.get_attribute("#headerMenuToggle", "aria-expanded") == "false"
+        p.click("#headerMenuToggle")
+        assert p.is_visible("#headerMenu")
+        assert p.get_attribute("#headerMenuToggle", "aria-expanded") == "true"
+        for text in ("アメ在庫", "ボックス管理・読込", "設定", "共有"):
+            assert p.locator("#headerMenu").get_by_text(text, exact=True).is_visible()
+        # Escで閉じてメニューボタンへフォーカスが戻る。
+        p.keyboard.press("Escape")
+        assert not p.is_visible("#headerMenu")
+        assert p.evaluate("document.activeElement.id") == "headerMenuToggle"
+        # 外側クリックでも閉じる。
+        p.click("#headerMenuToggle")
+        assert p.is_visible("#headerMenu")
+        p.click("header h1")
+        assert not p.is_visible("#headerMenu")
+        # メニューからアメ在庫が開き、メニューは閉じる。
+        open_header_item(p, "アメ在庫")
+        assert p.is_visible("#stock") and not p.is_visible("#headerMenu")
+        p.keyboard.press("Escape")
+        p.wait_for_function("!document.querySelector('#stock').open")
+    else:
+        assert not p.is_visible("#headerMenuToggle")
+        for text in ("アメ在庫", "ボックス管理・読込", "設定", "共有"):
+            assert p.locator("#headerMenu").get_by_text(text, exact=True).is_visible()
+    # #87：共有はURLと定型文だけ。まずWeb Share API経路を差し替えて確認する。
+    p.evaluate("""() => {
+        window.__shared = null
+        Object.defineProperty(navigator, 'share', {configurable: true,
+            value: async data => { window.__shared = data }})
+    }""")
+    open_header_item(p, "共有")
+    p.wait_for_function("window.__shared !== null")
+    shared = p.evaluate("window.__shared")
+    assert set(shared) == {"title", "text", "url"}, shared
+    assert shared["url"].startswith("http://127.0.0.1:"), shared
+    assert "ポッチャマ" not in shared["text"] + shared["url"]
+    # 非対応環境ではクリップボードへコピーして完了表示を出す。
+    p.evaluate("""() => {
+        window.__copied = null
+        Object.defineProperty(navigator, 'share', {configurable: true, value: undefined})
+        Object.defineProperty(navigator, 'clipboard', {configurable: true,
+            value: {writeText: async text => { window.__copied = text }}})
+    }""")
+    open_header_item(p, "共有")
+    p.wait_for_function("window.__copied !== null")
+    copied = p.evaluate("window.__copied")
+    assert "http://127.0.0.1:" in copied and "ポッチャマ" not in copied, copied
+    assert p.is_visible("#shareMsg")
+    assert "コピーしました" in p.inner_text("#shareMsg")
+    # 成功通知は背後の操作を妨げず、自動で消える（連続共有でタイマーは張り直す）。
+    assert p.evaluate(
+        "getComputedStyle(document.querySelector('#shareMsg')).pointerEvents"
+    ) == "none"
+    assert not p.is_visible("#shareMsgClose")
+    if w <= 720:
+        # メニューを閉じると通知も消え、再展開しても残らない。
+        p.keyboard.press("Escape")
+        assert not p.is_visible("#shareMsg")
+        p.click("#headerMenuToggle")
+        assert p.is_visible("#headerMenu") and not p.is_visible("#shareMsg")
+    else:
+        p.wait_for_timeout(1500)
+        open_header_item(p, "共有")
+        p.wait_for_timeout(1500)
+        assert p.is_visible("#shareMsg")
+        p.wait_for_function("document.querySelector('#shareMsg').hidden")
+    # コピー失敗時はURLそのものを表示する。
+    p.evaluate("""() => {
+        Object.defineProperty(navigator, 'clipboard', {configurable: true,
+            value: {writeText: async () => { throw new Error('denied') }}})
+    }""")
+    open_header_item(p, "共有")
+    p.wait_for_function("document.querySelector('#shareMsg').textContent.includes('URL：')")
+    assert "http://127.0.0.1:" in p.inner_text("#shareMsg")
+    # 失敗表示は自動で消えず、×ボタンで閉じられる。
+    p.wait_for_timeout(2800)
+    assert p.is_visible("#shareMsg") and p.is_visible("#shareMsgClose")
+    p.click("#shareMsgClose")
+    assert not p.is_visible("#shareMsg")
+    if w <= 720 and p.is_visible("#headerMenu"):
+        p.keyboard.press("Escape")
+    # 721〜820pxでも共有ボタンが折り返されず、横スクロールも出ない。
+    if w > 720:
+        for width in (721, 740, 768, 820):
+            p.set_viewport_size(dict(width=width, height=900))
+            layout = p.evaluate("""() => {
+                const items = [...document.querySelectorAll(
+                    '#headerMenu .headerMenuItem, #newsBell')]
+                const ys = items.map(el => {
+                    const r = el.getBoundingClientRect()
+                    return r.y + r.height / 2
+                })
+                return {spread: Math.max(...ys) - Math.min(...ys),
+                        scrollWidth: document.documentElement.scrollWidth,
+                        toggle: getComputedStyle(
+                            document.querySelector('#headerMenuToggle')).display}
+            }""")
+            assert layout["spread"] <= 2, (width, layout)
+            assert layout["scrollWidth"] <= width, (width, layout)
+            assert layout["toggle"] == "none", (width, layout)
+        p.set_viewport_size(dict(width=w, height=900))
+
+
 handler = partial(
     SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parent)
 )
@@ -163,6 +289,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.input_value("#berryPreset") == "1"
         assert p.input_value("#berryNature") == "3"
         assert p.input_value("#berryDeadline") == "70"
+        check_header_menu_share(p, w)
         # #72: 空ボックスでは追加・読み込みの案内を出し、導線が開く。
         assert p.is_visible("#emptyBox")
         p.click("#emptyBox button.primary")
@@ -246,7 +373,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("document.documentElement.scrollWidth") <= w
         # #14 ブースト使用上限：未設定は設定枠そのままで従来一致。上限0では
         # 全個体ブースト0で通常育成の値になり、上限を絞ると後順位が減る。
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.once("dialog", lambda d: d.accept())
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nポッチャマ,15,1,さみしがり,とくせんエッグ,とくせんエッグ,あまいミツ\nフシギダネ,15,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト")
         p.click("#importer button.primary")
@@ -369,7 +496,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate("()=>{$('mode').value='1';$('days').value='7';$('shards').value='';refresh();saveSettings()}")
         assert p.input_value("#modeQuick") == "1" and p.input_value("#daysQuick") == "7"
         # サブスキル解放（Lv.25）と進化可能レベルが重なるコダックは複数行表記になる。
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.once("dialog", lambda d: d.accept())
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nコダック,15,1,てれや,リラックスカカオ,とくせんリンゴ,マメミート")
         p.click("#importer button.primary")
@@ -389,7 +516,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert "進化分のアメはありません" in info and "へ進化可能" not in info
         p.click("#x")
         # 最終進化形でも併記しない。
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.once("dialog", lambda d: d.accept())
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nエンペルト,15,1,てれや,とくせんエッグ,とくせんエッグ,あまいミツ")
         p.click("#importer button.primary")
@@ -418,12 +545,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.2までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2']))")
+        # v0.17.3までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -438,7 +565,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -447,7 +574,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             p.reload()
             assert not p.is_visible("#newsBanner") and not p.locator("#newsBell.unread").count()
             assert p.evaluate("localStorage.getItem(store5)") == saved
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nキテルグマ,25,1,てれや,ワカクサコーン,マメミート,とくせんエッグ")
         p.click("#importer button.primary")
         p.locator("#boxTab").press("ArrowRight")
@@ -541,7 +668,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#backToBox")
         assert p.evaluate("[all[0].lv,raw]") == baseline
         p.evaluate("readBox('', 'TEST', 'txt', true)")
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.fill(
             "#paste",
             "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム\n"
@@ -854,7 +981,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("inventory.コイル===87")
         p.click("#paramsTab")
         p.fill("#g", "7")
-        p.get_by_role("button",name="設定",exact=True).click()
+        open_header_item(p, "設定")
         def check_settings_defaults():
             assert p.is_visible('#transferText')
             assert p.is_hidden('#parameterReset button') and p.is_hidden('#deleteData')
@@ -866,7 +993,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click('#dataManagement summary')
         p.check('#wipeCandy')
         p.keyboard.press('Escape')
-        p.get_by_role("button",name="設定",exact=True).click()
+        open_header_item(p, "設定")
         check_settings_defaults()
         p.click('#dataManagement summary')
         p.check('#wipeCandy')
@@ -884,7 +1011,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert p.evaluate("inventory.ばんのうS") == (1 if box=="wipeCandy" else None)
             assert p.evaluate("all.length") == (0 if box=='wipeBoxData' else 2)
             assert p.input_value('#g') == ('7' if box in ('wipeCandy','wipeSpecialCandy') else '0')
-            p.get_by_role("button",name="設定",exact=True).click()
+            open_header_item(p, "設定")
         p.keyboard.press("Escape")
         p.evaluate("""() => {
           readBox('ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\\nキテルグマ,25,1,てれや,ワカクサコーン,マメミート,とくせんエッグ','TEST','csv')
@@ -929,7 +1056,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
 
         # 図鑑番号・レベル・名前順と、並び順の保存・復元（架空データ）。
         p.click("#boxTab")
-        p.get_by_text("ボックス管理・読込", exact=True).click()
+        open_header_item(p, "ボックス管理・読込")
         p.fill("#paste", "\n".join([
             "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム",
             "ピカチュウ,30,1,てれや,とくせんリンゴ,あったかジンジャー,とくせんエッグ,そら",
@@ -1036,7 +1163,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.4" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

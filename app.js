@@ -1953,6 +1953,75 @@ function dismissFilters(e) {
 document.addEventListener('click',dismissFilters)
 document.addEventListener('focusin',dismissFilters)
 
+// #72：スマホ幅ではヘッダーの導線をメニューに格納する（広い画面では常時横並び）。
+let shareMsgTimer = null
+function clearShareMsg() {
+  clearTimeout(shareMsgTimer)
+  shareMsgTimer = null
+  $('shareMsg').hidden = true
+  $('shareMsg').classList.remove('success')
+  $('shareMsgText').textContent = ''
+  $('shareMsgClose').hidden = true
+}
+function showShareMsg(text, success) {
+  clearShareMsg()
+  $('shareMsgText').textContent = text
+  $('shareMsg').classList.toggle('success', success)
+  $('shareMsgClose').hidden = success
+  $('shareMsg').hidden = false
+  // 成功通知は短時間で自動消去し、失敗時はURLを手動コピーできるよう残す。
+  if (success) shareMsgTimer = setTimeout(clearShareMsg, 2500)
+}
+$('shareMsgClose').onclick = clearShareMsg
+function closeHeaderMenu() {
+  $('headerMenu').classList.remove('open')
+  $('headerMenuToggle').setAttribute('aria-expanded','false')
+  clearShareMsg()
+}
+$('headerMenuToggle').onclick = () => {
+  const open = !$('headerMenu').classList.contains('open')
+  $('headerMenu').classList.toggle('open',open)
+  $('headerMenuToggle').setAttribute('aria-expanded',String(open))
+  if (!open) clearShareMsg()
+}
+function dismissHeaderMenu(e) {
+  if ($('headerMenu').classList.contains('open') &&
+      !e.target.closest('.headerOps')) closeHeaderMenu()
+}
+document.addEventListener('click',dismissHeaderMenu)
+document.addEventListener('focusin',dismissHeaderMenu)
+document.addEventListener('keydown',e => {
+  if (e.key === 'Escape' && $('headerMenu').classList.contains('open')) {
+    closeHeaderMenu()
+    $('headerMenuToggle').focus()
+  }
+})
+// #87：ツールのURLと定型文だけを共有する。個体情報・ボックスデータは含めない。
+async function shareTool() {
+  const url = location.protocol.startsWith('http')
+    ? location.origin + location.pathname
+    : 'https://skr-pokemon.github.io/pokesleep-training-checker/'
+  const title = 'ポケスリ育成推奨チェッカー'
+  const text = '手持ちと育成資源から、次に誰をどこまで育てるかを評価する非公式ツール'
+  clearShareMsg()
+  if (navigator.share) {
+    try {
+      await navigator.share({title,text,url})
+      closeHeaderMenu()
+      return
+    } catch (e) {
+      if (e && e.name === 'AbortError') return
+      // 共有シートを開けない環境ではコピーへフォールバックする。
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url)
+    showShareMsg('共有用URLをコピーしました', true)
+  } catch {
+    showShareMsg('コピーできませんでした。URL：' + url, false)
+  }
+}
+
 const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
 function selectPage(tab) {
   closeHelp()
