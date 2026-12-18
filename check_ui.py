@@ -158,6 +158,70 @@ def check_external_tools(p, w):
     p.click("#x")
 
 
+def check_goal_display(p, w):
+    # #54：目標到達タグ・優先候補除外・概要と詳しい計算の整合。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "プクリン,50,5,てれや,あまいミツ,ピュアなオイル,リラックスカカオ",
+            "プクリン,32,5,てれや,あまいミツ,ピュアなオイル,リラックスカカオ",
+            "キテルグマ,60,1,てれや,ワカクサコーン,マメミート,とくせんエッグ",
+            "フシギバナ,70,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト",
+            "ミュウツー,30,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト"]
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    p.evaluate("$('shards').value = ''; refresh()")
+    assert p.evaluate("all.map(x => trainingState(x))") == ["goalDone"] * 4 + ["training"]
+    tags = p.evaluate("""all.map(x => {
+        const tr = document.querySelector('#list tr[data-i="' + x.i + '"]')
+        return [...tr.querySelectorAll('.goalTag')].filter(el => el.offsetParent !== null).map(el => el.textContent)
+    })""")
+    assert tags == [["目標達成"]] * 4 + [[]], tags
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    # 総合の優先候補は育成途中の個体だけから選ぶ。
+    cards = p.evaluate("document.querySelector('#cards').textContent")
+    assert "総合 優先候補ミュウツー" in cards, cards
+    # 全員が目標到達なら対象なしと補足する（点数が残る個体でも候補にしない）。
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows[:3]))
+    p.evaluate("$('shards').value = ''; refresh()")
+    cards = p.evaluate("document.querySelector('#cards').textContent")
+    assert "総合 優先候補対象なし目標・上限到達済みのみ" in cards, cards
+    # 到達済みと育成途中の0点個体が混在する場合は、到達済みのみと誤表示しない。
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    p.evaluate("$('shards').value = '0'; $('quickW').value = '100'; refresh()")
+    assert p.evaluate("all.map(x => trainingState(x))") == ["goalDone"] * 4 + ["training"]
+    assert p.evaluate("all[4].lv") == 0
+    cards = p.evaluate("document.querySelector('#cards').textContent")
+    assert "総合 優先候補対象なし" in cards, cards
+    assert "目標・上限到達済みのみ" not in cards, cards
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows[:3]))
+    p.evaluate("$('shards').value = ''; $('quickW').value = '30'; refresh()")
+    # 概要・詳しい計算：維持表示、説明文、参考表示、コスト表の区別。
+    p.locator('#list tr[data-i="0"] button').click()
+    info = p.inner_text("#info")
+    assert "長期目標に到達済みのため、配分案の対象外です" in info
+    assert "現在のレベルを維持（長期目標達成済み）" in info
+    assert "長期目標Lv.50に到達済みです" in info
+    assert "たね投資とは別軸です" in info
+    assert "今の予算ではレベルを上げられない" not in info
+    assert "資源不足で今は上げられない" not in info
+    p.get_by_text("詳しい計算を見る", exact=True).click()
+    info = p.inner_text("#info")
+    assert "長期 Lv.50　維持（達成済み）" in info
+    assert "参考：効率最高 Lv.63（長期目標を超えるため通常の配分対象外）" in info
+    assert "短期点には長期目標を超える育成の効率も含みます" in info
+    assert "長期目標到達済みのため、予算内推奨は現在のレベルを維持です" in info
+    assert p.locator("#info .costTable tr.goalOver").count() > 0
+    assert "目標超過（参考）" in info
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    p.click("#x")
+    # 配分案と点数ガイドの説明。
+    allocation = p.evaluate("document.querySelector('#allocation').textContent")
+    assert "長期目標に到達済みの個体、指定上限到達の個体、総合0点の個体、アメ在庫が不明な個体は配分対象外です" in allocation
+    guide = p.evaluate("""() => {
+        const d = [...document.querySelectorAll('details')]
+            .find(el => el.querySelector('summary')?.textContent.includes('点数の見方'))
+        return d.textContent
+    }""")
+    assert "その点数は維持・参考評価であり、配分案では対象外です" in guide
+
 def open_header_item(p, text):
     # スマホ幅ではヘッダーの導線がメニュー内にあるため、先に開く。
     if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
@@ -541,7 +605,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             "[...document.querySelectorAll('#cost tr')].map(tr=>[tr.cells[0].textContent.replace(' ★',''),tr.cells[4].innerHTML])"
         ))
         assert cells["25"].endswith("<br>ゴルダックへ進化可能（アメ40個）"), cells["25"]
-        assert len(cells["25"].split("<br>")) == 2
+        # #54：目標超過（参考）の注記が加わり3行になる。
+        assert "目標超過（参考）" in cells["25"]
+        assert len(cells["25"].split("<br>")) == 3
         assert p.evaluate("document.documentElement.scrollWidth") <= w
         # 「進化させない」指定では併記しない。
         p.click("#editBtn")
@@ -581,12 +647,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.4までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4']))")
+        # v0.17.5までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.6" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -601,7 +667,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.6" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1199,7 +1265,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.5" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.6" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1270,6 +1336,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_skill_coverage(p, w)
         check_score_guide(p, w)
         check_external_tools(p, w)
+        check_goal_display(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors

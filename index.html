@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0175">
+<link rel="stylesheet" href="./style.css?v=0176">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.5</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.6</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button></main></header>
 <main id="workspace">
@@ -52,7 +52,7 @@
 <button id="reviewResources">資源を確認する</button>
 </details>
 <details id="leaders"><summary>育成・メイン種・サブ種の優先候補</summary><div id="cards" class="line"></div></details>
-<details id="allocation"><summary>手持ち資源の配分案を試す</summary><p>一覧の上から順に、各系統1匹まで配分します。絞り込みや並べ替えで候補を変更できます。</p><div class="line" id="boostCapControl"><label>ブースト使用上限 <input id="boostCap" type="number" min="0" max="3500" step="1"> 個</label><input id="boostCapRange" type="range" min="0" max="0" step="10" aria-label="ブースト使用上限（スライダー）"><button type="button" id="boostCapReset">設定枠に戻す</button></div><p class="note">この上限は配分案だけに適用し、自動保存します。個体詳細と短期点には種類と日数で決まる設定枠を使います。</p>
+<details id="allocation"><summary>手持ち資源の配分案を試す</summary><p>一覧の上から順に、各系統1匹まで配分します。絞り込みや並べ替えで候補を変更できます。長期目標に到達済みの個体、指定上限到達の個体、総合0点の個体、アメ在庫が不明な個体は配分対象外です。</p><div class="line" id="boostCapControl"><label>ブースト使用上限 <input id="boostCap" type="number" min="0" max="3500" step="1"> 個</label><input id="boostCapRange" type="range" min="0" max="0" step="10" aria-label="ブースト使用上限（スライダー）"><button type="button" id="boostCapReset">設定枠に戻す</button></div><p class="note">この上限は配分案だけに適用し、自動保存します。個体詳細と短期点には種類と日数で決まる設定枠を使います。</p>
 <details class="explainMore"><summary>配分とブーストの計算方法</summary>
 <p>長期目標に届かない場合は、予算内で上げられる最高Lvまで育てます。低Lvから先にブーストを使い、残りは通常育成です。</p>
 <p>「かけら予算を超えたらブーストを打ち切る」がオンの場合、使用上限とかけら予算のどちらかに先に達した時点でブーストを止めます。</p></details><button onclick="allocate()">上位から仮配分</button><div id="plan"></div></details>
@@ -61,7 +61,7 @@
 <details><summary>点数の見方・前提・参照資料</summary>
 <p>0〜100点は育成の判断用に設定した仮の重みです。成功率や実測エナジーではありません。絞り込み後も手持ち全体を比較母集団とします。上の3枠は表示対象の各部門の首位です。</p>
 <p>総合点の初期設定は短期30%・長期70%です。短期は今の資源でどれだけ伸びるか、長期は将来の働きとほかの手持ちで補えるかを評価します。メインスキルのたねとサブスキルのたねの優先度は別に計算します。</p>
-<p>点数は手持ち・資源・設定で決まる相対評価です。育成優先度を示すもので、個体そのものの価値ではありません。「何点以上なら育てる」という一律の基準はなく、同じ点数でも理由は個体ごとに違います。個体詳細の上部に全体順位と主な理由を表示するので、順位どおりに育てる必要はなく、推しや来週の島との相性など、自分の判断で順番を変えて構いません。育て終わった個体は優先度が下がって点数が低くなりますが、それは価値が低いという意味ではありません。</p>
+<p>点数は手持ち・資源・設定で決まる相対評価です。育成優先度を示すもので、個体そのものの価値ではありません。「何点以上なら育てる」という一律の基準はなく、同じ点数でも理由は個体ごとに違います。個体詳細の上部に全体順位と主な理由を表示するので、順位どおりに育てる必要はなく、推しや来週の島との相性など、自分の判断で順番を変えて構いません。育て終わった個体は優先度が下がって点数が低くなりますが、それは価値が低いという意味ではありません。長期目標に到達した個体にも、役割の重要さや目標を超える育成効率によって点数が残る場合があります。その点数は維持・参考評価であり、配分案では対象外です。</p>
 <p>食材得意は主食材の供給力と上位料理の材料を補う効果を評価します。「厳選・育成」で食材別の担当を、「パラメーター」で評価の詳細と厳選条件を確認できます。料理は基礎エナジー順で、レシピLv・追加投入は含みません。</p>
 <p>きのみは高Lvの同じ実と通常島の競合を考慮。島の週割り振りの比率で好物と競合を加重します。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。好物未指定なら時間補正なしでタイプの分散を優先します。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみで、進化に必要なアメは進化可能レベル到達行から育成コスト・短期評価・配分案に含みます（レベル条件のない進化は全行）。進化アイテム・つながりのヒモ・睡眠時間等の条件、現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。アメブーストは低Lvから先に使います。「かけら予算を超えたらブーストを打ち切る」がオン（初期値）なら、累計のゆめのかけらが予算に到達した時点でブーストを止め、以降は通常育成で計算します。オフならゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
@@ -421,8 +421,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=0172"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0175"></script>
-<script src="./announcements.js?v=0175"></script>
+<script src="./app.js?v=0176"></script>
+<script src="./announcements.js?v=0176"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>

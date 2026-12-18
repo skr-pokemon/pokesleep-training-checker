@@ -400,6 +400,25 @@ function limitText(p) {
 function limitBadge(p) {
   return p.levelLimit == null ? '' : '<span class="roleBadge limitBadge">' + limitText(p) + '</span>'
 }
+// #54：目標到達の状態判定を共通化する。配分案は従来どおり長期目標到達を
+// 除外し、一覧・優先候補・詳細の表示も同じ判定でそろえる。採点は変えない。
+function trainingState(p) {
+  if (atLimit(p)) return 'limit'
+  if (p.L >= 70 || (p.supply && foodDone(p)) || p.goal === p.L) return 'goalDone'
+  return 'training'
+}
+const goalDone = p => trainingState(p) === 'goalDone'
+const allocationExcluded = p => trainingState(p) !== 'training'
+function goalTag(p) {
+  return goalDone(p)
+    ? '<span class="goalTag" title="長期目標Lv.' + p.goal + 'に到達済みです。レベル育成の配分案の対象外です">目標達成</span>' : ''
+}
+// 次の目標・予算内推奨として見せる到達先は長期目標で止める。
+// 目標超過分は効率Lv・コスト表で「参考」として別に示す。
+function cappedChoice(p, list) {
+  return (list || []).filter(x => x.l <= p.goal && (!p.supply || x.value > 0))
+    .reduce((a, x) => (!a || x.value > a.value ? x : a), null)
+}
 // #53：部分評価・未対応のメインスキルを個体詳細と一覧で明示する。
 // 総合点の土台には固有効果の大きさが入っていないため、
 // 「順位に未反映」とは断定せず、期待値に含めていない範囲を示す。
@@ -652,17 +671,16 @@ function reasonChips(p) {
       chips.push({label, kind})
     }
   }
-  const goalDone = !atLimit(p) &&
-    (p.L >= 70 || (p.supply && foodDone(p)) || p.goal === p.L)
-  if (atLimit(p)) add('指定上限に到達', 'done', 'goal')
-  else if (goalDone) add('育成目標達成', 'good', 'goal')
-  // 育成目標を達成した個体に資源不足を付けると未完了のように
-  // 読めるため、目標達成時は資源不足の理由を出さない。
-  if (!goalDone && p.L < p.ceiling && !(p.afford || []).length)
+  const state = trainingState(p)
+  if (state === 'limit') add('指定上限に到達', 'done', 'goal')
+  else if (state === 'goalDone') add('育成目標達成', 'good', 'goal')
+  // 育成目標を達成した個体に資源不足や短期の伸びを付けると未完了・
+  // 配分候補のように読めるため、到達時はそれらを出さない。
+  if (state === 'training' && p.L < p.ceiling && !(p.afford || []).length)
     add('資源不足で今は上げられない', 'warn', 'budget')
   if (p.gap >= 70) add('役割が手薄', 'good', 'gap')
   else if (p.gap <= 25) add('同じ役割が充足', 'warn', 'gap')
-  if (p.short >= 70) add('今の資源で伸びやすい', 'good', 'short')
+  if (state === 'training' && p.short >= 70) add('今の資源で伸びやすい', 'good', 'short')
   if (p.long >= 70) add('長期で伸びる', 'good', 'long')
   if (p.q >= 80) add(p.supply ? '供給力が高い' : '適性が高い', 'good', 'q')
   // 部品が中程度でも理由が読めるよう、しきい値を下げて補う。
@@ -670,8 +688,8 @@ function reasonChips(p) {
   if (chips.length < 3) {
     if (p.gap >= 55) add('役割はやや手薄', 'good', 'gap')
     else if (p.gap <= 40) add('同じ役割がやや充足', 'warn', 'gap')
-    if (p.short >= 55) add('短期でも伸びる', 'good', 'short')
-    else if (p.short <= 25 && p.long > p.short) add('短期は控えめ', 'warn', 'short')
+    if (state === 'training' && p.short >= 55) add('短期でも伸びる', 'good', 'short')
+    else if (state === 'training' && p.short <= 25 && p.long > p.short) add('短期は控えめ', 'warn', 'short')
     if (p.long >= 55) add('長期の伸びが見込める', 'good', 'long')
     if (p.q >= 65) add(p.supply ? '供給力は高め' : '適性は高め', 'good', 'q')
   }
@@ -691,25 +709,34 @@ function overallRank(p) {
 }
 function scoreHead(p) {
   const {rank, total} = overallRank(p)
+  const state = trainingState(p)
+  const note = state === 'goalDone'
+    ? '<small class="allocationNote">長期目標に到達済みのため、配分案の対象外です</small>'
+    : state === 'limit'
+      ? '<small class="allocationNote">指定上限に到達済みのため、配分案の対象外です</small>' : ''
   return '<p class="overallRank">総合順位 <b>' + rank + '位</b>／' + total + '匹中' +
     '<small>短期' + Math.round(opt.quick * 100) + '%・長期' +
-    Math.round((1 - opt.quick) * 100) + '%の相対評価</small></p>' +
+    Math.round((1 - opt.quick) * 100) + '%の相対評価</small>' + note + '</p>' +
     reasonChipsHTML(p)
 }
 function rankReason(p) {
-  if (atLimit(p)) return '設定した育成上限に達しました。レベル育成は0点です。スキルのたねは引き続き評価します。'
-  if (p.L >= 70) return 'レベル上限に達しているため、レベル育成の優先度は0点です。'
-  if (p.supply) return supplyReason(p)
-  if (p.food) return '主食材の供給量を算出できません。食材構成を確認してください。'
+  if (atLimit(p)) return '設定した育成上限に達しました。レベル育成の配分対象外で、レベル育成は0点です。スキルのたねは引き続き評価します。'
+  const prefix = goalDone(p)
+    ? '長期目標Lv.' + p.goal + 'に到達済みです。レベル育成の配分対象ではなく、現在の役割を維持する参考評価です。' +
+      '点数が残っていても、目標到達済みのため新規のレベル配分からは除外されます。たね投資とは別軸です。'
+    : ''
+  if (p.L >= 70) return prefix + 'レベル上限に達しているため、レベル育成の優先度は0点です。'
+  if (p.supply) return prefix + supplyReason(p)
+  if (p.food) return prefix + '主食材の供給量を算出できません。食材構成を確認してください。'
   if (p.power) {
-    return p.missingBerry
+    return prefix + (p.missingBerry
       ? p.kind + 'タイプで、きのみが得意なLv.60以上の仲間がほかにいないため、育成の優先度が上がっています。'
-      : p.b + 'を集めるLv.60以上のきのみ得意がほかにいるため、育成の優先度は控えめです。'
+      : p.b + 'を集めるLv.60以上のきのみ得意がほかにいるため、育成の優先度は控えめです。')
   }
   const roleName = '「' + p.r + '」'
-  if (!p.peers.length) return roleName + 'の担当候補は、この個体だけです。'
-  if (p.boostInfo) return '「おてつだいブースト」は、事前に貯める場合と' + p.kind + 'タイプの仲間と使う場合の両方で評価しています。'
-  return roleName + 'を担える仲間がほかにもいます。仲間のレベルやスキルが育つほど、この個体の優先度は下がります。'
+  if (!p.peers.length) return prefix + roleName + 'の担当候補は、この個体だけです。'
+  if (p.boostInfo) return prefix + '「おてつだいブースト」は、事前に貯める場合と' + p.kind + 'タイプの仲間と使う場合の両方で評価しています。'
+  return prefix + roleName + 'を担える仲間がほかにもいます。仲間のレベルやスキルが育つほど、この個体の優先度は下がります。'
 }
 function scoreBar(label, value, color, help) {
   const tip = help == null ? '' : ' ' + hint(help,label)
@@ -718,7 +745,7 @@ function scoreBar(label, value, color, help) {
     color + '"></div></div><b>' + dec(value,0) + '</b></div>'
 }
 function rankGraph(p) {
-  const budget = p.L < p.ceiling && !p.afford.length && opt.quick > 0
+  const budget = trainingState(p) === 'training' && p.L < p.ceiling && !p.afford.length && opt.quick > 0
     ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
   return limitBadge(p) + '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
     (p.supply ? supplyPanel(p) : p.berry ? selectionPanel(p) : '') +
@@ -1119,7 +1146,13 @@ function draw() {
   updateExportList()
   $('cards').innerHTML = keys
     .map((key, i) => {
-      let p = view.reduce((a, b) => (!a || b[key] > a[key] ? b : a), null)
+      // 総合の優先候補は配分判断用なので目標・上限到達を外す。
+      // メイン種・サブ種はレベル育成と別軸のため従来どおり残す。
+      const pool = key === 'lv' ? view.filter(x => !allocationExcluded(x)) : view
+      let p = pool.reduce((a, b) => (!a || b[key] > a[key] ? b : a), null)
+      // 補足は表示中の全員が目標・上限到達のときだけ付ける。
+      // 育成途中の個体が0点で候補なしの場合に、到達済みのみと誤表示しない。
+      const onlyDone = key === 'lv' && view.length > 0 && pool.length === 0
       return (
         '<article style="--c:' +
         colors[i] +
@@ -1138,7 +1171,7 @@ function draw() {
             '　<button onclick="show(' +
             p.i +
             ')">詳細</button>'
-          : '<b>対象なし</b>') +
+          : '<b>対象なし</b>' + (onlyDone ? '<small>目標・上限到達済みのみ</small>' : '')) +
         '</article>'
       )
     })
@@ -1193,8 +1226,8 @@ function draw() {
           '<td class="colMon"><button>' + familyName(p) +
           '</button><small>' + sub.join(' ・ ') +
           ' <span class="subSpec">・ ' + p.d + '</span>' +
-          (limitText(p) ? ' ・ ' + limitText(p) : '') + skillTag(p) + '</small></td>' +
-          '<td class="colSpecies">' + dest(p) + limitBadge(p) + skillTag(p) + '</td>' +
+          (limitText(p) ? ' ・ ' + limitText(p) : '') + goalTag(p) + skillTag(p) + '</small></td>' +
+          '<td class="colSpecies">' + dest(p) + limitBadge(p) + goalTag(p) + skillTag(p) + '</td>' +
           '<td class="colLevel">Lv.' + p.L + '</td>' +
           '<td class="colSpec"><span class="specBadge">' + p.d + '</span></td>' +
           bar(0).replace('<td>', '<td class="colTotal">') + extra + '</tr>'
@@ -1207,7 +1240,7 @@ function draw() {
         ')"><td><button>' +
         familyName(p) +
         '</button><small>' +
-        dest(p) + limitBadge(p) + skillTag(p) +
+        dest(p) + limitBadge(p) + goalTag(p) + skillTag(p) +
         '</small></td><td>Lv.' +
         p.L +
         '<small>SLv.' +
@@ -1225,7 +1258,8 @@ function draw() {
         '</td><td>' +
         p.short +
         ' 点<small>' +
-        (p.best ? 'Lv.' + p.best.l + ' / ' + fmt(p.best.c) + '個' : '維持') +
+        (allocationExcluded(p) ? '維持' :
+          cappedChoice(p, p.afford) ? 'Lv.' + cappedChoice(p, p.afford).l + ' / ' + fmt(cappedChoice(p, p.afford).c) + '個' : '維持') +
         '</small></td><td>' +
         p.long +
         ' 点<small>Lv.' +
@@ -1350,7 +1384,9 @@ function show(i, full = false) {
     '<hr><h3>長期 Lv.' +
     p.goal +
     '　' +
-    (p.end
+    (trainingState(p) === 'goalDone' ? '維持（達成済み）' :
+      trainingState(p) === 'limit' ? '維持（指定上限到達）' :
+      p.end
       ? fmt(p.end.c) + '個' + (p.end.evo ? '（うち進化 ' + p.end.evo + '個）' : '') + ' / ゆめのかけら ' + fmt(p.end.h)
       : '維持') +
     '</h3><p>' +
@@ -1365,12 +1401,15 @@ function show(i, full = false) {
     p.univ +
     '個</p>' +
     (p.free
-      ? '<p>予算無制限で効率最高 Lv.' +
-        p.free.l +
+      ? '<p>' + (p.free.l > p.goal
+          ? '参考：効率最高 Lv.' + p.free.l + '（長期目標を超えるため通常の配分対象外）'
+          : '予算無制限で効率最高 Lv.' + p.free.l) +
         '　長期目標への不足 ' +
         (p.total == null ? '不明' : Math.max(0, (p.end?.c || 0) - p.total) + '個') +
         '</p>'
       : '') +
+    (p.best && p.best.l > p.goal
+      ? '<p class="note">短期点には長期目標を超える育成の効率も含みます。配分案では長期目標までで止めます。</p>' : '') +
     (p.choices.length
       ? '<label>この個体に使えるアメ <input type="number" min="0" id="candy" placeholder="無制限" value="' +
         (budgets[i] ?? p.total ?? '') +
@@ -1396,8 +1435,12 @@ function calc(i) {
     c = $('candy').value === '' ? Infinity : num('candy')
   budgets[i] = isFinite(c) ? c : ''
   let ok = p.choices.filter((x) => x.c <= c && x.h <= cfg.shards),
-    best = ok.filter(x => !p.supply || x.value > 0).reduce((a, b) => (!a || a.value < b.value ? b : a), null)
-  $('budget').innerHTML = best
+    best = allocationExcluded(p) ? null : cappedChoice(p, ok)
+  $('budget').innerHTML = allocationExcluded(p)
+    ? (trainingState(p) === 'limit'
+        ? '指定上限到達のため、予算内推奨は現在のレベルを維持です'
+        : '長期目標到達済みのため、予算内推奨は現在のレベルを維持です')
+    : best
     ? '到達上限 Lv.' +
       ok.at(-1).l +
       '　<strong>予算内推奨 Lv.' +
@@ -1417,11 +1460,13 @@ function calc(i) {
       let sub = subs[p.ss[levels.indexOf(x.l)]]
       if (sub) notes.push(sub)
       else if ([30, 60].includes(x.l)) notes.push('食材枠')
+      if (x.l === p.goal && trainingState(p) === 'training') notes.push('長期目標')
+      if (x.l > p.goal) notes.push('目標超過（参考）')
       for (let [level, candy, next] of p.evoSteps || [])
         if (level === x.l) notes.push(db[next][0] + 'へ進化可能（アメ' + candy + '個）')
       return (
         '<tr class="' +
-        (x === best ? 'tag' : x.c > c ? 'muted' : '') +
+        (x === best ? 'tag' : x.l > p.goal ? 'goalOver' : x.c > c ? 'muted' : '') +
         '"><td>' +
         x.l +
         (x === best ? ' ★' : '') +
@@ -2098,8 +2143,12 @@ function showOverview(p) {
     '</p><div class="note"><b>総合 ' +
     p.lv +
     '点</b><br>' +
-    (p.best
-      ? '次の目標　Lv.' + p.best.l + ' ／ ' + candyDot(p.fam) + 'アメ ' + fmt(p.best.c) + '個・ゆめのかけら ' + fmt(p.best.h)
+    (trainingState(p) === 'goalDone' ? '現在のレベルを維持（長期目標達成済み）' :
+      trainingState(p) === 'limit' ? '現在のレベルを維持（指定上限到達）' :
+      cappedChoice(p, p.afford)
+      ? '次の目標　Lv.' + cappedChoice(p, p.afford).l +
+        (cappedChoice(p, p.afford).l === p.goal && p.best && p.best.l > p.goal ? '（長期目標）' : '') +
+        ' ／ ' + candyDot(p.fam) + 'アメ ' + fmt(cappedChoice(p, p.afford).c) + '個・ゆめのかけら ' + fmt(cappedChoice(p, p.afford).h)
       : '今は現在のレベルを維持') +
     '<br>長期目標　Lv.' +
     p.goal +
