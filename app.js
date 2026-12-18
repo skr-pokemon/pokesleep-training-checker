@@ -301,7 +301,7 @@ function paceDetails(p) {
     rates[v.p.name][1] +
     '%　外部おてボ ' +
     opt.bb +
-    '匹</p><small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki</a></small><div class="scroll"><table><tr><th>指標</th><th>現在 Lv.' +
+    '匹</p><small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）↗</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki↗</a></small><div class="scroll"><table><tr><th>指標</th><th>現在 Lv.' +
     v.l +
     '</th><th>目標 Lv.' +
     x.l +

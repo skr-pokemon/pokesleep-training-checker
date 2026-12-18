@@ -6,9 +6,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
-<link rel="stylesheet" href="./style.css?v=0177">
+<link rel="stylesheet" href="./style.css?v=0178">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.7</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.8</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button></main></header>
 <main id="workspace">
@@ -30,7 +30,7 @@
 </aside><aside id="protectedNotice" hidden></aside><p id="storeMsg" role="alert"></p>
 <div id="boxPanel" role="tabpanel" aria-labelledby="boxTab">
 <dialog id="addMethod" aria-labelledby="addTitle" closedby="any">
-<div class="line"><b id="addTitle">ポケモンを追加</b><button onclick="$('addMethod').close()" aria-label="閉じる">×</button></div>
+<div class="line"><b id="addTitle">ポケモンを追加</b><button class="dialogClose" onclick="$('addMethod').close()" aria-label="閉じる">×</button></div>
 <button class="method" onclick="$('addMethod').close();editMon()">手入力</button>
 <a class="method scanLink" href="./status-reader/" onclick="$('addMethod').close()">スクショから入力</a>
 </dialog>
@@ -66,8 +66,8 @@
 <p>きのみは高Lvの同じ実と通常島の競合を考慮。島の週割り振りの比率で好物と競合を加重します。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。EX好物が未指定・一部だけ指定の場合は、未指定分が候補から一様に抽選される前提の期待値で評価します（3種指定時はその好物で評価）。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみで、進化に必要なアメは進化可能レベル到達行から育成コスト・短期評価・配分案に含みます（レベル条件のない進化は全行）。進化アイテム・つながりのヒモ・睡眠時間等の条件、現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。アメブーストは低Lvから先に使います。「かけら予算を超えたらブーストを打ち切る」がオン（初期値）なら、累計のゆめのかけらが予算に到達した時点でブーストを止め、以降は通常育成で計算します。オフならゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
 <p>メインスキルのたねは予定進化と育成上限までのスキレベを差し引き、在庫比と役割を評価。サブスキルのたねは未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。それぞれ独立して計算します。</p>
-<p><a href="https://wikiwiki.jp/poke_sleep/料理/レシピの一覧">料理</a> ・ <a href="https://www.pokemonsleep.net/news/343734363633303739343630373332393334/">ホリデー</a> ・ <a href="https://www.pokemonsleep.net/news/343537333139333632323032363937373335/">ミニ</a></p><p>2026年12月版 ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧">種族別推定値</a> ／ <a href="https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート">ゆめのかたまり換算</a> ／ <a href="https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト">おてブ</a> ／ <a href="https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts" target="_blank" rel="noopener noreferrer">nitoyon 氏の公開形式</a> ／ ポケモンスリープ攻略・検証Wikiの数値を参照
-<a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧" target="_blank" rel="noopener noreferrer">ポケモンの一覧</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/レベル" target="_blank" rel="noopener noreferrer">育成/レベル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/経験値タイプ" target="_blank" rel="noopener noreferrer">育成/経験値タイプ</a> ・ <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">メインスキル</a> ・ <a href="https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね" target="_blank" rel="noopener noreferrer">どうぐ/サブスキルのたね</a></p></details>
+<p><a href="https://wikiwiki.jp/poke_sleep/料理/レシピの一覧" target="_blank" rel="noopener noreferrer">料理↗</a> ・ <a href="https://www.pokemonsleep.net/news/343734363633303739343630373332393334/" target="_blank" rel="noopener noreferrer">ホリデー↗</a> ・ <a href="https://www.pokemonsleep.net/news/343537333139333632323032363937373335/" target="_blank" rel="noopener noreferrer">ミニ↗</a></p><p>2026年12月版 ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">種族別推定値↗</a> ／ <a href="https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート" target="_blank" rel="noopener noreferrer">ゆめのかたまり換算↗</a> ／ <a href="https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト" target="_blank" rel="noopener noreferrer">おてブ↗</a> ／ <a href="https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts" target="_blank" rel="noopener noreferrer">nitoyon 氏の公開形式↗</a> ／ ポケモンスリープ攻略・検証Wikiの数値を参照
+<a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧" target="_blank" rel="noopener noreferrer">ポケモンの一覧↗</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/レベル" target="_blank" rel="noopener noreferrer">育成/レベル↗</a> ・ <a href="https://wikiwiki.jp/poke_sleep/育成/経験値タイプ" target="_blank" rel="noopener noreferrer">育成/経験値タイプ↗</a> ・ <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">メインスキル↗</a> ・ <a href="https://wikiwiki.jp/poke_sleep/どうぐ/サブスキルのたね" target="_blank" rel="noopener noreferrer">どうぐ/サブスキルのたね↗</a></p></details>
 </div>
 <div id="rolesPanel" role="tabpanel" aria-labelledby="rolesTab" hidden>
 <section>
@@ -231,13 +231,13 @@
 <button class="primary" id="backToBox">ボックスで結果を見る</button>
 </div>
 <footer>
-<small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki</a></small><br>
+<small>食材確率・スキル発動確率の出典（非公式推定値）　<a href="https://pks.raenonx.cc/ja/stats/base-rates" target="_blank" rel="noopener noreferrer">RaenonX（SP研究チーム）↗</a> ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧" target="_blank" rel="noopener noreferrer">ポケモンスリープ攻略・検証Wiki↗</a></small><br>
 <small>非公式ツール ｜ 公式・各参考サイトとは無関係です。評価は推定で、結果を保証しません。入力内容はブラウザ内で処理し、外部送信しません。共有端末では保存データにご注意ください。</small>
-<p><strong>お問い合わせ・ご要望</strong><br>本チェッカーへのご質問、不具合の報告、機能のご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> にお寄せください。<br><small>公開の投稿には個人情報やボックスデータを載せないでください。</small></p>
+<p><strong>お問い合わせ・ご要望</strong><br>本チェッカーへのご質問、不具合の報告、機能のご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues↗</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）↗</a> にお寄せください。<br><small>公開の投稿には個人情報やボックスデータを載せないでください。</small></p>
 <details><summary>データの出典とライセンス</summary>
-<p><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">個体値計算機 for ポケモンスリープ</a> の開発とソースコードの公開にご尽力くださった nitoyon 氏に感謝します。本チェッカーは独立して開発しており、育成の優先順位と配点は独自のものです。</p>
+<p><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">個体値計算機 for ポケモンスリープ↗</a> の開発とソースコードの公開にご尽力くださった nitoyon 氏に感謝します。本チェッカーは独立して開発しており、育成の優先順位と配点は独自のものです。</p>
 <p>本チェッカーについては上記の窓口をご利用ください。nitoyon 氏へのお問い合わせはお控えください。</p>
-<p>RaenonXのSP研究チーム、検証Wikiおよびデータ収集にご協力された皆様に感謝します。<a href="https://pks.raenonx.cc/ja/docs/view/site/credits">RaenonXの出典明記に関する説明</a>。その他の参考リンクは上の計算説明にあります。</p><p>個体データ形式の参考　nitoyon / pokesleep-tool（対象部分のみ）</p><pre style="white-space:pre-wrap">MIT License
+<p>RaenonXのSP研究チーム、検証Wikiおよびデータ収集にご協力された皆様に感謝します。<a href="https://pks.raenonx.cc/ja/docs/view/site/credits" target="_blank" rel="noopener noreferrer">RaenonXの出典明記に関する説明↗</a>。その他の参考リンクは上の計算説明にあります。</p><p>個体データ形式の参考　nitoyon / pokesleep-tool（対象部分のみ）</p><pre style="white-space:pre-wrap">MIT License
 
 Copyright (c) 2023-2026 nitoyon
 
@@ -247,10 +247,10 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details></footer></main>
 <dialog id="newsDialog" aria-labelledby="newsHeading">
-<div class="line"><h2 id="newsHeading">お知らせ</h2><form method="dialog"><button autofocus>閉じる</button></form></div>
+<div class="line"><h2 id="newsHeading">お知らせ</h2><form method="dialog"><button class="dialogClose" autofocus aria-label="閉じる">×</button></form></div>
 <div id="newsList"></div>
 </dialog>
-<dialog id="manual"><button style="float:right" onclick="$('manual').close()">閉じる</button><h2 id="mTitle"></h2>
+<dialog id="manual"><button class="dialogClose" style="float:right" onclick="$('manual').close()" aria-label="閉じる">×</button><h2 id="mTitle"></h2>
 <form onsubmit="event.preventDefault();saveMon()">
 <button type="button" class="wide" id="mSpecies" onclick="pick(-2)"></button>
 <div class="mGrid"><label>ニックネーム（任意）<input id="mNick" maxlength="40" placeholder="ポケモン名を使用"></label><label>レベル<input id="mLv" type="number" required min="1" max="70"></label></div>
@@ -282,14 +282,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <b>サブスキル</b><div id="mSubs"></div>
 <p>未定の枠は加点されません。進化後で比較する場合も、現在の姿とスキルレベルを入力してください。</p>
 <p id="mErr" role="alert"></p><button class="primary wide" id="mSubmit">追加する</button></form></dialog>
-<dialog id="picker"><div class="line"><h2 id="pickTitle"></h2><button onclick="$('picker').close()">戻る</button></div>
-<input id="mFind" placeholder="名前・図鑑番号・得意・スキルで検索" aria-label="候補を検索" oninput="listChoices()"><div id="mChoices"></div></dialog><dialog id="importer"><button style="float:right" onclick="$('importer').close()">閉じる</button><h2>ボックス管理</h2><p><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">個体値計算機 for ポケモンスリープ</a>（nitoyon 氏）から書き出したボックスデータ（TXT・CSV・TSV）または過去に保存した個体の TXT を選ぶか、内容を貼り付けてください。</p>
+<dialog id="picker"><div class="line"><h2 id="pickTitle"></h2><button class="dialogBack" onclick="$('picker').close()">戻る</button></div>
+<input id="mFind" placeholder="名前・図鑑番号・得意・スキルで検索" aria-label="候補を検索" oninput="listChoices()"><div id="mChoices"></div></dialog><dialog id="importer"><button class="dialogClose" style="float:right" onclick="$('importer').close()" aria-label="閉じる">×</button><h2>ボックス管理</h2><p><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">個体値計算機 for ポケモンスリープ↗</a>（nitoyon 氏）から書き出したボックスデータ（TXT・CSV・TSV）または過去に保存した個体の TXT を選ぶか、内容を貼り付けてください。</p>
 <p><strong>読み込むと現在の一覧が置き換わります。</strong>データはブラウザ内で処理し、外部に送信しません。</p><div class="fileDrop" id="fileDrop"><span class="dropHint">TXT・CSV・TSVをここにドロップ、または</span><input type="file" id="file" aria-label="ボックスファイル" accept=".txt,.csv,.tsv,text/plain"></div><textarea id="paste" rows="7" placeholder="ここに貼り付け"></textarea><div id="formChoices"></div><p id="err" role="alert"></p><button class="primary" onclick="import5()">読み込む</button>
 <p>ボックスと在庫はこのブラウザに保存します。ファイルの移動やブラウザの変更に備える控えは、「設定」→「保存・読み込み」の完全バックアップで保存してください。旧形式（TXT・CSV・TSV）の読み込みは引き続き使えますが、個体別指定や編成は含まれません。</p>
-<p>お問い合わせ・ご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）</a> へ。公開の投稿には個人情報やボックスデータを載せないでください。</p>
+<p>お問い合わせ・ご要望は <a href="https://github.com/skr-pokemon/pokesleep-training-checker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues↗</a> または <a href="https://x.com/sokra_pokemon" target="_blank" rel="noopener noreferrer">X（@sokra_pokemon）↗</a> へ。公開の投稿には個人情報やボックスデータを載せないでください。</p>
 </dialog>
 <dialog id="filterDialog" aria-labelledby="filterTitle">
-<div class="line"><h2 id="filterTitle">検索・絞り込み</h2><button id="filterDialogClose" type="button" aria-label="閉じる">×</button></div>
+<div class="line"><h2 id="filterTitle">検索・絞り込み</h2><button id="filterDialogClose" class="dialogClose" type="button" aria-label="閉じる">×</button></div>
 <label class="filterKeyword">キーワード<input id="q" placeholder="名前・食材・技・サブスキル"></label>
 <h3>評価時のタイプ <small>複数選択可</small></h3>
 <p class="muted">「進化させない」個体は今のタイプで絞り込みます。</p>
@@ -301,7 +301,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <div class="line filterActions"><button id="boxFilterClear" type="button">条件をクリア</button><button id="filterApply" type="button" class="primary"></button></div>
 </dialog>
 <dialog id="settings" aria-labelledby="settingsTitle">
-<button style="float:right" onclick="$('settings').close()">閉じる</button>
+<button class="dialogClose" style="float:right" onclick="$('settings').close()" aria-label="閉じる">×</button>
 <h2 id="settingsTitle">設定</h2>
 <details id="listExport" open><summary>ボックス一覧を出力</summary>
 <p><b id="exportCount"></b>　<span id="exportSortLabel"></span></p>
@@ -331,7 +331,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 </details>
 <details id="parameterReset"><summary>パラメーターの初期化</summary>
 <p>パラメーター、厳選方針、編成を初期化します。ボックス、個体別の指定、所持数は残ります。</p>
-<button onclick="resetParameters()">全設定と編成を初期化…</button>
+<button class="danger" onclick="resetParameters()">全設定と編成を初期化…</button>
 <p id="resetMessage" role="status"></p>
 </details>
 <details id="dataManagement"><summary>データ管理</summary>
@@ -347,9 +347,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <p role="status" id="deleteMsg"></p>
 </details>
 </dialog>
-<dialog id="detail"><button id="x" onclick="$('detail').close()">閉じる</button><button id="editBtn" onclick="editMon(editIndex)">個体を編集</button><button class="danger" id="deleteBtn" onclick="deleteMon(editIndex)">この個体を削除</button><div id="info"></div></dialog>
+<dialog id="detail"><div class="line detailHead"><span><button id="editBtn" onclick="editMon(editIndex)">個体を編集</button> <button class="danger" id="deleteBtn" onclick="deleteMon(editIndex)">この個体を削除</button></span><button id="x" class="dialogClose" onclick="$('detail').close()" aria-label="閉じる">×</button></div><div id="info"></div></dialog>
 <dialog id="stock" aria-labelledby="stockTitle">
-<button style="float:right" onclick="$('stock').close()">閉じる</button>
+<button class="dialogClose" style="float:right" onclick="$('stock').close()" aria-label="閉じる">×</button>
 <h2 id="stockTitle">アメ在庫</h2>
 <div id="scanPanel">
 <b>バッグの画像から取り込む　<span class="tag">試験版</span></b>
@@ -422,8 +422,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=0172"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0177"></script>
-<script src="./announcements.js?v=0177"></script>
+<script src="./app.js?v=0178"></script>
+<script src="./announcements.js?v=0178"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
