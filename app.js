@@ -1954,14 +1954,35 @@ document.addEventListener('click',dismissFilters)
 document.addEventListener('focusin',dismissFilters)
 
 // #72：スマホ幅ではヘッダーの導線をメニューに格納する（広い画面では常時横並び）。
+let shareMsgTimer = null
+function clearShareMsg() {
+  clearTimeout(shareMsgTimer)
+  shareMsgTimer = null
+  $('shareMsg').hidden = true
+  $('shareMsg').classList.remove('success')
+  $('shareMsgText').textContent = ''
+  $('shareMsgClose').hidden = true
+}
+function showShareMsg(text, success) {
+  clearShareMsg()
+  $('shareMsgText').textContent = text
+  $('shareMsg').classList.toggle('success', success)
+  $('shareMsgClose').hidden = success
+  $('shareMsg').hidden = false
+  // 成功通知は短時間で自動消去し、失敗時はURLを手動コピーできるよう残す。
+  if (success) shareMsgTimer = setTimeout(clearShareMsg, 2500)
+}
+$('shareMsgClose').onclick = clearShareMsg
 function closeHeaderMenu() {
   $('headerMenu').classList.remove('open')
   $('headerMenuToggle').setAttribute('aria-expanded','false')
+  clearShareMsg()
 }
 $('headerMenuToggle').onclick = () => {
   const open = !$('headerMenu').classList.contains('open')
   $('headerMenu').classList.toggle('open',open)
   $('headerMenuToggle').setAttribute('aria-expanded',String(open))
+  if (!open) clearShareMsg()
 }
 function dismissHeaderMenu(e) {
   if ($('headerMenu').classList.contains('open') &&
@@ -1982,11 +2003,10 @@ async function shareTool() {
     : 'https://skr-pokemon.github.io/pokesleep-training-checker/'
   const title = 'ポケスリ育成推奨チェッカー'
   const text = '手持ちと育成資源から、次に誰をどこまで育てるかを評価する非公式ツール'
-  const msg = $('shareMsg')
+  clearShareMsg()
   if (navigator.share) {
     try {
       await navigator.share({title,text,url})
-      msg.textContent = ''
       closeHeaderMenu()
       return
     } catch (e) {
@@ -1996,9 +2016,9 @@ async function shareTool() {
   }
   try {
     await navigator.clipboard.writeText(text + '\n' + url)
-    msg.textContent = '共有用URLをコピーしました'
+    showShareMsg('共有用URLをコピーしました', true)
   } catch {
-    msg.textContent = 'コピーできませんでした。URL：' + url
+    showShareMsg('コピーできませんでした。URL：' + url, false)
   }
 }
 

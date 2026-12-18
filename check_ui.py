@@ -194,6 +194,23 @@ def check_header_menu_share(p, w):
     assert "http://127.0.0.1:" in copied and "ポッチャマ" not in copied, copied
     assert p.is_visible("#shareMsg")
     assert "コピーしました" in p.inner_text("#shareMsg")
+    # 成功通知は背後の操作を妨げず、自動で消える（連続共有でタイマーは張り直す）。
+    assert p.evaluate(
+        "getComputedStyle(document.querySelector('#shareMsg')).pointerEvents"
+    ) == "none"
+    assert not p.is_visible("#shareMsgClose")
+    if w <= 720:
+        # メニューを閉じると通知も消え、再展開しても残らない。
+        p.keyboard.press("Escape")
+        assert not p.is_visible("#shareMsg")
+        p.click("#headerMenuToggle")
+        assert p.is_visible("#headerMenu") and not p.is_visible("#shareMsg")
+    else:
+        p.wait_for_timeout(1500)
+        open_header_item(p, "共有")
+        p.wait_for_timeout(1500)
+        assert p.is_visible("#shareMsg")
+        p.wait_for_function("document.querySelector('#shareMsg').hidden")
     # コピー失敗時はURLそのものを表示する。
     p.evaluate("""() => {
         Object.defineProperty(navigator, 'clipboard', {configurable: true,
@@ -202,8 +219,33 @@ def check_header_menu_share(p, w):
     open_header_item(p, "共有")
     p.wait_for_function("document.querySelector('#shareMsg').textContent.includes('URL：')")
     assert "http://127.0.0.1:" in p.inner_text("#shareMsg")
+    # 失敗表示は自動で消えず、×ボタンで閉じられる。
+    p.wait_for_timeout(2800)
+    assert p.is_visible("#shareMsg") and p.is_visible("#shareMsgClose")
+    p.click("#shareMsgClose")
+    assert not p.is_visible("#shareMsg")
     if w <= 720 and p.is_visible("#headerMenu"):
         p.keyboard.press("Escape")
+    # 721〜820pxでも共有ボタンが折り返されず、横スクロールも出ない。
+    if w > 720:
+        for width in (721, 740, 768, 820):
+            p.set_viewport_size(dict(width=width, height=900))
+            layout = p.evaluate("""() => {
+                const items = [...document.querySelectorAll(
+                    '#headerMenu .headerMenuItem, #newsBell')]
+                const ys = items.map(el => {
+                    const r = el.getBoundingClientRect()
+                    return r.y + r.height / 2
+                })
+                return {spread: Math.max(...ys) - Math.min(...ys),
+                        scrollWidth: document.documentElement.scrollWidth,
+                        toggle: getComputedStyle(
+                            document.querySelector('#headerMenuToggle')).display}
+            }""")
+            assert layout["spread"] <= 2, (width, layout)
+            assert layout["scrollWidth"] <= width, (width, layout)
+            assert layout["toggle"] == "none", (width, layout)
+        p.set_viewport_size(dict(width=w, height=900))
 
 
 handler = partial(

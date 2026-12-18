@@ -1054,15 +1054,33 @@ header { position:relative; z-index:20 }
 #newsBell { order:3 }
 #headerMenu .headerMenuItem[data-order="4"] { order:4 }
 #headerMenu .headerMenuItem[data-order="5"] { order:5 }
-#shareMsg { display:none }
-#shareMsg:not(:empty) {
-  display:block; position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom));
+#shareMsg[hidden] { display:none }
+#shareMsg {
+  display:flex; align-items:center; gap:10px;
+  position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom));
   transform:translateX(-50%); z-index:30; max-width:min(92vw,480px);
   padding:10px 16px; background:#133545; color:white; border-radius:10px;
   box-shadow:0 6px 20px #10395a40; overflow-wrap:anywhere; text-align:center;
 }
+/* 成功通知は背後の操作を妨げない（失敗時はURL選択と×ボタンのため通常どおり）。 */
+#shareMsg.success { pointer-events:none }
+#shareMsgClose {
+  flex:0 0 auto; min-width:32px; min-height:32px; padding:2px 8px;
+  border:0; background:transparent; color:white; font-size:18px; line-height:1;
+}
+#shareMsgClose[hidden] { display:none }
 @media (min-width:721px) {
   header main > div.headerTitle { width:auto }
+}
+/* 721〜860pxは横並びのまま余白と文字を詰め、共有ボタンの折り返しを防ぐ。 */
+@media (min-width:721px) and (max-width:860px) {
+  header main { flex-wrap:nowrap; gap:4px }
+  header main > div.headerTitle { min-width:0 }
+  header h1 { font-size:19px; white-space:nowrap }
+  header small { letter-spacing:1px; white-space:nowrap }
+  #headerMenu .headerMenuItem, header main > button#newsBell {
+    padding-inline:7px; font-size:13px; white-space:nowrap;
+  }
 }
 @media (max-width:720px) {
   header main { flex-wrap:nowrap; gap:6px; padding-block:10px }
