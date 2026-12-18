@@ -189,8 +189,19 @@ details p {
 #filters {
   margin: 12px 0;
 }
-#x {
-  float: right;
+/* #113 ダイアログの閉じる操作は×に統一し、タップ領域44pxを確保する。 */
+.dialogClose {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+.dialogBack {
+  min-height: 44px;
+}
+.detailHead {
+  margin-bottom: 10px;
 }
 a {
   color: #176b68;
@@ -203,6 +214,8 @@ a {
 }
 summary {
   font-weight: bold;
+  padding: 10px 0;
+  min-height: 44px;
 }
 label {
   white-space: nowrap;
@@ -443,6 +456,7 @@ input:disabled {
 }
 .externalTools li {
   margin: 6px 0;
+  line-height: 1.9;
   overflow-wrap: anywhere;
 }
 button:focus-visible,
@@ -573,7 +587,7 @@ button.danger:hover {
   margin: 12px 0;
 }
 #editBtn {
-  margin-bottom: 10px;
+  color: #166555;
 }
 #manual p,
 #importer p {
@@ -850,7 +864,7 @@ footer { margin-top: 20px }
 }
 #newsBanner strong { display:block; font-size:15px }
 #newsBanner button { background:transparent; border:none; color:#0c609e }
-#newsDismiss { float:right; margin:-8px -10px 0 4px; width:42px; height:42px; padding:0; font-size:24px }
+#newsDismiss { float:right; margin:-8px -10px 0 4px; width:44px; height:44px; padding:0; font-size:24px }
 #newsMore { padding:6px 0; font-weight:bold; text-decoration:underline; text-underline-offset:3px }
 #newsDialog { width:min(94vw,570px); padding:16px 20px }
 #newsDialog[open] { display:flex; flex-direction:column; max-height:86vh; max-height:86dvh }
@@ -1007,12 +1021,12 @@ footer { margin-top: 20px }
 .toolbarOps { display:flex; gap:8px; align-items:center }
 .toolbarOps :is(button,select) { min-height:44px; padding:8px 14px; border:1px solid #c8d8d4; border-radius:10px; background:white; font-size:15px }
 .toolbarOps #sortDir { min-width:44px; padding:8px }
-.toolbarOps #addMon { background:#1976d2; border-color:#1976d2; color:white; font-weight:bold }
+.toolbarOps #addMon { background:#167664; border-color:#167664; color:white; font-weight:bold }
 .toolbarOps #openFilter.active { border-color:#1976d2; color:#106ac5; background:#eef6ff }
 .opLabelShort { display:none }
 #filterDialog { width:min(560px,96vw) }
 #filterDialog h2 { margin:0 }
-#filterDialogClose { min-width:44px; min-height:44px; font-size:20px; line-height:1 }
+/* 閉じるボタンの見た目は .dialogClose に統一（#113）。 */
 #filterDialog h3 { margin:18px 0 8px }
 .filterKeyword { display:block; font-weight:bold }
 .filterKeyword input { display:block; width:100%; margin-top:6px; padding:12px; border:1px solid #c8d8d4; border-radius:10px; font-size:16px; box-sizing:border-box }
@@ -1022,7 +1036,7 @@ footer { margin-top: 20px }
 #filterDialog .columns { margin-top:18px }
 .filterActions { justify-content:space-between; margin-top:18px }
 .filterActions button { min-height:48px; padding:10px 20px; border-radius:10px }
-#filterApply { flex:1; margin-left:16px; background:#1976d2; color:white; border:0; font-size:16px }
+#filterApply { flex:1; margin-left:16px; border:0; font-size:16px }
 #listExport .transferActions button { min-height:44px; padding:10px 20px }
 .compact .colRank { width:44px; color:#607480; text-align:center }
 .compact td.colRank { font-weight:bold }

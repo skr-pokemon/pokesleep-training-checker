@@ -222,6 +222,41 @@ def check_goal_display(p, w):
     }""")
     assert "その点数は維持・参考評価であり、配分案では対象外です" in guide
 
+
+def check_ui_consistency(p, w):
+    # #113：閉じる操作は×＋aria-label「閉じる」・44px、追加と絞り込み適用は緑、
+    # 外部リンクは全件↗＋新規タブ、折りたたみ見出しは44px以上。
+    closes = p.evaluate("""() => [...document.querySelectorAll('.dialogClose')].map(b =>
+        ({text: b.textContent.trim(), label: b.getAttribute('aria-label'),
+          dialog: b.closest('dialog')?.id}))""")
+    assert len(closes) == 8, closes
+    assert all(c["text"] == "×" and c["label"] == "閉じる" for c in closes), closes
+    for c in closes:
+        p.evaluate("id => document.getElementById(id).showModal()", c["dialog"])
+        box = p.locator(f"#{c['dialog']} .dialogClose").bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, (c, box)
+        if c["dialog"] == "detail":
+            # ×は編集・削除から離れて右端にある。
+            del_box = p.locator("#deleteBtn").bounding_box()
+            assert box["x"] > del_box["x"] + del_box["width"], (box, del_box)
+        p.evaluate("id => document.getElementById(id).close()", c["dialog"])
+    # 「戻る」「キャンセル」は意味が違うため例外として残す。
+    assert p.inner_text("#picker .dialogBack") == "戻る"
+    green = "rgb(22, 118, 100)"
+    assert p.evaluate("getComputedStyle(document.getElementById('addMon')).backgroundColor") == green
+    p.click("#openFilter")
+    assert p.evaluate("getComputedStyle(document.getElementById('filterApply')).backgroundColor") == green
+    p.keyboard.press("Escape")
+    links = p.evaluate("""() => [...document.querySelectorAll('a[href^="https://"]')].map(a =>
+        ({href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim()}))""")
+    assert links and all(link["target"] == "_blank" and "noopener" in link["rel"]
+                         and "↗" in link["text"] for link in links), links
+    heights = p.evaluate("""() => [...document.querySelectorAll('summary')]
+        .filter(el => el.offsetParent !== null).map(el => el.getBoundingClientRect().height)""")
+    assert heights and min(heights) >= 44, heights
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+
+
 def open_header_item(p, text):
     # スマホ幅ではヘッダーの導線がメニュー内にあるため、先に開く。
     if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
@@ -647,12 +682,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.6までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6']))")
+        # v0.17.7までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -667,7 +702,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1265,7 +1300,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1337,6 +1372,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_score_guide(p, w)
         check_external_tools(p, w)
         check_goal_display(p, w)
+        check_ui_consistency(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
