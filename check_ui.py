@@ -75,6 +75,53 @@ def check_skill_coverage(p, w):
         p.click("#x")
 
 
+def check_score_guide(p, w):
+    # #92：全体順位・理由チップ・重み小表示・点数解釈ガイド。
+    # Lv.70（育成目標達成）とLv.30の架空データで確認する。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "フシギバナ,70,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト",
+            "ミュウツー,30,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト"]
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    assert p.evaluate("all.length") == 2
+    assert p.inner_text("#weightNote") == "総合は短期30%・長期70%"
+    # 重みを変えると小表示も追随する（#95 で重みが人ごとに変わる前提）。
+    p.evaluate("$('quickW').value = '50'; refresh()")
+    assert p.inner_text("#weightNote") == "総合は短期50%・長期50%"
+    p.evaluate("$('quickW').value = '30'; refresh()")
+    assert p.inner_text("#weightNote") == "総合は短期30%・長期70%"
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    for i in range(2):
+        p.locator(f'#list tr[data-i="{i}"] button').click()
+        rank = p.locator("#info .overallRank")
+        assert rank.is_visible() and "位" in rank.inner_text()
+        assert "／2匹中" in rank.inner_text()
+        assert "短期30%・長期70%" in rank.inner_text()
+        chips = p.locator("#info .reasonChip")
+        assert 1 <= chips.count() <= 3
+        assert all(chips.nth(j).is_visible() for j in range(chips.count()))
+        if i == 0:
+            chip_text = p.inner_text("#info .reasonChips")
+            assert "育成目標達成" in chip_text
+            # 目標達成時に資源不足は出さず、強弱表現も重ねない。
+            assert "資源不足" not in chip_text
+            assert not ("役割が手薄" in chip_text and "役割はやや手薄" in chip_text)
+            assert not ("同じ役割が充足" in chip_text and "同じ役割がやや充足" in chip_text)
+        # 詳しい計算でも上部に順位と理由が出る。
+        p.get_by_text("詳しい計算を見る", exact=True).click()
+        assert p.locator("#info .overallRank").is_visible()
+        assert 1 <= p.locator("#info .reasonChip").count() <= 3
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        p.click("#x")
+    guide = p.evaluate("""() => {
+        const d = [...document.querySelectorAll('details')]
+            .find(el => el.querySelector('summary')?.textContent.includes('点数の見方'))
+        d.open = true
+        return d.textContent
+    }""")
+    assert "相対評価" in guide and "一律の基準はなく" in guide
+    assert "順位どおりに育てる必要はなく" in guide
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+
 handler = partial(
     SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parent)
 )
@@ -371,12 +418,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.1までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1']))")
+        # v0.17.2までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -391,7 +438,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -989,7 +1036,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.2" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.3" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1058,6 +1105,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             assert p.evaluate("document.querySelector('.wrap').scrollWidth <= document.querySelector('.wrap').clientWidth + 1"), width
         p.set_viewport_size(dict(width=w,height=900))
         check_skill_coverage(p, w)
+        check_score_guide(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors

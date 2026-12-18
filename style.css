@@ -885,6 +885,14 @@ footer { margin-top: 20px }
   background:#fff2d9; color:#824a03; font-size:11px; font-weight:bold; white-space:nowrap; vertical-align:1px }
 .skillNote { background:#fff6df }
 .skillNote b { color:#824a03 }
+.overallRank { margin:6px 0 4px; font-size:15px }
+.overallRank small { display:inline-block; margin-left:8px; color:#5b6b73; font-size:12px; white-space:nowrap }
+.reasonChips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px }
+.reasonChip { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:bold; background:#eef3fd; color:#365d98 }
+.reasonChip.good { background:#def5ed; color:#136652 }
+.reasonChip.warn { background:#fff2dd; color:#895311 }
+.reasonChip.done { background:#e8f5ef; color:#146759 }
+#weightNote { font-size:13px; white-space:nowrap }
 .roleControls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; font-size:14px }
 .roleControls label { font-size:14px; min-width:0 }
 .roleControls select { padding-inline:6px; font-size:14px; display:block; width:100%; margin-top:4px; min-height:42px }

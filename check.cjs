@@ -7,6 +7,10 @@ const scripts = [...html.matchAll(/<script src="\.\/([a-z-]+\.js)(?:\?v=[\w.]+)?
 )
 const source = scripts.join('\n;\n')
 assert(!html.includes('foodMode') && !source.includes('p.previous'))
+// #92：点数解釈ガイド（相対評価・一律基準なし・順位どおりでなくてよい）。
+assert(html.includes('相対評価です。育成優先度を示すもので、個体そのものの価値ではありません'))
+assert(html.includes('一律の基準はなく') && html.includes('順位どおりに育てる必要はなく'))
+assert(html.includes('id="weightNote"'))
 assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.test(html + source))
 const map = {},
   data = new Map()
@@ -284,6 +288,55 @@ assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
  assert(skillTag({s:'ばけのかわ'}).includes('部分評価'))
  assert.equal(skillTag({s:'げんきチャージS'}),'')
  assert.equal(skillTag({s:'食材ゲットS'}),'')
+}
+{
+ // #92：理由チップの区分。総合点ではなく部品から生成し、最大3個。
+ // 採点ハッシュ（上記）は不変で、表示のみの変更であることを固定する。
+ const base={L:30,ceiling:70,goal:60,gap:50,short:50,long:50,q:50,afford:[{}],levelLimit:null}
+ const labels=p=>reasonChips(p).map(c=>c.label)
+ const high=labels({...base,gap:90,short:80,long:85,q:90})
+ assert.equal(high[0],'役割が手薄')
+ assert(high.includes('今の資源で伸びやすい') && high.length===3,high)
+ const done=reasonChips({...base,L:70,goal:70,gap:10,short:0,long:0})
+ assert.equal(done[0].label,'育成目標達成')
+ assert.equal(done[0].kind,'good')
+ const limit=labels({...base,L:60,ceiling:60,goal:60,levelLimit:60})
+ assert.equal(limit[0],'指定上限に到達')
+ assert(!limit.includes('育成目標達成'))
+ const low=labels({...base,gap:10,short:10,long:40,afford:[]})
+ assert(low.includes('資源不足で今は上げられない'),low)
+ assert(low.includes('同じ役割が充足'),low)
+ // 同じ評価軸の強弱表現を同時に出さない（ChatGPT確認で見つかった重複）。
+ const thin=labels({...base,L:70,goal:70,gap:90,short:0,long:0,afford:[]})
+ assert(thin.includes('役割が手薄') && !thin.includes('役割はやや手薄'),thin)
+ assert(!low.includes('同じ役割がやや充足'),low)
+ const strong=labels({...base,gap:50,short:80,long:50,q:90})
+ assert(strong.includes('今の資源で伸びやすい') && !strong.includes('短期でも伸びる'),strong)
+ assert(strong.includes('適性が高い') && !strong.includes('適性は高め'),strong)
+ const longStrong=labels({...base,gap:50,short:50,long:80,q:50})
+ assert(longStrong.includes('長期で伸びる') && !longStrong.includes('長期の伸びが見込める'),longStrong)
+ // 育成目標達成時は資源不足を出さない（未完了のように読めるため）。
+ const goalNoBudget=labels({...base,L:32,goal:32,gap:90,afford:[]})
+ assert(goalNoBudget.includes('育成目標達成'),goalNoBudget)
+ assert(!goalNoBudget.includes('資源不足で今は上げられない'),goalNoBudget)
+ assert(!thin.includes('資源不足で今は上げられない'),thin)
+ const pairs=[['役割が手薄','役割はやや手薄'],['同じ役割が充足','同じ役割がやや充足'],
+  ['今の資源で伸びやすい','短期でも伸びる'],['今の資源で伸びやすい','短期は控えめ'],
+  ['長期で伸びる','長期の伸びが見込める'],['適性が高い','適性は高め'],
+  ['供給力が高い','供給力は高め'],['育成目標達成','資源不足で今は上げられない']]
+ for(const p of all){
+  const chips=reasonChips(p)
+  assert(chips.length>=1 && chips.length<=3,p.orig)
+  assert(chips.every(c=>c.label && ['good','warn','done','info'].includes(c.kind)),p.orig)
+  const ls=chips.map(c=>c.label)
+  for(const [a,b] of pairs)
+   assert(!(ls.includes(a)&&ls.includes(b)),p.orig+': '+ls)
+  assert(!/NaN|undefined/.test(scoreHead(p)),p.orig)
+ }
+ const top=[...all].sort((a,b)=>b.lv-a.lv)[0]
+ assert.deepEqual(overallRank(top),{rank:1,total:all.length})
+ assert(scoreHead(top).includes('1位</b>／'+all.length+'匹中'))
+ assert(scoreHead(top).includes('短期30%・長期70%'))
 }
 const tyrunt = all.find(p=>p.id===696)
 assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
