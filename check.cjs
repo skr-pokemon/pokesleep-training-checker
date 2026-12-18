@@ -32,6 +32,7 @@ const el = () => ({
   close() {},
   focus() {},
   style: {},
+  dataset: {},
 })
 for (const m of html.matchAll(/<(input|select|textarea)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
   const e = (map[m[2]] = el()),
@@ -487,11 +488,19 @@ refresh()
  near(fitOfBerry(berries[3]),(2/17)+(15/17)/1.35)
  near(favPairWeight(berries[0],berries[1]),33/408)
  assert(cfg.favExpected && !cfg.favUnion.length)
+ // ボックス上部の条件表示にも抽選期待値の補足が付く。
+ assert($('boxConditions').textContent.includes('（好物は抽選期待値）'))
+ // EX時間は表示だけ小数第3位に丸める（内部値は保持）。
+ const berryMon=all.find(p=>p.b===berries[0])
+ show(berryMon.i,true)
+ assert($('info').innerHTML.includes('EX時間 ×'+dec(berryMon.time,3)))
+ assert(!/EX時間 ×\d+\.\d{4,}/.test($('info').innerHTML))
  // 部分指定（メインだけ）：メイン本人は確定、他はサブ抽選 2/17。
  setPlan({'cyan-ex':'4'},{'cyan-ex':[berries[0]]})
  near(fitOfBerry(berries[0]),1/0.8)
  near(fitOfBerry(berries[1]),(2/17)+(15/17)/1.35)
  assert(cfg.favExpected && cfg.favUnion.length===1)
+ assert($('boxConditions').textContent.includes('（好物指定・未指定分は抽選期待値）'))
  // 部分指定（サブ1が非候補）：候補の P(メイン)=1/3、P(サブ)=1/24。
  setPlan({'cyan-ex':'4'},{'cyan-ex':['',berries[3]]})
  near(fitOfBerry(berries[0]),(1/3)/0.8+(1/24)+(1-1/3-1/24)/1.35)
@@ -504,9 +513,13 @@ refresh()
  near(favPairWeight(berries[0],berries[3]),1)
  near(favPairWeight(berries[0],berries[5]),0)
  assert(!cfg.favExpected && !cfg.warn)
+ // 3種確定指定時はボックス上部に抽選期待値の補足を付けない。
+ assert(!$('boxConditions').textContent.includes('抽選期待値'))
  // 重複指定はその欄を未指定として扱い、警告で知らせる。
  setPlan({'cyan-ex':'4'},{'cyan-ex':[berries[0],berries[0]]})
  assert(cfg.warn.includes('未指定として'))
+ // 重複警告は好物選択欄の直下にも表示される。
+ assert($('favWarn-cyan-ex').textContent.includes('未指定として'))
  near(fitOfBerry(berries[0]),1/0.8)
  for(const def of fieldDefs) $(fieldWeekId(def.id)).value='0'
  for(const def of fieldDefs.filter(d=>d.ex))

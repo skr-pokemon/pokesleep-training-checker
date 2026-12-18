@@ -870,6 +870,11 @@ function settings() {
   const weeks = fieldPlanWeeks()
   const total = weeks.reduce((sum, w) => sum + w, 0)
   const warnings = []
+  // 重複・候補外の警告は、設定した好物選択欄の直下にも出す（見落とし防止）。
+  for (const def of fieldDefs.filter(def => def.ex)) {
+    const node = $('favWarn-' + def.id)
+    if (node) node.textContent = ''
+  }
   const scenarios = total
     ? fieldDefs.flatMap((def, i) => {
         if (!(weeks[i] > 0)) return []
@@ -880,10 +885,14 @@ function settings() {
           // その旨を知らせる。保存値は書き換えない。
           const values = fieldFavIds(def.id).map(id => $(id).value)
           const favDist = exFavDistribution(def, values)
-          if (favDist.invalid)
-            warnings.push(def.name +
+          if (favDist.invalid) {
+            const warning = def.name +
               'の好物指定に重複または候補外があるため、その欄は' +
-              '未指定として抽選の期待値で評価します。')
+              '未指定として抽選の期待値で評価します。'
+            warnings.push(warning)
+            const node = $('favWarn-' + def.id)
+            if (node) node.textContent = warning
+          }
           return [{ def, weight: weeks[i] / total,
             fav: favDist.specified, favDist }]
         }
@@ -891,15 +900,21 @@ function settings() {
       })
     : [{ def: fieldDefs[0], weight: 1, fav: null }]
   const multi = num('mode')
+  const favUnion = [...new Set(scenarios.flatMap(x =>
+      x.def.ex && x.fav ? x.fav : []))]
+  const favExpected = scenarios.some(x => x.def.ex && !x.favDist?.complete)
   cfg = {
     scenarios,
     // EX分だけの重みと好物の和集合。競合など従来EX比率で
     // 表していた補正の一般化に使う。
     exWeight: scenarios.reduce((sum, x) => sum + (x.def.ex ? x.weight : 0), 0),
-    favUnion: [...new Set(scenarios.flatMap(x =>
-      x.def.ex && x.fav ? x.fav : []))],
+    favUnion,
     // EX好物に未確定の欄があり、抽選期待値で評価しているか。
-    favExpected: scenarios.some(x => x.def.ex && !x.favDist?.complete),
+    favExpected,
+    // 条件表示の補足。期待値が効いているときだけ付け、3種確定時は付けない。
+    favNote: favExpected
+      ? favUnion.length ? '（好物指定・未指定分は抽選期待値）' : '（好物は抽選期待値）'
+      : favUnion.length ? '（好物指定）' : '',
     planText: total
       ? fieldDefs.flatMap((def, i) => weeks[i] > 0
           ? [def.name + (Math.round(weeks[i] * 100) / 100) + '週'] : [])
@@ -1040,7 +1055,7 @@ function readBox(txt, title, format = title === '入力データ' ? ext : curren
   $('results').hidden = !all.length
   $('emptyBox').hidden = !!all.length
   // ブーストの種類・日数は右のクイック切替に統合し、条件表示では重複させない。
-  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　島 ' + cfg.planText + ($('camp').checked ? '　キャンプ中' : ''))
+  $('boxConditions').textContent = cfg.warn || ('メイン種 ' + num('g') + '　サブ種 ' + num('z') + '　鍋 ' + cfg.pot + '　島 ' + cfg.planText + (cfg.favExpected ? cfg.favNote : '') + ($('camp').checked ? '　キャンプ中' : ''))
   $('stats').textContent = title + '　' + all.length + ' 匹'
   $('status').textContent = bad.length ? '未対応・不正な行を除外 → ' + bad.join(', ') + ' 行目' : ''
   $('err').textContent = ''
@@ -1340,7 +1355,7 @@ function show(i, full = false) {
     '<br>' +
     p.why +
     '<br>EX時間 ×' +
-    p.time +
+    dec(p.time, 3) +
     '　短期 ' +
     p.short +
     ' 点 ／ 長期 ' +
@@ -1492,9 +1507,7 @@ function report() {
       cfg.pot +
       '　／　島 ' +
       cfg.planText +
-      (cfg.favUnion.length
-        ? '（好物指定' + (cfg.favExpected ? '・未指定分は抽選期待値' : '') + '）'
-        : cfg.favExpected ? '（好物は抽選期待値）' : '') +
+      cfg.favNote +
       '　／　ブースト枠 ' +
       cfg.limit +
       ' 個' +

@@ -402,9 +402,19 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     main_options = q.evaluate(
         "[...$('fav-cyan-ex-main').options].map(o=>o.value)")
     assert main_options == ["", "オレンのみ", "シーヤのみ", "モモンのみ"], main_options
+    # 好物未指定時はボックス上部にも抽選期待値の補足が付く。
+    assert "（好物は抽選期待値）" in q.inner_text("#boxConditions")
     q.select_option("#fav-cyan-ex-main", "オレンのみ")
+    # 部分指定でも補足が残る。
+    assert "（好物指定・未指定分は抽選期待値）" in q.inner_text("#boxConditions")
+    # 重複指定の警告は好物選択欄の直下にも表示される。
+    q.select_option("#fav-cyan-ex-sub1", "オレンのみ")
+    assert "未指定として" in q.inner_text("#favWarn-cyan-ex")
     q.select_option("#fav-cyan-ex-sub1", "ヒメリのみ")
+    assert q.inner_text("#favWarn-cyan-ex") == ""
     q.select_option("#fav-cyan-ex-sub2", "キーのみ")
+    # 3種確定指定時は補足が消える。
+    assert "抽選期待値" not in q.inner_text("#boxConditions")
     q.reload()
     q.click("#paramsTab")
     assert q.input_value("#weeks-lapis") == "2"
