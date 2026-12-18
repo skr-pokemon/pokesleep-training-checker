@@ -2071,7 +2071,7 @@ function col(title, i, key, k) {
 // #78：育成候補を絞った後に目的別の外部ツールへ案内する。通常リンクのみで、
 // 個体情報・ボックス・在庫は渡さない。#77の詳細再編でも末尾の独立セクションとして維持する。
 function externalTools() {
-  return '<details class="externalTools"><summary>さらに詳しく調べる</summary>' +
+  return '<details class="externalTools"><summary>他のツールでも見てみる</summary>' +
     '<p>本ツールは、手持ち全体と限られた資源から「次に誰を、どこまで育てるか」の判断材料を示します。' +
     '個体の性能や実際の編成は、目的に合う外部ツールでも確認できます。</p>' +
     '<p>リンク先は本ツールと提携しているものではなく、計算条件や評価の重み付けが異なるため、' +

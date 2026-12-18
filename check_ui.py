@@ -123,7 +123,7 @@ def check_score_guide(p, w):
     assert p.evaluate("document.documentElement.scrollWidth") <= w
 
 def check_external_tools(p, w):
-    # #78：個体詳細末尾の「さらに詳しく調べる」。初期は閉、開くと文言と3リンク。
+    # #78：個体詳細末尾の「他のツールでも見てみる」。初期は閉、開くと文言と3リンク。
     # 通常リンクのみで、個体情報がURLに含まれないことを確認する。
     rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
             "フシギバナ,30,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト"]
@@ -132,7 +132,7 @@ def check_external_tools(p, w):
     p.locator('#list tr[data-i="0"] button').click()
     section = p.locator("#info .externalTools")
     assert section.count() == 1
-    assert section.locator("summary").inner_text() == "さらに詳しく調べる"
+    assert section.locator("summary").inner_text() == "他のツールでも見てみる"
     assert not section.evaluate("el => el.open")
     assert not section.locator("a").first.is_visible()
     section.locator("summary").click()
