@@ -158,6 +158,36 @@ def check_external_tools(p, w):
     p.click("#x")
 
 
+def check_role_ranks(p, w):
+    # #121：担当内の並びや絞り込みにかかわらず、同点を含めて個体詳細と同じ全体順位。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "フシギバナ,70,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト",
+            "バクフーン,70,1,てれや,あったかジンジャー,げきからハーブ,ピュアなオイル",
+            "ミュウツー,30,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト"]
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    p.evaluate("$('shards').value = ''; refresh()")
+    p.click("#rolesTab")
+    for tab in ("roleFood", "roleBerry"):
+        p.click("#" + tab)
+        label = p.locator("#roleList .roleRank").first
+        assert label.is_visible() and label.inner_text() == "総合2位／3匹中"
+        p.check("#roleAll")
+        p.click("#filterToggle")
+        p.check("#filterMenu input[value=trained]")
+        p.keyboard.press("Escape")
+        assert label.inner_text() == "総合2位／3匹中"
+        assert p.evaluate("document.documentElement.scrollWidth") <= w
+        label.click()
+        assert "総合順位 2位／3匹中" in p.inner_text("#info .overallRank")
+        p.click("#x")
+        p.click("#filterToggle")
+        p.click("#filterClear")
+        p.keyboard.press("Escape")
+        p.uncheck("#roleAll")
+    p.click("#roleFood")
+    p.click("#boxTab")
+
+
 def check_goal_display(p, w):
     # #54：目標到達タグ・優先候補除外・概要と詳しい計算の整合。
     rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
@@ -647,12 +677,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.6までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6']))")
+        # v0.17.7までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -667,7 +697,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1265,7 +1295,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1336,6 +1366,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_skill_coverage(p, w)
         check_score_guide(p, w)
         check_external_tools(p, w)
+        check_role_ranks(p, w)
         check_goal_display(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")

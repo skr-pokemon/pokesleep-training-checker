@@ -803,6 +803,7 @@ footer { margin-top: 20px }
 .roleTables tbody tr:last-child td { border-bottom:0 }
 .roleTables td button { display:block; text-align:left; padding:5px 0; max-width:100%; border:0; font-size:15px; font-weight:bold; color:#106ac5; line-height:1.4 }
 .roleTables button span { white-space:nowrap; color:#465e6c; font-size:13px }
+.roleTables button .roleRank { font-weight:400 }
 .roleBadge { display:inline-block; font-size:12px; background:#eef3fd; color:#365d98; padding:2px 7px; border-radius:6px }
 .roleBadge.ready { background:#def5ed; color:#136652 }
 #foods { overflow-x:auto }
