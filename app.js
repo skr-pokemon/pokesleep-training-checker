@@ -554,13 +554,15 @@ function selectionPanel(p) {
 }
 function roleRow(x,berry) {
   const {p,now,future,status,ready,manual} = x
+  const {rank, total} = overallRank(p)
   const species = p.steps ? p.orig + '（進化後 ' + p.name + '）' : p.orig
   const bfs = levels[p.ss.indexOf(0)]
   const info = berry ? (bfs ? 'きのみの数S Lv.'+bfs : 'きのみの数Sなし') : p.pat + ' ・ ' + itemLabel(p.b)
   return '<tr><td><span class="roleBadge' + (ready ? ' ready' : '') + '">' + x.training +
     '</span> ' + limitBadge(p) + ' <span class="roleBadge' + (manual || x.qualified ? ' ready' : ' pending') + '">' + status +
     '</span>' + (p.selection.route ? '<small class="routeLabel">'+p.selection.route+'</small>' : '') +
-    '<button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span></button>' +
+    '<button onclick="show(' + p.i + ')">' + name(p) + ' <span>Lv.' + p.L + '</span> ' +
+    '<span class="roleRank">総合' + rank + '位／' + total + '匹中</span></button>' +
     '<small>' + (p.nick || p.steps ? species + '<br>' : '') + info + '</small></td>' +
     '<td>' + (berry && p.current && p.current.b !== p.b ? '<small>'+p.current.b+'</small>' : '') + dec(now) + '</td><td>' + dec(future) + '<small>Lv.' + p.ceiling + '</small></td></tr>'
 }
