@@ -848,18 +848,17 @@ function settings() {
         if (!(weeks[i] > 0)) return []
         let fav = def.berries || null
         if (def.ex) {
+          // 未指定・部分指定の欄は抽選の条件付き期待値で評価する
+          // （#13 PR2）。重複・候補外の指定だけは未指定として扱い、
+          // その旨を知らせる。保存値は書き換えない。
           const values = fieldFavIds(def.id).map(id => $(id).value)
-          const valid = values.every(Boolean) &&
-            new Set(values).size === 3 &&
-            (!def.mainBerries || def.mainBerries.includes(values[0]))
-          if (values.some(Boolean) && !valid)
+          const favDist = exFavDistribution(def, values)
+          if (favDist.invalid)
             warnings.push(def.name +
-              'の好物は異なる3種を指定' +
-              (def.mainBerries
-                ? '（メインは' +
-                  def.mainBerries.map(b => b.slice(0, -2)).join('・') + '）'
-                : '') + '。時間補正は保留中。')
-          fav = valid ? values : []
+              'の好物指定に重複または候補外があるため、その欄は' +
+              '未指定として抽選の期待値で評価します。')
+          return [{ def, weight: weeks[i] / total,
+            fav: favDist.specified, favDist }]
         }
         return [{ def, weight: weeks[i] / total, fav }]
       })
@@ -872,6 +871,8 @@ function settings() {
     exWeight: scenarios.reduce((sum, x) => sum + (x.def.ex ? x.weight : 0), 0),
     favUnion: [...new Set(scenarios.flatMap(x =>
       x.def.ex && x.fav ? x.fav : []))],
+    // EX好物に未確定の欄があり、抽選期待値で評価しているか。
+    favExpected: scenarios.some(x => x.def.ex && !x.favDist?.complete),
     planText: total
       ? fieldDefs.flatMap((def, i) => weeks[i] > 0
           ? [def.name + (Math.round(weeks[i] * 100) / 100) + '週'] : [])
@@ -1446,7 +1447,9 @@ function report() {
       cfg.pot +
       '　／　島 ' +
       cfg.planText +
-      (cfg.favUnion.length ? '（好物指定）' : '') +
+      (cfg.favUnion.length
+        ? '（好物指定' + (cfg.favExpected ? '・未指定分は抽選期待値' : '') + '）'
+        : cfg.favExpected ? '（好物は抽選期待値）' : '') +
       '　／　ブースト枠 ' +
       cfg.limit +
       ' 個' +

@@ -63,7 +63,7 @@
 <p>総合点の初期設定は短期30%・長期70%です。短期は今の資源でどれだけ伸びるか、長期は将来の働きとほかの手持ちで補えるかを評価します。メインスキルのたねとサブスキルのたねの優先度は別に計算します。</p>
 <p>点数は手持ち・資源・設定で決まる相対評価です。育成優先度を示すもので、個体そのものの価値ではありません。「何点以上なら育てる」という一律の基準はなく、同じ点数でも理由は個体ごとに違います。個体詳細の上部に全体順位と主な理由を表示するので、順位どおりに育てる必要はなく、推しや来週の島との相性など、自分の判断で順番を変えて構いません。育て終わった個体は優先度が下がって点数が低くなりますが、それは価値が低いという意味ではありません。</p>
 <p>食材得意は主食材の供給力と上位料理の材料を補う効果を評価します。「厳選・育成」で食材別の担当を、「パラメーター」で評価の詳細と厳選条件を確認できます。料理は基礎エナジー順で、レシピLv・追加投入は含みません。</p>
-<p>きのみは高Lvの同じ実と通常島の競合を考慮。島の週割り振りの比率で好物と競合を加重します。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。好物未指定なら時間補正なしでタイプの分散を優先します。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
+<p>きのみは高Lvの同じ実と通常島の競合を考慮。島の週割り振りの比率で好物と競合を加重します。EXは同時に選ばれた別の実も弱く競合。EX時間はワカクサがメイン−10%・不一致＋15%、シアンが−20%・＋35%。EX好物が未指定・一部だけ指定の場合は、未指定分が候補から一様に抽選される前提の期待値で評価します（3種指定時はその好物で評価）。ランダム効果・一時的なSLv上昇は除外。全体回復は通常1匹、EXは各タイプ1匹。鍋・チャンスは2匹、他は原則1匹。上級者設定で重みと基準を変更できます。</p>
 <p>進化想定は対応する一本道のみで、進化に必要なアメは進化可能レベル到達行から育成コスト・短期評価・配分案に含みます（レベル条件のない進化は全行）。進化アイテム・つながりのヒモ・睡眠時間等の条件、現在Lv内のEXP・睡眠・リボンの所持数効果・幻の設定技は未反映。アメブは通常の1個あたりEXPを倍にして概算。アメブーストは低Lvから先に使います。「かけら予算を超えたらブーストを打ち切る」がオン（初期値）なら、累計のゆめのかけらが予算に到達した時点でブーストを止め、以降は通常育成で計算します。オフならゆめのかけら不足時も指定したブーストを先に使います。配分案は順番に依存し、全組み合わせの最適解を保証しません。</p>
 <p>メインスキルのたねは予定進化と育成上限までのスキレベを差し引き、在庫比と役割を評価。サブスキルのたねは未解放枠との重複を除き、抽選の期待値と在庫内の有用な強化確率で評価。それぞれ独立して計算します。</p>
 <p><a href="https://wikiwiki.jp/poke_sleep/料理/レシピの一覧">料理</a> ・ <a href="https://www.pokemonsleep.net/news/343734363633303739343630373332393334/">ホリデー</a> ・ <a href="https://www.pokemonsleep.net/news/343537333139333632323032363937373335/">ミニ</a></p><p>2026年12月版 ／ <a href="https://wikiwiki.jp/poke_sleep/ポケモンの一覧/食材確率・スキル発動確率の推定値一覧">種族別推定値</a> ／ <a href="https://wikiwiki.jp/poke_sleep/リサーチランク/ゆめのかたまりの交換レート">ゆめのかたまり換算</a> ／ <a href="https://wikiwiki.jp/poke_sleep/メインスキル/おてつだいブースト">おてブ</a> ／ <a href="https://github.com/nitoyon/pokesleep-tool/blob/main/src/util/PokemonIv.ts" target="_blank" rel="noopener noreferrer">nitoyon 氏の公開形式</a> ／ ポケモンスリープ攻略・検証Wikiの数値を参照
@@ -131,6 +131,7 @@
 <div id="favOptions-cyan-ex" hidden>シアンEXの好みのきのみ　<span class="favChoice"><span id="fav-cyan-ex-mainMark"></span><select id="fav-cyan-ex-main" aria-label="シアンEXのメインのきのみ"></select></span> <span class="favChoice"><span id="fav-cyan-ex-sub1Mark"></span><select id="fav-cyan-ex-sub1" aria-label="シアンEXのサブのきのみ1"></select></span> <span class="favChoice"><span id="fav-cyan-ex-sub2Mark"></span><select id="fav-cyan-ex-sub2" aria-label="シアンEXのサブのきのみ2"></select></span></div>
 </div>
 <small id="fieldPlanTotal" role="status"></small>
+<small>EX島の好物は、未指定・一部だけ指定の分を、候補から一様に抽選される前提の期待値で評価します。3種とも指定するとその好物で評価します。</small>
 <small id="fieldPlanWarn" role="status"></small>
 <div class="fieldUnlock"><div class="line"><b>解放状況</b><button type="button" id="allFieldsUnlocked">全て解放</button></div>
 <label><input type="checkbox" checked disabled> ワカクサ（常時解放）</label>
@@ -414,15 +415,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./storage.js?v=0144"></script>
 <script src="./schema.js?v=0160"></script>
 <script src="./box-record.js?v=food2"></script>
-<script src="./scoring.js?v=0171"></script>
+<script src="./scoring.js?v=0177"></script>
 <script src="./import.js?v=090"></script>
 <script src="./selection.js?v=090"></script>
 <script src="./food-priority.js?v=090"></script>
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=0172"></script>
 <script src="./item-colors.js?v=091"></script>
-<script src="./app.js?v=0175"></script>
-<script src="./announcements.js?v=0175"></script>
+<script src="./app.js?v=0177"></script>
+<script src="./announcements.js?v=0177"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>
