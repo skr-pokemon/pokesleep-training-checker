@@ -1150,7 +1150,9 @@ function draw() {
       // メイン種・サブ種はレベル育成と別軸のため従来どおり残す。
       const pool = key === 'lv' ? view.filter(x => !allocationExcluded(x)) : view
       let p = pool.reduce((a, b) => (!a || b[key] > a[key] ? b : a), null)
-      const onlyDone = key === 'lv' && !(p && p[key]) && view.some(x => allocationExcluded(x))
+      // 補足は表示中の全員が目標・上限到達のときだけ付ける。
+      // 育成途中の個体が0点で候補なしの場合に、到達済みのみと誤表示しない。
+      const onlyDone = key === 'lv' && view.length > 0 && pool.length === 0
       return (
         '<article style="--c:' +
         colors[i] +

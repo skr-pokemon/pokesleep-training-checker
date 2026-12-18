@@ -148,6 +148,16 @@ def check_goal_display(p, w):
     p.evaluate("$('shards').value = ''; refresh()")
     cards = p.evaluate("document.querySelector('#cards').textContent")
     assert "総合 優先候補対象なし目標・上限到達済みのみ" in cards, cards
+    # 到達済みと育成途中の0点個体が混在する場合は、到達済みのみと誤表示しない。
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
+    p.evaluate("$('shards').value = '0'; $('quickW').value = '100'; refresh()")
+    assert p.evaluate("all.map(x => trainingState(x))") == ["goalDone"] * 4 + ["training"]
+    assert p.evaluate("all[4].lv") == 0
+    cards = p.evaluate("document.querySelector('#cards').textContent")
+    assert "総合 優先候補対象なし" in cards, cards
+    assert "目標・上限到達済みのみ" not in cards, cards
+    p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows[:3]))
+    p.evaluate("$('shards').value = ''; $('quickW').value = '30'; refresh()")
     # 概要・詳しい計算：維持表示、説明文、参考表示、コスト表の区別。
     p.locator('#list tr[data-i="0"] button').click()
     info = p.inner_text("#info")
