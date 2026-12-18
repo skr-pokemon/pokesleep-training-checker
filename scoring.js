@@ -272,15 +272,109 @@ const speedTime = (has, bonuses) =>
   Math.max(0.65, 1 - 0.14 * has(7) - 0.07 * has(13) - 0.05 * Math.min(5, bonuses))
 // 島シナリオ（#13）。cfg.scenarios は週割り振りから作る
 // {def, weight, fav} の列で、重みの合計は1。fav は好物きのみの
-// 配列で、ワカクサ通常（週替わり好物）と好物未指定・不正なEXは
-// null / 空として中立に扱う。
+// 配列で、ワカクサ通常（週替わり好物）は null として中立に扱う。
+// EX島は favDist（好物抽選の確率分布）を持ち、未指定・部分指定の
+// 欄は候補から一様に抽選される前提の条件付き期待値で評価する
+// （#13 PR2、案A）。3種指定時は分布が確定値に一致し、従来と
+// 同じ結果になる。
 const scenarioFav = (scenario, p) =>
   !!scenario.fav?.includes(p.b)
-function scenarioTime(scenario, p) {
-  if (!scenario.def.ex || !scenario.fav?.length) return 1
-  const i = scenario.fav.indexOf(p.b)
-  return i === 0 ? scenario.def.time.main
-    : i > 0 ? scenario.def.time.sub : scenario.def.time.other
+// EX好物の抽選分布。指定済みの欄を固定し、残りのメイン／サブ枠を
+// 候補集合から一様・非復元に抽選する全組み合わせを列挙して、
+// きのみごとの P(メイン)・P(サブ) と、異なる2種が両方好物に
+// なる確率（競合補正用）を返す。重複・候補外・未知の指定は
+// 未指定として扱い、invalid で知らせる（保存値は書き換えない）。
+function exFavDistribution(def, values) {
+  let invalid = false
+  let main = values[0] && berries.includes(values[0]) &&
+    (!def.mainBerries || def.mainBerries.includes(values[0]))
+    ? values[0] : ''
+  if (values[0] && !main) invalid = true
+  const subs = []
+  for (const value of values.slice(1)) {
+    if (!value) continue
+    if (!berries.includes(value) || value === main || subs.includes(value)) {
+      invalid = true
+      continue
+    }
+    subs.push(value)
+  }
+  const mainCandidates = main ? [main]
+    : (def.mainBerries || berries).filter(b => !subs.includes(b))
+  const prob = Object.fromEntries(berries.map(b => [b, { main: 0, sub: 0 }]))
+  const pair = {}
+  let combos = 0
+  const slots = 2 - subs.length
+  for (const m of mainCandidates) {
+    const pool = berries.filter(b => b !== m && !subs.includes(b))
+    // 残りサブ枠の組み合わせ（0〜2枠）。
+    const extras = slots === 0 ? [[]]
+      : slots === 1 ? pool.map(b => [b])
+      : pool.flatMap((b, i) => pool.slice(i + 1).map(c => [b, c]))
+    for (const extra of extras) {
+      combos++
+      const fav = [m, ...subs, ...extra]
+      prob[m].main++
+      for (const s of fav.slice(1)) prob[s].sub++
+      for (let i = 0; i < fav.length; i++)
+        for (let j = i + 1; j < fav.length; j++) {
+          const key = [fav[i], fav[j]].sort().join('|')
+          pair[key] = (pair[key] || 0) + 1
+        }
+    }
+  }
+  for (const b of berries) {
+    prob[b].main /= combos
+    prob[b].sub /= combos
+  }
+  for (const key in pair) pair[key] /= combos
+  return {
+    prob, pair, invalid,
+    complete: !!main && subs.length === 2,
+    specified: [main, ...subs].filter(Boolean),
+  }
+}
+// シナリオ内での個体の状態分布 [確率, 時間補正, 好物か]。
+// EXはメイン／サブ／不一致の3状態、通常島は確定した1状態。
+function scenarioStates(scenario, p) {
+  if (!scenario.def.ex)
+    return [[1, 1, scenarioFav(scenario, p)]]
+  const dist = scenario.favDist?.prob[p.b]
+  if (!dist) {
+    const i = scenario.fav?.indexOf(p.b) ?? -1
+    return [[1, i === 0 ? scenario.def.time.main
+      : i > 0 ? scenario.def.time.sub : scenario.def.time.other, i >= 0]]
+  }
+  const other = Math.max(0, 1 - dist.main - dist.sub)
+  return [
+    [dist.main, scenario.def.time.main, true],
+    [dist.sub, scenario.def.time.sub, true],
+    [other, scenario.def.time.other, false],
+  ].filter(([prob]) => prob > 0)
+}
+// 好物になる確率（通常島は0/1、EXは抽選期待値）。
+function scenarioFavProb(scenario, p) {
+  if (!scenario.def.ex) return scenarioFav(scenario, p) ? 1 : 0
+  const dist = scenario.favDist?.prob[p.b]
+  return dist ? dist.main + dist.sub : scenarioFav(scenario, p) ? 1 : 0
+}
+// 時間補正の期待値 E[time] と逆数の期待値 E[1/time]。
+// 日量は状態ごとに計算して加重平均し、fit は E[1/time]、
+// fieldTime は従来の意味（補正倍率そのもの）を保ち E[time] とする。
+const scenarioTime = (scenario, p) =>
+  scenarioStates(scenario, p).reduce((sum, [prob, time]) => sum + prob * time, 0)
+const scenarioInvTime = (scenario, p) =>
+  scenarioStates(scenario, p).reduce((sum, [prob, time]) => sum + prob / time, 0)
+// 異なる2種がEXで同時に好物になる確率のシナリオ加重和。
+// 3種指定の単一EXでは従来の「両方好物ならEX重み分」と一致する。
+function favPairWeight(a, b) {
+  if (a === b) return 0
+  const key = [a, b].sort().join('|')
+  return cfg.scenarios.reduce((sum, scenario) =>
+    sum + (scenario.def.ex
+      ? scenario.weight * (scenario.favDist?.pair[key] ||
+        (scenarioFav(scenario, { b: a }) && scenarioFav(scenario, { b }) ? 1 : 0))
+      : 0), 0)
 }
 function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
   let [fi, sk, counts, bn, random] = rates[p.name],
@@ -350,32 +444,36 @@ function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
     be = 0,
     berriesCount = 0
   for (const scenario of cfg.scenarios) {
-    let weight = scenario.weight
-    if (!weight) continue
-    let seconds = time * scenarioTime(scenario, p),
-      fav = scenarioFav(scenario, p)
-    let windows = (hours, every) => {
-      let full = Math.floor(hours / every),
-        rem = hours - full * every
-      for (let [h, times] of [
-        [every, full],
-        [rem, 1],
-      ]) {
-        if (h <= 0 || times === 0) continue
-        let n = (h * 3600) / seconds,
-          k = opt.cap ? Math.min(n, opt.cap / ((1 - fp) * per + fp * avg)) : n,
-          w = weight * times
-        helps += w * n
-        eligible += w * k
-        triggers += w * expected(k, eff, skill ? 2 : 1)
-        berriesCount += w * (n - k * fp) * per
-        be += w * (n - k * fp) * per * energy * (fav ? 2 : 1)
+    if (!scenario.weight) continue
+    // EX好物が未確定ならメイン／サブ／不一致の状態ごとに計算し、
+    // 確率で加重平均する（時間の非線形関数なので E[time] の
+    // 代入では代用しない）。確定時は1状態で従来と一致する。
+    for (const [prob, timeMult, fav] of scenarioStates(scenario, p)) {
+      let weight = scenario.weight * prob,
+        seconds = time * timeMult
+      let windows = (hours, every) => {
+        let full = Math.floor(hours / every),
+          rem = hours - full * every
+        for (let [h, times] of [
+          [every, full],
+          [rem, 1],
+        ]) {
+          if (h <= 0 || times === 0) continue
+          let n = (h * 3600) / seconds,
+            k = opt.cap ? Math.min(n, opt.cap / ((1 - fp) * per + fp * avg)) : n,
+            w = weight * times
+          helps += w * n
+          eligible += w * k
+          triggers += w * expected(k, eff, skill ? 2 : 1)
+          berriesCount += w * (n - k * fp) * per
+          be += w * (n - k * fp) * per * energy * (fav ? 2 : 1)
+        }
       }
-    }
-    if (opt.noDay && opt.noNight) windows(24, 24)
-    else {
-      windows(15.5, opt.noDay ? 15.5 : opt.gather)
-      windows(8.5, opt.noNight ? 8.5 : opt.night)
+      if (opt.noDay && opt.noNight) windows(24, 24)
+      else {
+        windows(15.5, opt.noDay ? 15.5 : opt.gather)
+        windows(8.5, opt.noNight ? 8.5 : opt.night)
+      }
     }
   }
   for (let k in food) food[k] *= eligible * fp
@@ -401,8 +499,9 @@ function daily(p, l, hb = 0, bonus = 0, standardFood = false) {
     burst = (p.s === 'ばけのかわ' ? [8, 10, 15, 17, 19, 21] : [11, 14, 21, 24, 27, 30])[j] * triggers
     allies = [1, 2, 2, 3, 4, 5][j] * triggers
   }
+  // きのみ価値の好物2倍は好物確率の期待値（1+P(fav)）で入れる。
   let value = energy * (1 + cfg.scenarios.reduce(
-    (sum, scenario) => sum + (scenarioFav(scenario, p) ? scenario.weight : 0),
+    (sum, scenario) => sum + scenario.weight * scenarioFavProb(scenario, p),
     0))
   return {
     p,
@@ -476,8 +575,8 @@ function teamEval(line) {
   }
   return { d, total }
 }
-// EX分だけの時間補正の加重平均。EX割り振りが無ければ1。
-// 従来の単一EX指定では従来の補正値と一致する。
+// EX分だけの時間補正の加重平均（好物未確定時は E[time]）。
+// EX割り振りが無ければ1。従来の単一EX指定では従来の補正値と一致する。
 function fieldTime(p) {
   if (!cfg.exWeight) return 1
   return cfg.scenarios.reduce((sum, scenario) =>
@@ -569,7 +668,7 @@ function rank(all, g, z) {
     // EX島では時間補正の逆数で評価する。ワカクサ通常は中立。
     let fit = cfg.scenarios.reduce((sum, scenario) => sum +
       scenario.weight * (scenario.def.ex
-        ? 1 / scenarioTime(scenario, p)
+        ? scenarioInvTime(scenario, p)
         : !scenario.fav ? 1
         : scenarioFav(scenario, p) ? (power ? 1.14 : 1.02)
         : power ? 0.79 : 1), 0)
@@ -615,7 +714,7 @@ function rank(all, g, z) {
         .filter(
           (x) =>
             (x.power || (!x.food && x.active(x.L).includes(0))) &&
-            (x.field === p.field || x.b === p.b || (cfg.favUnion.includes(p.b) && cfg.favUnion.includes(x.b))),
+            (x.field === p.field || x.b === p.b || favPairWeight(p.b, x.b) > 0),
         )
         .sort((a, b) => strength(b) - strength(a))
       let same = peers.filter((x) => x.b === p.b),
@@ -626,7 +725,7 @@ function rank(all, g, z) {
               (x.b === p.b
                 ? 1
                 : (1 - e) * 0.36 * Number(x.field === p.field) +
-                  e * 0.16 * Number(cfg.favUnion.includes(x.b) && cfg.favUnion.includes(p.b))),
+                  favPairWeight(p.b, x.b) * 0.16),
           0,
         )
       gap = 100 / (1 + pressure * 1.65)
