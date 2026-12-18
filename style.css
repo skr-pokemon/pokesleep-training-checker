@@ -897,10 +897,14 @@ footer { margin-top: 20px }
 .roleBadge.limitBadge { background:#fff2d9; color:#824a03 }
 .skillTag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px;
   background:#fff2d9; color:#824a03; font-size:11px; font-weight:bold; white-space:nowrap; vertical-align:1px }
+.goalTag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px;
+  background:#def5ed; color:#136652; font-size:11px; font-weight:bold; white-space:nowrap; vertical-align:1px }
 .skillNote { background:#fff6df }
 .skillNote b { color:#824a03 }
 .overallRank { margin:6px 0 4px; font-size:15px }
 .overallRank small { display:inline-block; margin-left:8px; color:#5b6b73; font-size:12px; white-space:nowrap }
+.overallRank small.allocationNote { display:block; margin:2px 0 0; white-space:normal; color:#136652; font-weight:bold }
+.costTable tr.goalOver { color:#71808a; background:#f6f8f8 }
 .reasonChips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px }
 .reasonChip { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:bold; background:#eef3fd; color:#365d98 }
 .reasonChip.good { background:#def5ed; color:#136652 }

@@ -11,6 +11,8 @@ assert(!html.includes('foodMode') && !source.includes('p.previous'))
 assert(html.includes('相対評価です。育成優先度を示すもので、個体そのものの価値ではありません'))
 assert(html.includes('一律の基準はなく') && html.includes('順位どおりに育てる必要はなく'))
 assert(html.includes('id="weightNote"'))
+assert(html.includes('長期目標に到達済みの個体、指定上限到達の個体、総合0点の個体、アメ在庫が不明な個体は配分対象外です'))
+assert(html.includes('その点数は維持・参考評価であり、配分案では対象外です'))
 assert(!/refPages|restoreSample|\bsample\s*=|data:image|fetch\(|XMLHttpRequest/.test(html + source))
 const map = {},
   data = new Map()
@@ -337,6 +339,61 @@ assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
  assert.deepEqual(overallRank(top),{rank:1,total:all.length})
  assert(scoreHead(top).includes('1位</b>／'+all.length+'匹中'))
  assert(scoreHead(top).includes('短期30%・長期70%'))
+}
+
+{
+ // #54：目標到達の状態判定と表示整合。採点ハッシュは不変。
+ const labels54=p=>reasonChips(p).map(c=>c.label)
+ const base={L:32,ceiling:70,goal:32,gap:90,short:80,long:20,q:50,afford:[],levelLimit:null,
+  r:'全体回復',peers:[],power:false,food:false,boostInfo:null,best:{l:50,c:100,h:1000,value:10}}
+ // スキル得意・長期目標到達・予算不足：チップと説明文で予算不足を出さない。
+ assert.equal(trainingState(base),'goalDone')
+ assert(goalTag(base).includes('目標達成'))
+ assert(labels54(base).includes('育成目標達成'))
+ assert(!labels54(base).includes('資源不足で今は上げられない'))
+ assert(!labels54(base).includes('今の資源で伸びやすい'))
+ const reason=rankReason(base)
+ assert(reason.startsWith('長期目標Lv.32に到達済みです。レベル育成の配分対象ではなく'),reason)
+ assert(reason.includes('点数が残っていても、目標到達済みのため新規のレベル配分からは除外されます'))
+ assert(reason.includes('たね投資とは別軸です'))
+ assert(!rankGraph({...base,supply:null,berry:false}).includes('今の予算ではレベルを上げられない'))
+ // 予算があっても推奨表示は長期目標で止め、超過分は参考に分ける。
+ const choices=[{l:40,c:10,h:100,value:1},{l:50,c:20,h:200,value:3},{l:60,c:30,h:300,value:2}]
+ assert.equal(cappedChoice({...base,goal:50},choices).l,50)
+ assert.equal(cappedChoice({...base,goal:45},choices).l,40)
+ assert.equal(cappedChoice(base,choices),null)
+ // 食材得意・供給ピーク到達。
+ const food={...base,L:60,goal:60,steps:0,target:'あまいミツ',best:null,
+  supply:{now:10,peak:10,base:10,future:10,fixed:0,rival:0}}
+ assert.equal(trainingState(food),'goalDone')
+ assert(rankReason(food).includes('主食材の供給がピークの95%以上です'))
+ // 指定上限到達は目標達成と区別する。
+ const limit={...base,L:29,ceiling:29,goal:29,levelLimit:29}
+ assert.equal(trainingState(limit),'limit')
+ assert.equal(goalTag(limit),'')
+ assert(labels54(limit)[0]==='指定上限に到達' && !labels54(limit).includes('育成目標達成'))
+ assert(rankReason(limit).includes('レベル育成の配分対象外'))
+ // きのみ得意Lv.70。
+ const berry={...base,L:70,goal:70,short:0,long:0}
+ assert.equal(trainingState(berry),'goalDone')
+ assert(rankReason(berry).startsWith('長期目標Lv.70に到達済みです'))
+ // 長期目標未到達で効率Lvが目標を超える場合は、推奨だけ目標で止める。
+ const training={...base,L:30,goal:50,afford:choices,best:choices[2]}
+ assert.equal(trainingState(training),'training')
+ assert.equal(cappedChoice(training,training.afford).l,50)
+ assert.equal(goalTag(training),'')
+ for(const p of all){
+  const state=trainingState(p)
+  assert(['limit','goalDone','training'].includes(state),p.orig)
+  assert.equal(goalTag(p).includes('目標達成'),state==='goalDone',p.orig)
+  const capped=cappedChoice(p,p.afford)
+  assert(!capped || capped.l<=p.goal,p.orig)
+  if(state==='goalDone'){
+   assert(scoreHead(p).includes('配分案の対象外です'),p.orig)
+   assert(rankReason(p).startsWith('長期目標Lv.'+p.goal+'に到達済みです'),p.orig+': '+rankReason(p))
+   assert(!rankGraph(p).includes('今の予算ではレベルを上げられない'),p.orig)
+  }
+ }
 }
 const tyrunt = all.find(p=>p.id===696)
 assert(rankReason({...tyrunt,missingBerry:true}).includes('いわタイプ'))
