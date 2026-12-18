@@ -395,6 +395,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     q.fill("#weeks-lapis","2")
     q.fill("#weeks-cyan-ex","2")
     assert "合計 4 週" in q.inner_text("#fieldPlanTotal")
+    # #13 PR2：未指定分は一様抽選の期待値で評価する旨の注意書き。
+    assert "一様に抽選される前提の期待値" in q.inner_text("#playStyle")
     assert "ラピス" in q.inner_text("#fieldPlanWarn")  # 未解放は警告のみ
     assert q.is_visible("#favOptions-cyan-ex")
     main_options = q.evaluate(
