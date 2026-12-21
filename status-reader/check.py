@@ -402,7 +402,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     page.click('#clear')
     assert not page.locator('#food canvas').count()
     assert page.locator('#evidence canvas').count()==0
-    assert page.evaluate('dex5.length===257 && dex5.every(k=>baseCapacity[k]>0)')
+    assert page.evaluate('dex5.length===260 && dex5.every(k=>baseCapacity[k]>0)')
     assert page.evaluate('''() => {
         const find = SpeciesCandidates.find
         const bonus = ['最大所持数アップS','最大所持数アップM','最大所持数アップL']
@@ -454,7 +454,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
             && find('げんきチャージS',13,14,['ゆめのかけらボーナス'],4163,'ゆうかん').used
     }''')
     print('PASS duration, nature, speed skills, ribbon, fallback')
-    print('PASS 257 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
+    print('PASS 260 species/forms, ribbon stages, inventory skills, ambiguous and missing values')
     assert page.evaluate('localStorage.length') == 0
     print('PASS',len(natures),'natures,',len(subs),'subskills, missing values')
     for types,warning in [(['text/plain'],'画像ファイル'),(['image/png']*2,'1枚ずつ')]:
