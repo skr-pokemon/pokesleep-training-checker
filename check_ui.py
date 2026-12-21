@@ -652,7 +652,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.10" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -667,7 +667,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.10" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1265,7 +1265,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.10" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

@@ -992,13 +992,23 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  const badResources=[
   r=>{r.counts[0]=''}, r=>{r.counts[2]=-1}, r=>{r.counts[2]=1.5},
   r=>{r.counts.pop()}, r=>{r.confirmedCounts=['g','g']},
-  r=>{r.confirmedCounts=['nope']}, r=>{delete r.items[itemKeys[0]]},
+  r=>{r.confirmedCounts=['nope']},
   r=>{r.items.extra=0}, r=>{r.items[itemKeys[0]]=-1},
+  r=>{r.items[itemKeys[0]]='0'},
  ]
  for(const mutate of badResources){
   const data=clone(withResources); mutate(data.resources)
   assert(!validTransfer(data))
  }
+ // 新種族追加前の版（在庫キー148項目）の設定JSONも通す。欠落した
+ // 既知キーは未入力として読み込む（#141）。未知キーは上のとおり拒否。
+ const oldTransfer=clone(withResources)
+ assert(itemKeys.includes('ユキハミ') && itemKeys.length===149)
+ delete oldTransfer.resources.items['ユキハミ']
+ oldTransfer.resources.items['リオル']=167
+ oldTransfer.resources.items['コイル']=0
+ assert.equal(Object.keys(oldTransfer.resources.items).length,148)
+ assert(validTransfer(oldTransfer))
 }
 // 本体レコードのスキーマ検証・移行表・保持（#35 PR2）：現行・旧形式・
 // 未知版・型違い・欠落・余分・配列長不一致・範囲外・重複の検出と、
@@ -1030,6 +1040,22 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  assert(migrated.levelLimits.every(v=>v===null))
  assert.deepEqual(migrateRecordData(migrated,catalog),migrated)
  assert(!Object.hasOwn(legacy,'version')) // 入力は書き換えない
+ // 新種族追加前の版（v0.17.7相当・在庫148項目）の現行形式レコードも
+ // 読める。ユキハミの在庫キーが無くても不正にせず、未入力（null）で
+ // 補い、既存の0個・個数・かけら空欄（無制限）を維持する（#141）。
+ const oldRecord=clone(current)
+ assert(itemKeys.includes('ユキハミ') && itemKeys.length===149)
+ delete oldRecord.items['ユキハミ']
+ oldRecord.items['リオル']=167; oldRecord.items['コイル']=0
+ oldRecord.counts[2]=''
+ assert.equal(Object.keys(oldRecord.items).length,148)
+ assert.equal(recordDataState(oldRecord,catalog),'current')
+ const oldMigrated=migrateRecordData(oldRecord,catalog)
+ assert.equal(oldMigrated.items['ユキハミ'],null)
+ assert.equal(oldMigrated.items['リオル'],167)
+ assert.equal(oldMigrated.items['コイル'],0)
+ assert.equal(oldMigrated.counts[2],'')
+ assert.equal(recordDataState(oldMigrated,catalog),'current')
  // 旧標準のきのみ方針は現行標準へ、旧5項目のカスタムは補って保持。
  const oldBerry=clone(legacy)
  oldBerry.policies={berry:[50,0,1,0,70],food:[85,0,0,0,70]}
@@ -1069,7 +1095,7 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
   d=>{d.policies.food[0]=999}, d=>{delete d.policies.food},
   d=>{d.counts.pop()}, d=>{d.counts[0]=''}, d=>{d.counts[2]=-1},
   d=>{d.confirmedCounts=['g','g']}, d=>{d.confirmedCounts=['nope']},
-  d=>{delete d.items[itemKeys[0]]}, d=>{d.items.extra=0},
+  d=>{d.items.extra=0}, d=>{d.items[itemKeys[0]]='0'},
   d=>{d.items[itemKeys[0]]=-1}, d=>{d.berryPolicyVersion='2'},
  ]
  for(const mutate of badRecords){
@@ -1152,10 +1178,18 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
   d=>{d.parameters.roles[0]=d.parameters.roles[0]==='自由'?'きのみ':'自由'},
   d=>{d.parameters.policies.berry[0]=999},
   d=>{d.resources.counts[0]=-1}, d=>{d.resources.items.extra=1},
+  d=>{d.resources.items['リオル']=-1},
   d=>{d.sort.key='nope'}, d=>{d.sort.dirs={lv:'up'}},
   d=>{d.sort.dirs={nope:'asc'}}, d=>{d.sort.extra=1},
   d=>{d.exportedAt=123}]
  for(const mutate of bad){ const d=clone(data); mutate(d); assert(!validBackup(d),JSON.stringify(d).slice(0,120)) }
+ // 新種族追加前の版（v0.17.7相当・在庫148項目）の完全バックアップも
+ // 復元できる。欠落キーは未入力として読み込み、既存値は維持する（#141）。
+ const oldBackup=clone(data)
+ delete oldBackup.resources.items['ユキハミ']
+ oldBackup.resources.items['リオル']=167; oldBackup.resources.items['コイル']=0
+ assert.equal(Object.keys(oldBackup.resources.items).length,148)
+ assert(validBackup(oldBackup))
  // 選択による形式の切り替え：設定共有は従来形式で検証を通る。
  const share=exportData(new Date(),
   {box:false,parameters:true,fields:true,resources:true,sort:false})
