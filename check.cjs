@@ -122,10 +122,10 @@ for(const path of evolutionPaths) for(const [i,key] of path.entries()){
 }
 assert.equal(all.find(x=>x.id===393).kind,'はがね')
 assert.equal(all.find(x=>x.id===133&&!x.f).steps,0)
-// #28 進化アメ数と進化可能レベル：全119エッジに値があり、最終形には無い。
+// #28 進化アメ数と進化可能レベル：全120エッジに値があり、最終形には無い（ユキハミ→モスノウ追加で119→120）。
 // レベル0はレベル条件なし（アイテム・睡眠時間等の条件のみ）。
-assert.equal(Object.keys(evolutionCandy).length,119)
-assert.equal(Object.keys(evolutionLevel).length,119)
+assert.equal(Object.keys(evolutionCandy).length,120)
+assert.equal(Object.keys(evolutionLevel).length,120)
 for(const path of evolutionPaths){
  for(const key of path.slice(0,-1)){
   assert([20,40,80,100].includes(evolutionCandy[key]),String(key))
@@ -159,6 +159,19 @@ assert.equal(evoOf(447),80) // リオル→ルカリオ
 assert.equal(evoOf(714),40) // オンバット→オンバーン（例外）
 assert.equal(evoOf(37),80) // ロコン→キュウコン（2進化相当）
 assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
+// ホリデー2026新種族：登録・評価・進化・アメ系統。
+{
+ const byKey=k=>all.find(x=>x.id+4096*x.f===k)
+ const yuki=byKey(872),mosu=byKey(873),rio=byKey(8639)
+ assert(yuki&&mosu&&rio)
+ assert.equal(yuki.orig,'ユキハミ');assert.equal(mosu.orig,'モスノウ');assert.equal(rio.orig,'リオル(ホリデー)')
+ assert.equal(yuki.name,'モスノウ');assert.equal(yuki.steps,1);assert.equal(yuki.evoCandy,80)
+ assert.equal(mosu.steps,0);assert.equal(rio.steps,0)
+ assert.equal(family(872),'ユキハミ');assert.equal(family(447),'リオル')
+ assert([yuki,mosu,rio].every(p=>Number.isFinite(p.lv)&&rates[p.orig]))
+ assert.equal(db[872][1],'スキル');assert.equal(db[873][6],'げんきオールS')
+ assert.equal(db[8639][6],'おてつだいカバーS')
+}
 {
  // pricing() は進化可能レベル到達行から進化分を加算し、かけらとブースト数は不変。
  // フシギダネ（Lv.10）：Lv.11は0、Lv.12〜23は40、Lv.24以降は120。
@@ -252,9 +265,9 @@ assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
 // 長期点・目標Lv・かけらは不変を確認済み。
 assert.equal(opt.quick,0.30)
 const supplyHashes=[
- '969c2fc0dc6a885e86ba8d9961402ec6b4ba40756b4a53e9781a8fa179a1cc52',
- '56c3032225fd3c7eced2844f3fdc1fc236c4154b5564ac047b23b5b6ae268bae',
- '4e8b503b94bea23473a2f0df6a99b353a8a2dae56c1280eb49968f18eecb1b11'
+ 'd022adf3b8033d42a98a90235c39ca947d614d59fb63f9d9b6006962b7fe844b',
+ 'a7d75c3b407bea37ebb5da34b432821e9e2f53c15af20119195271448024f871',
+ '32c9a17dd87c5057de2882d20813ed7cad4b0186eb70dd175b83f27f0aa516e1'
 ]
 // 旧版と同じ進化条件で既存の回帰テストを実行する。
 const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
@@ -262,11 +275,11 @@ const keepOld=dex5.map(key=>!chains.some(path=>path.includes(key)))
 // 全種族の採点・時間補正・各レベルの費用。通常、ワカクサEX、シアンEXの順。
 // 旧条件（chainsのみ進化想定）でも #28 の進化分アメが費用と短期点に反映される。
 const expectedHashes=[
- '6890c56587e522980ae660570a091d3c7f76d978560594a71193e03e407492af',
- 'c4029e86405a44561e8b6f51af854e7ad7a5618e9c0051b093efe4465c7fb2b8',
- '08f5b8f16845a7edbeed90c53377c217c441951826b828d981f0efcb4832847a'
+ '3ba12208b70ca6f4d3105fa1d1ec2180de667d836db6846e697788a20ccf2bae',
+ '1cd53564249010e639e400a4250470ea69c9b77290526ee2be88f914d252f102',
+ '7c24ad09311ce7d90cb978dd354497da0a935bd7146c6fccc40ddb67b18b79a6'
 ]
-assert.equal(all.length,257)
+assert.equal(all.length,260) // ユキハミ・モスノウ・リオル(ホリデー)追加で257→260
 assert(all.every(p=>!/(undefined|NaN)/.test(rankGraph(p))))
 {
  // #53：全メインスキルの対応状況表に漏れがなく、表示文言が分類と一致する。
@@ -979,13 +992,23 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  const badResources=[
   r=>{r.counts[0]=''}, r=>{r.counts[2]=-1}, r=>{r.counts[2]=1.5},
   r=>{r.counts.pop()}, r=>{r.confirmedCounts=['g','g']},
-  r=>{r.confirmedCounts=['nope']}, r=>{delete r.items[itemKeys[0]]},
+  r=>{r.confirmedCounts=['nope']},
   r=>{r.items.extra=0}, r=>{r.items[itemKeys[0]]=-1},
+  r=>{r.items[itemKeys[0]]='0'},
  ]
  for(const mutate of badResources){
   const data=clone(withResources); mutate(data.resources)
   assert(!validTransfer(data))
  }
+ // 新種族追加前の版（在庫キー148項目）の設定JSONも通す。欠落した
+ // 既知キーは未入力として読み込む（#141）。未知キーは上のとおり拒否。
+ const oldTransfer=clone(withResources)
+ assert(itemKeys.includes('ユキハミ') && itemKeys.length===149)
+ delete oldTransfer.resources.items['ユキハミ']
+ oldTransfer.resources.items['リオル']=167
+ oldTransfer.resources.items['コイル']=0
+ assert.equal(Object.keys(oldTransfer.resources.items).length,148)
+ assert(validTransfer(oldTransfer))
 }
 // 本体レコードのスキーマ検証・移行表・保持（#35 PR2）：現行・旧形式・
 // 未知版・型違い・欠落・余分・配列長不一致・範囲外・重複の検出と、
@@ -1017,6 +1040,22 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
  assert(migrated.levelLimits.every(v=>v===null))
  assert.deepEqual(migrateRecordData(migrated,catalog),migrated)
  assert(!Object.hasOwn(legacy,'version')) // 入力は書き換えない
+ // 新種族追加前の版（v0.17.7相当・在庫148項目）の現行形式レコードも
+ // 読める。ユキハミの在庫キーが無くても不正にせず、未入力（null）で
+ // 補い、既存の0個・個数・かけら空欄（無制限）を維持する（#141）。
+ const oldRecord=clone(current)
+ assert(itemKeys.includes('ユキハミ') && itemKeys.length===149)
+ delete oldRecord.items['ユキハミ']
+ oldRecord.items['リオル']=167; oldRecord.items['コイル']=0
+ oldRecord.counts[2]=''
+ assert.equal(Object.keys(oldRecord.items).length,148)
+ assert.equal(recordDataState(oldRecord,catalog),'current')
+ const oldMigrated=migrateRecordData(oldRecord,catalog)
+ assert.equal(oldMigrated.items['ユキハミ'],null)
+ assert.equal(oldMigrated.items['リオル'],167)
+ assert.equal(oldMigrated.items['コイル'],0)
+ assert.equal(oldMigrated.counts[2],'')
+ assert.equal(recordDataState(oldMigrated,catalog),'current')
  // 旧標準のきのみ方針は現行標準へ、旧5項目のカスタムは補って保持。
  const oldBerry=clone(legacy)
  oldBerry.policies={berry:[50,0,1,0,70],food:[85,0,0,0,70]}
@@ -1056,7 +1095,7 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
   d=>{d.policies.food[0]=999}, d=>{delete d.policies.food},
   d=>{d.counts.pop()}, d=>{d.counts[0]=''}, d=>{d.counts[2]=-1},
   d=>{d.confirmedCounts=['g','g']}, d=>{d.confirmedCounts=['nope']},
-  d=>{delete d.items[itemKeys[0]]}, d=>{d.items.extra=0},
+  d=>{d.items.extra=0}, d=>{d.items[itemKeys[0]]='0'},
   d=>{d.items[itemKeys[0]]=-1}, d=>{d.berryPolicyVersion='2'},
  ]
  for(const mutate of badRecords){
@@ -1139,10 +1178,18 @@ assert(all.every(p=>p.levelLimit===null && p.ceiling===70))
   d=>{d.parameters.roles[0]=d.parameters.roles[0]==='自由'?'きのみ':'自由'},
   d=>{d.parameters.policies.berry[0]=999},
   d=>{d.resources.counts[0]=-1}, d=>{d.resources.items.extra=1},
+  d=>{d.resources.items['リオル']=-1},
   d=>{d.sort.key='nope'}, d=>{d.sort.dirs={lv:'up'}},
   d=>{d.sort.dirs={nope:'asc'}}, d=>{d.sort.extra=1},
   d=>{d.exportedAt=123}]
  for(const mutate of bad){ const d=clone(data); mutate(d); assert(!validBackup(d),JSON.stringify(d).slice(0,120)) }
+ // 新種族追加前の版（v0.17.7相当・在庫148項目）の完全バックアップも
+ // 復元できる。欠落キーは未入力として読み込み、既存値は維持する（#141）。
+ const oldBackup=clone(data)
+ delete oldBackup.resources.items['ユキハミ']
+ oldBackup.resources.items['リオル']=167; oldBackup.resources.items['コイル']=0
+ assert.equal(Object.keys(oldBackup.resources.items).length,148)
+ assert(validBackup(oldBackup))
  // 選択による形式の切り替え：設定共有は従来形式で検証を通る。
  const share=exportData(new Date(),
   {box:false,parameters:true,fields:true,resources:true,sort:false})

@@ -647,12 +647,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.6までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6']))")
+        # v0.17.7までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -667,7 +667,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -934,7 +934,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.is_visible("#scanPanel")
         p.locator("#stockRows label:visible input").first.fill("8")
         p.click("#pokemonTab")
-        assert p.locator("#stockRows label:visible").count() == 109
+        assert p.locator("#stockRows label:visible").count() == 110
         upload = """async mode => {
           const files = new DataTransfer()
           if (mode !== 'tools') {
@@ -1045,15 +1045,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate("openStock()")
         order = """Array.from(document.querySelectorAll('#stockRows label:not([hidden])'),r=>r.firstChild.textContent)"""
         assert p.evaluate(order)[:3] == ['フシギダネ','ヒトカゲ','ゼニガメ']
-        assert p.locator('#stockRows .itemDot').count() == 148
-        assert p.inner_text('#stockTotal') == '5 / 109種類 入力済み'
+        assert p.locator('#stockRows .itemDot').count() == 149
+        assert p.inner_text('#stockTotal') == '5 / 110種類 入力済み'
         p.check('#unknownOnly')
-        assert p.locator('#stockRows label:visible').count() == 104
+        assert p.locator('#stockRows label:visible').count() == 105
         blank = p.locator('#stockRows label:visible input').first
         blank.fill('0')
         blank.press('Tab')
         assert '未所持 1' in p.inner_text('#stockBreakdown')
-        assert p.locator('#stockRows label:visible').count() == 103
+        assert p.locator('#stockRows label:visible').count() == 104
         p.uncheck('#unknownOnly')
         p.locator('#stockRows label:visible input').first.fill('')
         p.click('#stockTitle')
@@ -1265,7 +1265,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.7" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.8" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

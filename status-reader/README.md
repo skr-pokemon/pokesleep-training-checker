@@ -59,6 +59,6 @@ AAA・ABA・ABB・ABC は3組の比較が一致すれば候補として表示す
 
 「最大所持数」の上にある「○時間○分○秒ごと」「○分○秒ごと」を読み取る。上部のカードで数字が隠れた場合は無理に入力する必要はない。切り抜きと異なる場合は時分秒を修正するか「時間を外す」で所持数・スキル名だけの候補に戻す。
 
-基準秒数は species.js の db[key][7]、残り進化段階は remaining を使用。上記固定版の frequency・evolutionLeft と257種・フォームを照合した。[表示用の補正](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/PokemonIv.ts#L556-L606) と [性格](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/Nature.ts) を参照。レベル、性格、解放済みのおてつだいスピードS・M、リボンの倍率の積を小数第4位まで切り捨ててから基準秒数に掛ける。チームのおてつだいボーナス、げんき、キャンプの補正は加えない。所持数と両立するリボン段階だけを比較し、まっしろミントによる性格補正なしも候補に含める。
+基準秒数は species.js の db[key][7]、残り進化段階は remaining を使用。上記固定版の frequency・evolutionLeft と260種・フォームを照合した。[表示用の補正](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/PokemonIv.ts#L556-L606) と [性格](https://github.com/nitoyon/pokesleep-tool/blob/59b08da54e29bcda9f877be31dc832a4618bdc1a/src/util/Nature.ts) を参照。レベル、性格、解放済みのおてつだいスピードS・M、リボンの倍率の積を小数第4位まで切り捨ててから基準秒数に掛ける。チームのおてつだいボーナス、げんき、キャンプの補正は加えない。所持数と両立するリボン段階だけを比較し、まっしろミントによる性格補正なしも候補に含める。
 
 秒表示の端数を考慮し、照合時には±1秒を許容する（試作上の設定）。未読の性格・解放済みサブスキルがある場合、または時間一致が0件の場合には時間を使わず元の候補を残す。読み間違いが別の候補と一致する可能性があるため、推定結果は要確認。
