@@ -231,41 +231,24 @@ function compareText(p) {
     (x.pct == null ? sign(x.v2 - x.v0) : sign(x.pct) + '%') + '<small>' + x.r + '枠 ' + (x.j + 1) + '</small>'
   )
 }
+function teamSummary(p) {
+  if (!p.cmp) return '<span class="compareEmpty">比較できる同役割の枠がありません。5枠の空き・役割・伝説の競合を確認してください。</span>'
+  const {v0,v1,v2,k,j,r} = p.cmp
+  const delta = n => n === 0 ? '±0.0' : sign(n)
+  const step = (label,value) => '<span>' + label + '<b>' + dec(value) + '</b></span>'
+  const change = (label,n) => '<span class="change">' + label + '<b>' + delta(n) + '</b></span>'
+  return '<span class="teamMetric">' + r + '枠 ' + (j + 1) + '　' + nicks(team[j].p) + ' ／ ' + (metrics[k] || k) + '</span>' +
+    '<span class="teamFlow">' + step('現編成',v0) + change('入替だけの差',v1-v0) +
+    step('入替後（現在）',v1) + change('育成による差',v2-v1) + step('育成後',v2) + '</span>' +
+    '<strong>現編成との差 ' + delta(v2-v0) + '　' + (v2 >= v0 ? '届く' : '届かない') + '</strong>'
+}
 function teamDetails(p) {
-  let x = p.cmp
-  if (!x)
-    return '<p class="note">比較できる同役割の枠がありません。5枠の空き・役割・伝説の競合を確認してください。</p>'
-  let { j, v0, v1, v2, k, r } = x
+  const x = p.cmp
+  if (!x) return '<p>パラメーターの編成設定を確認してください。</p>'
   return (
-    '<h3>' +
-    r +
-    '枠 ' +
-    (j + 1) +
-    '　' +
-    nicks(team[j].p) +
-    ' と比較</h3><p>他の4匹を固定。' +
-    p.name +
-    ' Lv.' +
-    x.l +
-    '、メインスキルのたね＋' +
-    x.gold +
-    '個で試算。' +
+    '<p>他の4匹を固定。' + p.name + ' Lv.' + x.l + '、メインスキルのたね＋' + x.gold + '個で試算。' +
     (opt.level === 'short' ? '予算内の効率Lv' : '長期目標・資源制約なし') +
-    '。</p><div class="note">' +
-    (metrics[k] || k) +
-    '　現編成 ' +
-    dec(v0) +
-    ' → 現在の候補で ' +
-    dec(v1) +
-    ' → 育成後 ' +
-    dec(v2) +
-    '<br>入替だけの差 ' +
-    sign(v1 - v0) +
-    '　育成による差 ' +
-    sign(v2 - v1) +
-    '　合計 ' +
-    sign(v2 - v0) +
-    '</div><div class="scroll"><table><tr><th>1日あたり</th><th>現編成</th><th>入替後</th><th>育成後</th><th>現編成比</th></tr>' +
+    '。</p><div class="scroll"><table><tr><th>1日あたり</th><th>現編成</th><th>入替後</th><th>育成後</th><th>現編成比</th></tr>' +
     [...Object.keys(metrics), ...foodList]
       .filter((c) => metrics[c] || Math.abs(getMetric(x.after.total, c) - getMetric(bench.total, c)) > 0.05)
       .map((c) => {
@@ -284,9 +267,8 @@ function teamDetails(p) {
     '</table></div>'
   )
 }
-function paceDetails(p) {
-  let x = daily(p, p.goal, opt.bb, opt.gold ? Math.min(num('g'), p.need) : 0),
-    v = p.today
+function paceDetails(p, x) {
+  const v = p.today
   let stats = [
     ['手伝い回数', 'helps'],
     ['きのみ個数', 'berriesCount'],
@@ -295,7 +277,7 @@ function paceDetails(p) {
     ['スキルのランダム食材', 'magnet'],
   ]
   return (
-    '<h3>個体の1日期待値</h3><p>基礎確率（推定）　食材 ' +
+    '<p>基礎確率（推定）　食材 ' +
     rates[v.p.name][0] +
     '% ／ スキル ' +
     rates[v.p.name][1] +
@@ -471,7 +453,6 @@ function supplyPanel(p) {
     (s.factor < 1 ? '。担当がいるため育成点を' + Math.round(s.factor*100) + '%に調整。' : '') + '</small>' +
     selectionPanel(p) +
     (owner.manual && owner.p !== p ? '<small>チェックすると今の手動指定を変更します。</small>' : '') +
-    (p.steps ? '<small>現在は' + p.orig + '、比較は' + p.name + 'を想定。</small>' : '') +
     '</section>'
 }
 
@@ -495,7 +476,7 @@ function potComparison(key) {
 
 function supplyBreakdown(p) {
   const s = p.supply
-  return rankGraph(p) + '<p class="note">総合 ＝ 短期 × ' + dec(opt.quick,2) +
+  return scoreBars(p) + '<p class="note">総合 ＝ 短期 × ' + dec(opt.quick,2) +
     ' ＋ 長期 × ' + dec(1-opt.quick,2) + '<br>供給力の比較基準は' + foodStandards[p.target].name + '（' + foodStandards[p.target].pat +
     '）。代替不足の需要は1日' + s.ref +
     '個（収録料理での最多使用量 × 3）。他の食材得意1匹と指定きのみ担当の合計は' +
@@ -540,17 +521,17 @@ function roleGroups(rows, berry) {
 
 function selectionPanel(p) {
   const {checks,met,upgrade,route,upgradeRoute} = p.selection
-  const entry = roleGroups(all,p.berry).get(p.berry?p.b:p.target).find(x=>x.p===p)
   const id = p.berry ? 'berryPick' : 'foodPick'
-  return '<section class="selectionCheck"><b>' + entry.training + ' ・ ' + entry.status + '</b>' +
-    '<p>厳選条件' + (route?'（'+route+'）':'') + '　' + met + ' / ' + checks.length + ' 達成</p>' +
+  const type = route || (p.food ? p.pat + '型' : '')
+  return '<section class="selectionCheck"><details><summary>厳選条件' + (type?'（'+type+'）':'') +
+    ' ' + met + '/' + checks.length + '達成</summary>' +
     checks.map(c=>'<small class="' + (c.ok?'pass':'miss') + '">' + (c.ok?'✓ ':'× ') + c.label + '</small>' +
       (c.note ? '<small>' + c.note + '</small>' : '')).join('') +
     (upgrade.length ? '<p>サブスキルのたねで達成可能' + (upgradeRoute?'（'+upgradeRoute+'）':'') + '　' + upgrade.join('、') +
       '</p><small>対象枠の解放後に強化できます。サブスキルのたねの在庫や抽選結果は考慮していません。</small>' : '') +
-    '<label><input type="checkbox" id="' + id + '" onchange="chooseRole(' + p.i + ',this.checked)"' +
+    '</details><label><input type="checkbox" id="' + id + '" onchange="chooseRole(' + p.i + ',this.checked)"' +
     (p.pick?' checked':'') + '>この個体で厳選終了</label>' +
-    (p.berry ? '<small>同じきのみで複数匹を指定できます。</small>' : '') + '</section>'
+    (p.berry && p.pick ? '<small>同じきのみで複数匹を指定できます。</small>' : '') + '</section>'
 }
 function roleRow(x,berry) {
   const {p,now,future,status,ready,manual} = x
@@ -740,28 +721,32 @@ function rankReason(p) {
   if (p.boostInfo) return prefix + '「おてつだいブースト」は、事前に貯める場合と' + p.kind + 'タイプの仲間と使う場合の両方で評価しています。'
   return prefix + roleName + 'を担える仲間がほかにもいます。仲間のレベルやスキルが育つほど、この個体の優先度は下がります。'
 }
-function scoreBar(label, value, color, help) {
-  const tip = help == null ? '' : ' ' + hint(help,label)
-  return '<div class="scale"><span>' + label + tip +
+function scoreBar(label, value, color) {
+  return '<div class="scale"><span>' + label +
     '</span><div><div style="width:' + clamp(value,0,100) + '%;background:' +
     color + '"></div></div><b>' + dec(value,0) + '</b></div>'
 }
 function rankGraph(p) {
   const budget = trainingState(p) === 'training' && p.L < p.ceiling && !p.afford.length && opt.quick > 0
     ? '<small>今の予算ではレベルを上げられないため、短期は0点です。</small>' : ''
-  return limitBadge(p) + '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>' +
-    (p.supply ? supplyPanel(p) : p.berry ? selectionPanel(p) : '') +
-    scoreBar(p.supply ? '供給力' : '個体適性',p.q,'#197964',p.supply ? 18 : 11) +
-    scoreBar('代替不足',p.gap,'#197964',10) +
-    scoreBar('短期',p.short,'#457bb8',5) +
-    scoreBar('長期',p.long,'#457bb8',6) +
-    scoreBar('総合',p.lv,'#197964',3)
+  return '<h3>なぜこの順位？</h3><p class="reason">' + rankReason(p) + budget + '</p>'
+}
+function scoreBars(p) {
+  const quality = p.supply ? '供給力' : '個体適性'
+  const help = [[quality, p.supply ? 18 : 11], ['代替不足',10], ['短期',5], ['長期',6], ['総合',3]]
+  return scoreBar(quality,p.q,'#197964') +
+    scoreBar('代替不足',p.gap,'#197964') +
+    scoreBar('短期',p.short,'#457bb8') +
+    scoreBar('長期',p.long,'#457bb8') +
+    scoreBar('総合',p.lv,'#197964') +
+    '<details class="scoreHelp"><summary>各スコアの見方</summary>' +
+    help.map(([label,i])=>'<p><b>' + label + '</b>　' + tips[i] + '</p>').join('') + '</details>'
 }
 function breakdown(p) {
   if (p.supply) return supplyBreakdown(p)
   let d = p.detail
   return (
-    rankGraph(p) + '<p>' +
+    scoreBars(p) + '<p>' +
     p.why +
     '。' +
     (p.peers.length
@@ -1308,46 +1293,56 @@ function sortBy(k) {
   saveSort()
   draw()
 }
+// 4項目の開閉だけをブラウザで共有。保存できない場合もこの画面内では保持する。
+const detailKeys = ['scores','team','daily','costs']
+function readDetailSections() {
+  try {
+    const saved = JSON.parse(storageRead(detailStorageKey).value)
+    if (Array.isArray(saved) && saved.every(key => detailKeys.includes(key))) return new Set(saved)
+  } catch {}
+  return new Set()
+}
+$('info').addEventListener('toggle', e => {
+  const key = e.target.dataset.section
+  if (!detailKeys.includes(key) || e.target.open === openSections.has(key)) return
+  if (e.target.open) openSections.add(key)
+  else openSections.delete(key)
+  storageWrite(detailStorageKey, JSON.stringify([...openSections]))
+}, true)
+
+function calculationSection(key, title, axis, body, preview = '') {
+  return '<details class="calculation" data-section="' + key + '"' + (openSections.has(key) ? ' open' : '') +
+    '><summary>' + title + '<small>' + axis + '</small>' + preview + '</summary>' + body + '</details>'
+}
+function calculations(p) {
+  const now = '現在の姿　' + p.orig + ' Lv.' + p.L
+  const axis = level => now + ' → 育成目標の姿　' + p.name + ' Lv.' + level
+  const future = daily(p, p.goal, opt.bb, opt.gold ? Math.min(num('g'), p.need) : 0)
+  const [label,field] = p.food ? ['通常食材数','ingr'] : p.berry ? ['きのみ個数','berriesCount'] : ['回収できる発動回数','triggers']
+  return calculationSection('scores','スコア・たね内訳',now + ' → 評価時　' + p.name + ' Lv.' + p.ceiling,scoreDetails(p)) +
+    calculationSection('team','編成比較',p.cmp ? axis(p.cmp.l) : now,teamDetails(p),teamSummary(p)) +
+    calculationSection('daily','1日期待値',axis(p.goal),paceDetails(p,future),
+      '<strong>' + label + '　' + dec(p.today[field],2) + ' → ' + dec(future[field],2) + '</strong>') +
+    calculationSection('costs','レベル別コスト表',axis(p.goal),costDetails(p))
+}
 function show(i, full = false) {
+  const p = all.find(x => x.i === i)
+  if (!p) return
   editIndex = i
   $('info').dataset.full = String(full)
-  if (!full) return showOverview(all.find((x) => x.i === i))
-  let p = all.find((x) => x.i === i)
-  $('info').innerHTML =
-    '<h2>' +
-    familyName(p) +
-    '　Lv.' +
-    p.L +
-    '</h2>' + scoreHead(p) + '<p>' +
-    dest(p) +
-    ' ・ ' +
-    names[p.N] +
-    (p.mint ? '（ミント）' : '') +
-    ' ・ ' +
-    itemLabel(p.b) +
-    ' ／ ' +
-    groups[p.field] +
-    ' ・ ' +
-    p.d +
-    ' ・ 基準' +
-    p.t +
-    '秒</p><p>' +
-    p.pat +
-    '　' +
-    p.ings.split(' / ').map(itemLabel).join(' / ') +
-    '</p><p>' +
-    p.ss
-      .map(
-        (j, k) =>
-          '<span class="' +
-          (levels[k] <= p.L ? 'tag' : 'muted') +
-          '">' +
-          levels[k] +
-          ' ' +
-          subs[j] +
-          '</span>',
-      )
-      .join('　') +
+  $('info').innerHTML = overview(p) + (full ? calculations(p) :
+    '<button class="wide" onclick="show(' + i + ',true)">詳しい計算を見る</button>') + externalTools()
+  if (full && p.choices.length) calc(i)
+  if (!$('detail').open) {
+    $('detail').showModal()
+    $('detail').scrollTop = 0
+  }
+}
+function scoreDetails(p) {
+  return '<p>' + dest(p) + ' ・ ' + itemLabel(p.b) + ' ／ ' + groups[p.field] + ' ・ 基準' + p.t +
+    '秒</p><p>' + p.ings.split(' / ').map(itemLabel).join(' / ') + '</p><p>' +
+    p.ss.map((j,k) => '<span class="' + (levels[k] <= p.L ? 'tag' : 'muted') + '">' +
+      levels[k] + ' ' + subs[j] + '</span>').join('　') +
     '</p><p class="note">' + (p.supply ? '供給力 ' : '適性 ') +
     p.now +
     ' → ' +
@@ -1385,7 +1380,7 @@ function show(i, full = false) {
     p.need +
     ' 個</strong>' +
     (p.alt ? '<br>同じ役割の比較候補　' + name(p.alt) + '（' + p.alt.name + '）' : '') +
-    '</p>' + skillNote(p) + '<p><b>サブスキルのたね ' +
+    '</p><p><b>サブスキルのたね ' +
     p.silver +
     ' 点</b>　' +
     (p.opts.join('、') || '現在の対象なし') +
@@ -1395,11 +1390,11 @@ function show(i, full = false) {
         Math.round(p.odds * 100) +
         '%。</small>'
       : '') +
-    breakdown(p) +
-    teamDetails(p) +
-    paceDetails(p) +
-    evolutions(p) +
-    '<hr><h3>長期 Lv.' +
+    breakdown(p) + evolutions(p)
+}
+function costDetails(p) {
+  const i = p.i
+  return '<h3>長期 Lv.' +
     p.goal +
     '　' +
     (trainingState(p) === 'goalDone' ? '維持（達成済み）' :
@@ -1445,8 +1440,6 @@ function show(i, full = false) {
           : '進化分のアメはありません。') +
         '</small><div style="max-height:32vh;overflow:auto"><table class="costTable"><thead><tr><th>到達Lv</th><th>アメ累計</th><th>うちブースト</th><th>ゆめのかけら累計</th><th>解放・節目</th></tr></thead><tbody id="cost"></tbody></table></div>'
       : '')
-  if (p.choices.length) calc(i)
-  if (!$('detail').open) $('detail').showModal()
 }
 function calc(i) {
   let p = all.find((x) => x.i === i),
@@ -2170,37 +2163,27 @@ function externalTools() {
     'ポケモンスリープ攻略・検証 Wiki ↗</a> — 仕様や検証情報を確認する</li>' +
     '</ul></details>'
 }
-function showOverview(p) {
-  $('info').innerHTML =
-    '<h2>' +
-    familyName(p) +
-    '　Lv.' +
-    p.L +
-    '</h2>' + scoreHead(p) + '<p>' +
-    dest(p) +
-    ' ・ ' +
-    itemLabel(job(p)) +
-    '</p><div class="note"><b>総合 ' +
-    p.lv +
-    '点</b><br>' +
-    (trainingState(p) === 'goalDone' ? '現在のレベルを維持（長期目標達成済み）' :
-      trainingState(p) === 'limit' ? '現在のレベルを維持（指定上限到達）' :
-      cappedChoice(p, p.afford)
-      ? '次の目標　Lv.' + cappedChoice(p, p.afford).l +
-        (cappedChoice(p, p.afford).l === p.goal && p.best && p.best.l > p.goal ? '（長期目標）' : '') +
-        ' ／ ' + candyDot(p.fam) + 'アメ ' + fmt(cappedChoice(p, p.afford).c) + '個・ゆめのかけら ' + fmt(cappedChoice(p, p.afford).h)
-      : '今は現在のレベルを維持') +
-    '<br>長期目標　Lv.' +
-    p.goal +
-    '</div><p>メインスキルのたね ' +
-    p.gold +
-    '点　サブスキルのたね ' +
-    p.silver +
-    '点</p>' + skillNote(p) + rankGraph(p) +
-    '<button onclick="show(' +
-    p.i +
-    ',true)">詳しい計算を見る</button>' + externalTools()
-  $('detail').showModal()
+function overview(p) {
+  const current = present(p)
+  const unlocked = levels.filter(l => l <= p.L).length
+  const profile = '<div class="profile"><h2>' + familyName(p) + '　Lv.' + p.L + '</h2>' +
+    (p.nick ? p.orig + ' ・ ' : '') + current.d + '得意 ・ ' + p.pat + ' ・ ' + names[p.N] +
+    (p.mint ? '（ミント）' : '') + '<br>' + current.s + ' Lv.' + p.S +
+    ' ・ サブ解放 ' + unlocked + '/' + levels.length + '</div>'
+  const entry = p.berry || p.supply
+    ? roleGroups(all,p.berry).get(p.berry ? p.b : p.target).find(x => x.p === p) : null
+  const next = cappedChoice(p,p.afford)
+  const action = goalDone(p) ? '現在のレベルを維持（長期目標達成済み）' :
+    atLimit(p) ? '現在のレベルを維持（指定上限到達）' :
+    next ? '予算内推奨 Lv.' + next.l + ' ／ ' + candyDot(p.fam) + 'アメ ' + fmt(next.c) +
+      '個・ゆめのかけら ' + fmt(next.h) : '今は現在のレベルを維持'
+  return profile + '<div class="verdict">' + scoreHead(p) + rankGraph(p) +
+    '<div class="nextAction"><b>推奨行動　' + action + '</b>' +
+    (entry ? '<div>' + entry.training + ' ・ ' + entry.status + '</div>' : '') +
+    '<div>総合 ' + p.lv + '点 ・ 長期目標 Lv.' + p.goal + ' ' + limitBadge(p) + '</div>' +
+    (p.steps ? '<div>' + dest(p) + ' ・ ' + itemLabel(job(p)) + '</div>' : '') + '</div>' +
+    skillNote(p) + '</div>' +
+    (p.supply ? supplyPanel(p) : p.berry ? selectionPanel(p) : '')
 }
 
 wireHelp()
@@ -2263,6 +2246,7 @@ function editMon(i = null) {
     levelLimit: p?.levelLimit ?? null,
     pick: p?.pick || null,
   }
+  $('deleteBtn').hidden = !p
   $('mTitle').textContent = p ? '個体を編集' : '手動登録'
   $('mSubmit').textContent = p ? '変更を保存' : 'ボックスに追加'
   $('mNick').value = p?.nick || ''
@@ -2275,6 +2259,7 @@ function editMon(i = null) {
   renderTraits()
   $('detail').close()
   $('manual').showModal()
+  $('manual').scrollTop = 0
   if (!p) pick(-2)
 }
 function renderSpecies(sl = 1, pat = 'AAA', values) {
@@ -2539,6 +2524,21 @@ function chooseRole(i,checked) {
 function records5() {
   return [...all].sort((a, b) => a.i - b.i).map((p) => p.source)
 }
+// 個体コードには食材の特殊枠・ミント・リボンも含まれる。手動指定は新規扱い。
+function duplicateMon(i) {
+  const p = all.find(x => x.i === i)
+  if (!p) return
+  const codes = records5()
+  const suffix = 'のコピー'
+  const base = (p.nick || p.orig).slice(0, $('mNick').maxLength - suffix.length)
+  const nick = base.replace(/[\uD800-\uDBFF]$/, '') + suffix
+  codes.push(p.source.split('@')[0] + '@' + nick)
+  if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true,
+      [...picks5(), null], [...keepForms5(), false], teamSettings(), [...levelLimits5(), p.levelLimit])) return
+  persist5()
+  $('status').textContent = nick + ' を追加しました。'
+  editMon(codes.length - 1)
+}
 function deleteMon(i) {
   const p = all.find((x) => x.i === i)
   if (
@@ -2557,6 +2557,7 @@ function deleteMon(i) {
     .sort((a, b) => a.i - b.i)
     .map((x) => x.source)
   if (!readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks5(i), keepForms5(i), teamSettings(i), levelLimits5(i))) return
+  $('manual').close()
   $('detail').close()
   $('info').replaceChildren()
   editIndex = null
@@ -2657,6 +2658,8 @@ $('confirmZeros').onclick = () => {
 }
 const stock5 = ['g', 'z', 'shards', 'pieceS', 'pieceM', 'pieceL']
 const [store5, legacyKey] = storageKeys(location.pathname)
+const detailStorageKey = store5 + ':detailSections'
+const openSections = readDetailSections()
 let legacyRecord = null
 function exportLegacy(json = false) {
   const body = json ? legacyRecord : JSON.parse(legacyRecord).box.join('\n')

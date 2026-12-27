@@ -66,6 +66,7 @@
 |store5 + ':sort' / ':sortDirs'|並び順・方向|app.js saveSort()|app.js restoreSort()|低（失敗は無言で画面内保持）|
 |store5 + ':news'|お知らせ既読ID配列|announcements.js syncNews()|announcements.js initAnnouncements()|低（同上）|
 |store5 + ':tab'|最後に開いていたタブ（box / roles / params）|app.js selectPage()|app.js restorePageTab()|低（同上。未知の値はボックスタブ、空ボックス時は案内優先で復元しない。完全バックアップには含めない）|
+|store5 + ':detailSections'|個体詳細で開いている計算項目の配列（scores / team / daily / costs）|app.js info の toggle|app.js readDetailSections()|低（失敗は画面内保持。未保存・未知値は全閉。全個体共通、完全バックアップ対象外）|
 |sessionStorage 'reader:<パス>'|スクショ登録の一時ドラフト|status-reader/ui.js|app.js receiveReaderEntry()|対象外（トークン方式を維持）|
 
 検証と移行（#35）：設定項目の仕様（型・列挙値・範囲・刻み・既定値）は schema.js の仕様表が正本で、index.html 入力欄とのずれは check.cjs で照合する。設定項目を追加するときは、仕様表に1行と移行表に「項目なし＝○○」を1行足す（検証・復元側に項目ごとの例外は書かない）。版を上げるのは既存の読み手が意味を取り違える変更のときだけとし、任意項目の追加では上げない。設定移行JSONは未知版・余分なキー・型違い・欠落・範囲外・重複を全体拒否する。本体レコードは全体の版 `version:1` を持ち（berryPolicyVersion は部分版として別に残す）、版なしは旧形式として移行表（schema.js の migrateRecordData）で現行形式へ寄せて読み込み、次回保存で版1になる。未知の将来版・検証に落ちた必須データ（本体・設定・解放状況）は保存値を上書きせず保持し、画面上部の案内から控えのファイル保存と明示的な破棄による上書き許可ができる。保持中のキーへの書き込みは storage.js のアダプタで止める。低重要度（並び順・方向、お知らせ既読）は従来どおりフォールバックする。

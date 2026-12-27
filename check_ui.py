@@ -10,6 +10,77 @@ from threading import Thread
 from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 
+def open_calculation(p, key):
+    section = p.locator(f'#info details[data-section="{key}"]')
+    if not section.evaluate("el => el.open"):
+        section.locator(":scope > summary").click()
+
+
+def check_detail_sections(p):
+    # #77：個体を切り替えても開閉を維持し、バックアップや個体の手動指定とは分離する。
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
+            "バクフーン,30,3,てれや,あったかジンジャー,げきからハーブ,ピュアなオイル",
+            "フシギバナ,70,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト"]
+    p.evaluate("localStorage.clear()")
+    p.reload()
+    p.set_viewport_size(dict(width=375, height=667))
+    p.evaluate("csv => { readBox(csv, 'TEST', 'csv'); persist5() }", "\n".join(rows))
+    sections = p.locator('#info .calculation')
+    for i in (0, 1):
+        p.locator(f'#list tr[data-i="{i}"] button').click()
+        assert p.is_visible(".profile") and p.is_visible(".reason") and p.is_visible(".overallRank")
+        assert p.evaluate("""detail.scrollTop === 0 && detail.scrollWidth <= detail.clientWidth &&
+            document.querySelector('.nextAction').getBoundingClientRect().bottom <= detail.getBoundingClientRect().bottom""")
+        p.get_by_text("詳しい計算を見る", exact=True).click()
+        assert sections.count() == 4
+        if i == 0:
+            assert not p.locator('#info .calculation[open]').count()
+            before = p.evaluate("exportBackup(new Date(0))")
+            for key in ("scores", "team", "daily", "costs"):
+                open_calculation(p, key)
+            p.wait_for_function("openSections.size === 4")
+            assert p.evaluate("exportBackup(new Date(0))") == before
+            assert p.evaluate("detail.scrollWidth <= detail.clientWidth")
+        else:
+            assert p.locator('#info .calculation[open]').count() == 4
+            p.click('[data-section=team] > summary')
+            p.wait_for_function("!openSections.has('team')")
+        p.click("#x")
+    p.reload()
+    p.evaluate("show(0,true)")
+    assert sections.evaluate_all("els => els.map(e=>e.open)") == [True, False, True, True]
+    p.click("#editBtn")
+    p.fill("#mNick", "架空")
+    p.fill("#mLimit", "59")
+    p.select_option("#mRb", index=2)
+    p.check("#mPick")
+    p.click("#mSubmit")
+    p.evaluate("show(0)")
+    p.click("#copyBtn")
+    assert p.is_visible("#manual") and p.input_value("#mNick") == "架空のコピー"
+    assert not p.is_checked("#mPick")
+    assert p.evaluate("""() => {
+        const [orig,,copy] = all
+        return !!orig.pick && !copy.pick && copy.levelLimit === 59 &&
+            copy.source.split('@')[0] === orig.source.split('@')[0]
+    }""")
+    assert p.locator("#manual > :last-child").get_attribute("id") == "deleteBtn"
+    p.fill("#mNick", "未保存")
+    messages = []
+    def confirm_delete(dialog):
+        messages.append(dialog.message)
+        dialog.accept()
+    p.once("dialog", confirm_delete)
+    p.click("#deleteBtn")
+    assert "架空のコピー" in messages[0] and "バクフーン" in messages[0] and "未保存" not in messages[0]
+    p.reload()
+    assert p.evaluate("all.length === 2 && all[0].nick === '架空' && !!all[0].pick")
+    p.evaluate("localStorage.setItem(detailStorageKey, JSON.stringify(['scores','unknown']))")
+    p.reload()
+    p.evaluate("show(0,true)")
+    assert not p.locator('#info .calculation[open]').count()
+
+
 def check_first_ingredient_warning(p):
     # 第1食材は同じでも、評価上の主食材は構成によって変わる。
     cases = [(29, "ABA"), (30, "ABB"), (59, "ABC"), (60, "ABA"),
@@ -233,6 +304,7 @@ def check_goal_display(p, w):
     assert "今の予算ではレベルを上げられない" not in info
     assert "資源不足で今は上げられない" not in info
     p.get_by_text("詳しい計算を見る", exact=True).click()
+    open_calculation(p, "costs")
     info = p.inner_text("#info")
     assert "長期 Lv.50　維持（達成済み）" in info
     assert "参考：効率最高 Lv.63（長期目標を超えるため通常の配分対象外）" in info
@@ -266,9 +338,10 @@ def check_ui_consistency(p, w):
         box = p.locator(f"#{c['dialog']} .dialogClose").bounding_box()
         assert box["width"] >= 44 and box["height"] >= 44, (c, box)
         if c["dialog"] == "detail":
-            # ×は編集・削除から離れて右端にある。
-            del_box = p.locator("#deleteBtn").bounding_box()
-            assert box["x"] > del_box["x"] + del_box["width"], (box, del_box)
+            # ×は編集・複製から離れて右端にある。
+            assert not p.locator("#detail #deleteBtn").count()
+            copy_box = p.locator("#copyBtn").bounding_box()
+            assert box["x"] > copy_box["x"] + copy_box["width"], (box, copy_box)
         p.evaluate("id => document.getElementById(id).close()", c["dialog"])
     # 「戻る」「キャンセル」は意味が違うため例外として残す。
     assert p.inner_text("#picker .dialogBack") == "戻る"
@@ -540,6 +613,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("[all[0].choices.find(x=>x.l===26).evo,all[0].choices.find(x=>x.l===27).evo]") == [40, 120]
         p.locator('#list button').first.click()
         p.get_by_text("詳しい計算を見る", exact=True).click()
+        open_calculation(p, "costs")
         info = p.inner_text("#info")
         assert "うち進化 120個" in info and "進化分（最大120個）は進化可能レベル到達行から加算します" in info
         assert "進化アイテム・つながりのヒモ・睡眠時間等の条件は別途必要です" in info
@@ -716,6 +790,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.locator("#mKeep").set_checked(True)
         p.click("#mSubmit")
         p.evaluate("show(all.find(x=>x.orig==='コダック').i,true)")
+        open_calculation(p, "costs")
         info = p.inner_text("#info")
         assert "進化分のアメはありません" in info and "へ進化可能" not in info
         p.click("#x")
@@ -725,6 +800,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.fill("#paste", "ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\nエンペルト,15,1,てれや,とくせんエッグ,とくせんエッグ,あまいミツ")
         p.click("#importer button.primary")
         p.evaluate("show(all.find(x=>x.orig==='エンペルト').i,true)")
+        open_calculation(p, "costs")
         info = p.inner_text("#info")
         assert "進化分のアメはありません" in info and "へ進化可能" not in info
         p.click("#x")
@@ -749,12 +825,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.12までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12']))")
+        # v0.17.13までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -769,7 +845,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -811,7 +887,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.get_by_text("詳しい計算を見る", exact=True).click()
         assert "大幅減点" not in p.inner_text("#info")
         p.locator("#foodPick").check()
-        assert "厳選終了（手動）" in p.inner_text(".supplyPanel")
+        assert "厳選終了（手動）" in p.inner_text(".nextAction")
+        open_calculation(p, "scores")
         p.get_by_text("鍋の条件別にとくせんエッグの使い道を見る").click()
         assert "併用" in p.inner_text("#info")
         p.keyboard.press("Escape")
@@ -993,13 +1070,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         color = p.locator('#list tr[data-i="0"] button .itemDot').evaluate('el => el.outerHTML')
         assert p.locator('#info h2 .itemDot').evaluate('el => el.outerHTML') == color
         assert p.inner_text('#info .reason')
-        for hint in p.locator('#info .scale .hint').all():
-            hint.click()
-            assert p.is_visible('#detail #bubble') and p.inner_text('#bubble')
-            p.keyboard.press('Escape')
-            assert p.is_hidden('#bubble') and p.is_visible('#detail')
         p.get_by_text("詳しい計算を見る", exact=True).click()
         assert p.locator("#info h2 .itemDot").evaluate("el => el.outerHTML") == color
+        open_calculation(p, "scores")
+        assert not p.locator("#info .scale .hint").count()
+        p.click(".scoreHelp summary")
+        assert "代替不足" in p.inner_text(".scoreHelp")
+        p.click("#editBtn")
+        assert p.is_visible("#manual #deleteBtn")
         p.once("dialog", lambda d: d.dismiss())
         p.click("#deleteBtn")
         assert p.evaluate("all.length") == 2
@@ -1019,8 +1097,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.is_hidden("#addMethod")
         add.click()
         p.get_by_role("button", name="手入力", exact=True).click()
+        assert p.is_hidden('#deleteBtn')
         p.fill("#mFind", "フシギダネ")
         p.locator("#mChoices button").first.click()
+        assert p.is_hidden("#deleteBtn")
         p.click("#mSubmit")
         assert p.evaluate("all.length") == 2
         p.evaluate(
@@ -1393,7 +1473,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1468,6 +1548,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_goal_display(p, w)
         check_ui_consistency(p, w)
         check_first_ingredient_warning(p)
+        if w == 390:
+            check_detail_sections(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)

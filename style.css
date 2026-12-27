@@ -785,8 +785,6 @@ footer { margin-top: 20px }
 .compact td:nth-child(2) b { font-size:18px; color:#116652 }
 .compact td i { width:100%; max-width:155px }
 #info .reason { line-height:1.75; margin-bottom:12px; overflow-wrap:anywhere }
-#info .scale .hint { width:30px; height:30px }
-#info .scale + button { margin-top:12px }
 #info .reason small { display:block; margin-top:4px }
 
 .supplyPanel { background:#edf7f5; border-radius:12px; padding:12px; margin:10px 0; color:#154d45 }
@@ -1162,3 +1160,40 @@ header { position:relative; z-index:20 }
 #about details h3 { margin-top:8px }
 #about ul { padding-left:1.3em; margin:4px 0 12px; font-size:13px }
 #about li { margin-bottom:6px }
+
+/* #77 個体詳細。表の列は維持し、横スクロールは表の中に限定する。 */
+#deleteBtn { width:100%; margin-top:28px; min-height:44px }
+#detail .detailHead button { min-height:44px }
+#detail .profile { color:#415c69; font-size:14px; line-height:1.5; overflow-wrap:anywhere }
+#detail .profile h2 { font-size:19px; color:#163847 }
+#detail .verdict { margin:10px 0 14px; border-top:1px solid #dce6e3 }
+#detail .verdict h3 { font-size:15px; margin:8px 0 2px }
+#detail .reason { font-size:14px; line-height:1.55; margin:0 0 8px }
+.nextAction { padding:10px 12px; color:#114b43; background:#e9f6f1; border-radius:10px; font-size:14px; line-height:1.55 }
+.nextAction div { font-size:13px; margin-top:2px }
+#detail .selectionCheck { padding:4px 10px; margin:8px 0 }
+#detail .selectionCheck details { margin:0; padding:0; border:0; font-size:14px }
+#detail .calculation { padding:0 14px; margin:10px 0; overflow-wrap:anywhere }
+.calculation[open] { padding-bottom:12px }
+.calculation summary small,.calculation summary strong,.teamMetric,.compareEmpty { display:block; margin-top:5px; font-size:13px }
+.calculation summary small,.teamMetric,.compareEmpty { font-weight:400; color:#415c69 }
+.calculation summary strong { background:#e9f6f1; border-radius:8px; padding:6px 10px }
+#detail .scoreHelp { padding:0 10px; margin:8px 0 }
+.teamFlow { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; gap:4px; text-align:center; font-size:13px; margin:8px 0; font-variant-numeric:tabular-nums }
+.teamFlow b { display:block; font-size:15px }
+.teamFlow .change::after { content:'→'; display:block }
+.teamFlow .change { color:#405d6e; font-weight:400 }
+@media (max-width:720px) {
+  #detail { padding:12px; max-height:96dvh }
+  #detail .detailHead { margin-bottom:4px; gap:4px }
+  #detail .detailHead button { padding-inline:10px; font-size:14px }
+  #detail .profile { font-size:13px }
+  #detail .overallRank small { margin-left:0; display:block }
+  #detail .reasonChips { gap:4px; margin-bottom:6px }
+  #detail .reasonChip { padding:2px 6px }
+  #detail .calculation { padding-inline:10px }
+  .teamFlow { grid-template-columns:1fr }
+  .teamFlow > span { display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#f3f8f7; border-radius:6px }
+  .teamFlow .change::after { content:'↓' }
+  .teamFlow .change { justify-content:center; gap:8px; padding:0; background:none }
+}
