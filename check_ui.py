@@ -252,6 +252,41 @@ def check_goal_display(p, w):
     }""")
     assert "その点数は維持・参考評価であり、配分案では対象外です" in guide
 
+
+def check_ui_consistency(p, w):
+    # #113：閉じる操作は×＋aria-label「閉じる」・44px、追加と絞り込み適用は緑、
+    # 外部リンクは全件↗＋新規タブ、折りたたみ見出しは44px以上。
+    closes = p.evaluate("""() => [...document.querySelectorAll('.dialogClose')].map(b =>
+        ({text: b.textContent.trim(), label: b.getAttribute('aria-label'),
+          dialog: b.closest('dialog')?.id}))""")
+    assert len(closes) == 8, closes
+    assert all(c["text"] == "×" and c["label"] == "閉じる" for c in closes), closes
+    for c in closes:
+        p.evaluate("id => document.getElementById(id).showModal()", c["dialog"])
+        box = p.locator(f"#{c['dialog']} .dialogClose").bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, (c, box)
+        if c["dialog"] == "detail":
+            # ×は編集・削除から離れて右端にある。
+            del_box = p.locator("#deleteBtn").bounding_box()
+            assert box["x"] > del_box["x"] + del_box["width"], (box, del_box)
+        p.evaluate("id => document.getElementById(id).close()", c["dialog"])
+    # 「戻る」「キャンセル」は意味が違うため例外として残す。
+    assert p.inner_text("#picker .dialogBack") == "戻る"
+    green = "rgb(22, 118, 100)"
+    assert p.evaluate("getComputedStyle(document.getElementById('addMon')).backgroundColor") == green
+    p.click("#openFilter")
+    assert p.evaluate("getComputedStyle(document.getElementById('filterApply')).backgroundColor") == green
+    p.keyboard.press("Escape")
+    links = p.evaluate("""() => [...document.querySelectorAll('a[href^="https://"]')].map(a =>
+        ({href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim()}))""")
+    assert links and all(link["target"] == "_blank" and "noopener" in link["rel"]
+                         and "↗" in link["text"] for link in links), links
+    heights = p.evaluate("""() => [...document.querySelectorAll('summary')]
+        .filter(el => el.offsetParent !== null).map(el => el.getBoundingClientRect().height)""")
+    assert heights and min(heights) >= 44, heights
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+
+
 def open_header_item(p, text):
     # スマホ幅ではヘッダーの導線がメニュー内にあるため、先に開く。
     if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
@@ -677,12 +712,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.7までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7']))")
+        # v0.17.10までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.11" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -697,7 +732,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.11" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -867,8 +902,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.check("#usePile")
         assert p.text_content("#coverageValue") == "12項目中4項目を確認済み"
         p.reload()
+        # #122: パラメータータブが復元される。ボックス側の確認へ戻る。
+        assert p.is_visible("#paramsPanel")
         assert p.inner_text("#coverageValue") == "12項目中4項目を確認済み"
         assert p.is_checked("#usePile") and p.input_value("#use") == "2"
+        p.click("#boxTab")
         # 一覧はスマホでも総合点が最初から見え、並べ替え項目も追従する。
         before = p.evaluate("all.map(x=>x.lv)")
         assert p.locator('#head th').first.inner_text().startswith('順位')
@@ -964,7 +1002,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.is_visible("#scanPanel")
         p.locator("#stockRows label:visible input").first.fill("8")
         p.click("#pokemonTab")
-        assert p.locator("#stockRows label:visible").count() == 109
+        assert p.locator("#stockRows label:visible").count() == 110
         upload = """async mode => {
           const files = new DataTransfer()
           if (mode !== 'tools') {
@@ -1075,15 +1113,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.evaluate("openStock()")
         order = """Array.from(document.querySelectorAll('#stockRows label:not([hidden])'),r=>r.firstChild.textContent)"""
         assert p.evaluate(order)[:3] == ['フシギダネ','ヒトカゲ','ゼニガメ']
-        assert p.locator('#stockRows .itemDot').count() == 148
-        assert p.inner_text('#stockTotal') == '5 / 109種類 入力済み'
+        assert p.locator('#stockRows .itemDot').count() == 149
+        assert p.inner_text('#stockTotal') == '5 / 110種類 入力済み'
         p.check('#unknownOnly')
-        assert p.locator('#stockRows label:visible').count() == 104
+        assert p.locator('#stockRows label:visible').count() == 105
         blank = p.locator('#stockRows label:visible input').first
         blank.fill('0')
         blank.press('Tab')
         assert '未所持 1' in p.inner_text('#stockBreakdown')
-        assert p.locator('#stockRows label:visible').count() == 103
+        assert p.locator('#stockRows label:visible').count() == 104
         p.uncheck('#unknownOnly')
         p.locator('#stockRows label:visible input').first.fill('')
         p.click('#stockTitle')
@@ -1280,12 +1318,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.reload()
         assert p.input_value("#sort") == "lv" and p.inner_text("#sortDir") == "▼"
         assert p.evaluate("all.length") == 9
-        # 低重要度（並び順・お知らせ既読）の保存失敗は無言で画面内保持し、
+        # #122: 最後に開いていたタブを保存し、再読み込みで復元する。
+        p.click("#rolesTab")
+        assert p.evaluate("localStorage.getItem(store5+':tab')") == "roles"
+        p.reload()
+        assert p.is_visible("#rolesPanel") and not p.is_visible("#boxPanel")
+        assert p.locator("#rolesTab").get_attribute("aria-selected") == "true"
+        p.click("#paramsTab")
+        p.reload()
+        assert p.is_visible("#paramsPanel") and not p.is_visible("#boxPanel")
+        # 未知の保存値は既定のボックスタブにフォールバックし、ボックスは壊れない。
+        p.evaluate("localStorage.setItem(store5+':tab','bogus')")
+        p.reload()
+        assert p.is_visible("#boxPanel") and p.evaluate("all.length") == 9
+        # 空ボックス時は案内のあるボックスタブを優先し、保存済みタブは上書きしない。
+        saved_box = p.evaluate("localStorage.getItem(store5)")
+        p.evaluate("localStorage.removeItem(store5);localStorage.setItem(store5+':tab','roles')")
+        p.reload()
+        assert p.is_visible("#boxPanel") and p.is_visible("#emptyBox")
+        assert p.evaluate("localStorage.getItem(store5+':tab')") == "roles"
+        p.evaluate("v => localStorage.setItem(store5, v)", saved_box)
+        p.reload()
+        assert p.is_visible("#rolesPanel") and p.evaluate("all.length") == 9
+        p.click("#boxTab")
+        # 低重要度（並び順・お知らせ既読・タブ）の保存失敗は無言で画面内保持し、
         # 画面が壊れない（#34）。
         p.evaluate("""() => {
             const original = Storage.prototype.setItem
             Storage.prototype.setItem = function(k,v) {
-                if (k.endsWith(':sort') || k.endsWith(':sortDirs') || k.endsWith(':news'))
+                if (k.endsWith(':sort') || k.endsWith(':sortDirs') || k.endsWith(':news') || k.endsWith(':tab'))
                     throw Error('injected')
                 return original.call(this,k,v)
             }
@@ -1295,7 +1356,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.9" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.11" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1368,6 +1429,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_external_tools(p, w)
         check_role_ranks(p, w)
         check_goal_display(p, w)
+        check_ui_consistency(p, w)
         check_first_ingredient_warning(p)
         p.evaluate("localStorage.clear()")
         assert not errors, errors

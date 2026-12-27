@@ -287,9 +287,15 @@ function validTransferData(data, catalog) {
 
 // 資源 {counts, items, confirmedCounts}。counts の shardsId だけ
 // 空欄（無制限）を許し、0 は予算なし。items の null は不明（未入力）、
-// 0 は0個で確認済み。legacy では counts の後ろの欠落、items の
-// 一部キー欠落、confirmedCounts の項目なしを旧形式として許す
-// （欠落分は 0 / null / 未確認として読み込む）。
+// 0 は0個で確認済み。legacy では counts の後ろの欠落と
+// confirmedCounts の項目なしを旧形式として許す（欠落分は 0 / 未確認
+// として読み込む）。
+// items のキー欠落は現行形式でも許す。新種族の追加でアメ系統が増えると
+// 在庫キーが増えるため、追加前の版で保存・書き出したデータには
+// 新キーが無く、それを不正形式にすると既存データが読めなくなる
+// （#141 で実際に発生）。欠落キーは未入力（null）として読み込む
+// （適用側は全経路で欠落を null に寄せる）。未知キーと不正値は
+// 従来どおり拒否するので、将来版の未知キーを黙って落とすことはない。
 function validResourceData(r, catalog, legacy = false) {
   if (!schemaRecord(r)) return false
   const keys = legacy ? ['counts', 'items', 'confirmedCounts'] : null
@@ -309,8 +315,7 @@ function validResourceData(r, catalog, legacy = false) {
   }
   if (!schemaRecord(r.items)) return false
   const itemKeys = Object.keys(r.items)
-  return (legacy ? itemKeys.every(k => catalog.itemKeys.includes(k))
-      : schemaMatches(r.items, catalog.itemKeys)) &&
+  return itemKeys.every(k => catalog.itemKeys.includes(k)) &&
     itemKeys.every(k => r.items[k] === null || schemaCount(r.items[k]))
 }
 
