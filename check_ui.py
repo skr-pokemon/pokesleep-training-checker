@@ -188,6 +188,74 @@ def check_role_ranks(p, w):
     p.click("#boxTab")
 
 
+def check_target_cost(p, w):
+    # #99 進化2段階の境界、在庫の区別、設定枠と厳守、試算値の非保存。
+    csv = ("ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\n"
+           "フシギダネ,10,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト")
+    p.evaluate("""csv => {
+        $('evo').checked = true
+        $('mode').value = '1'
+        $('days').value = '1'
+        $('use').value = '0'
+        $('shards').value = ''
+        $('strictShards').checked = true
+        inventory['フシギダネ'] = null
+        readBox(csv, 'TEST', 'csv')
+        persist5()
+    }""", csv)
+
+    def open_trial():
+        p.click('#list tr[data-i="0"] button')
+        p.click('#targetCost summary')
+        p.wait_for_selector('#targetResult .targetCard')
+
+    open_trial()
+    original = p.evaluate("JSON.stringify(localStorage)")
+    goal = str(p.evaluate("all[0].goal"))
+    assert p.input_value('#targetLevel') == goal
+    assert 'EXP ×2' in p.inner_text('#targetTerms') and '×4' in p.inner_text('#targetTerms')
+    for level, candy in [(11, 0), (12, 40), (23, 40), (24, 120)]:
+        p.fill('#targetLevel', str(level))
+        cards = p.locator('.targetCard').all_inner_texts()
+        assert len(cards) == 2 and all(f'進化{candy}）' in s for s in cards)
+        assert all('未入力' in s and '無制限' in s for s in cards)
+    assert 'フシギソウへ40個、フシギバナへ80個' in p.inner_text('#targetResult')
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    assert p.locator('#detail').evaluate("d => d.scrollWidth <= d.clientWidth")
+    for value in ('', '9', '12.5', '71'):
+        p.fill('#targetLevel', value)
+        assert '整数' in p.inner_text('#targetResult')
+    p.fill('#targetLevel', '10')
+    assert 'アメ0個' in p.inner_text('#targetResult')
+    p.click('#targetReset')
+    assert p.input_value('#targetLevel') == goal
+    p.fill('#targetLevel', '24')
+    assert p.evaluate("JSON.stringify(localStorage)") == original
+    p.reload()
+    open_trial()
+    assert p.input_value('#targetLevel') == goal
+    p.click('#x')
+    for mode, strict in [('4', True), ('5', False)]:
+        p.evaluate("""([mode,strict]) => {
+            inventory[all[0].fam] = 0
+            $('mode').value = mode
+            $('days').value = '1'
+            $('strictShards').checked = strict
+            $('shards').value = '0'
+            refresh()
+        }""", [mode, strict])
+        open_trial()
+        p.fill('#targetLevel', '24')
+        text = p.locator('.targetCard').last.inner_text()
+        cost = p.evaluate("all[0].choices.find(x=>x.l===24)")
+        assert f"ブースト使用 {cost['boosted']}個" in text
+        assert f"アメ {cost['c']:,}個" in text and f"ゆめのかけら {cost['h']:,}" in text
+        assert '使えるアメ：0個' in text and '不足' in text and 'かけら予算：0' in text
+        assert ('打ち切りました' in p.inner_text('#targetResult')) == strict
+        assert '×' + mode in p.inner_text('#targetTerms')
+        p.click('#x')
+
+
 def check_goal_display(p, w):
     # #54：目標到達タグ・優先候補除外・概要と詳しい計算の整合。
     rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
@@ -749,12 +817,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.12までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12']))")
+        # v0.17.13までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -769,7 +837,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1393,7 +1461,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1468,6 +1536,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_goal_display(p, w)
         check_ui_consistency(p, w)
         check_first_ingredient_warning(p)
+        check_target_cost(p, w)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
