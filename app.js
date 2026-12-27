@@ -2170,6 +2170,76 @@ function externalTools() {
     'ポケモンスリープ攻略・検証 Wiki ↗</a> — 仕様や検証情報を確認する</li>' +
     '</ul></details>'
 }
+// #99 単体試算。入力と結果は個体詳細の中だけに置き、採点済みの行は変更しない。
+function setupTargetCost(p) {
+  const panel = $('targetCost')
+  const input = $('targetLevel')
+  const result = $('targetResult')
+  input.min = p.L
+  input.max = p.ceiling
+  input.value = p.goal
+  $('targetReset').textContent = '長期目標 Lv.' + p.goal + ' に戻す'
+  // 「使用しない」でも比較できるよう、ミニ1日分を仮定。配分案専用の上限は使わない。
+  const multi = cfg.limit ? cfg.multi : 4
+  const limit = cfg.limit || 50
+  const mode = cfg.limit ? (multi === 5 ? 'ホリデー' : 'ミニアメブースト') : '比較用のミニアメブースト（1日分）'
+  $('targetTerms').textContent = mode + '：EXP ×2、ゆめのかけら ×' + multi +
+    '。低Lvから最大' + fmt(limit) + '個、残りは通常育成。' +
+    (cfg.strict ? 'かけら予算を超える分はブーストを打ち切ります。' : 'かけら予算による打ち切りはオフです。')
+
+  function balance(available, cost, unit) {
+    if (available == null) return '未入力（不足数は不明）'
+    if (available === Infinity) return '無制限'
+    const stock = fmt(available) + unit
+    return available < cost ? stock + '（<strong>' + fmt(cost - available) + unit + '不足</strong>）' : stock + '（足ります）'
+  }
+
+  function render() {
+    const level = input.valueAsNumber
+    if (!Number.isInteger(level) || !input.validity.valid) {
+      result.textContent = 'Lv.' + p.L + '〜' + p.ceiling + 'の整数を入力してください。'
+      return
+    }
+    if (level === p.L) {
+      result.textContent = '現在のレベルを維持します。通常・ブーストともにアメ0個（進化なし）、ゆめのかけら0です。'
+      return
+    }
+    const row = rows => rows.find(x => x.l === level)
+    const normal = row(cfg.limit ? pricing(p, 0) : p.choices)
+    const boosted = row(cfg.limit ? p.choices : pricing(p, limit, cfg.shards, multi))
+    // 予算が0でも、設定枠を使った場合の必要量を参考として示す。
+    const preview = cfg.strict && Number.isFinite(cfg.shards) && boosted.boosted < limit
+      ? row(pricing(p, limit, Infinity, multi)) : null
+    const evolution = p.evoSteps.filter(([lv]) => lv <= level)
+      .map(([, candy, next]) => db[next][0] + 'へ' + candy + '個').join('、')
+    const card = (title, x) => `
+      <div class="targetCard">
+        <b>${title}</b>
+        <div>アメ <b>${fmt(x.c)}個</b>（育成${fmt(x.c - x.evo)}＋進化${x.evo}）</div>
+        <div>ゆめのかけら <b>${fmt(x.h)}</b></div>
+        <small>使えるアメ：${balance(p.total, x.c, '個')}<br>かけら予算：${balance(cfg.shards, x.h, '')}</small>
+      </div>`
+    result.innerHTML =
+      '<div class="targetCards">' + card('通常', normal) +
+      card('ブースト使用 ' + fmt(boosted.boosted) + '個', boosted) + '</div>' +
+      (preview && preview.boosted > boosted.boosted
+        ? '<p>かけら予算でブーストを打ち切りました。参考：打ち切らずに' + fmt(preview.boosted) +
+          '個ブーストすると、アメ計' + fmt(preview.c) + '個、ゆめのかけら' + fmt(preview.h) + 'が必要です。</p>' : '') +
+      (cfg.shards === 0 && !confirmedCounts.has('shards') ? '<p>ゆめのかけらは未確認のため、予算0で計算しています。</p>' : '') +
+      (p.total != null && cfg.use && p.total !== p.have
+        ? '<p>使えるアメは系統アメ' + fmt(p.have) + '個と交換分' + fmt(p.total - p.have) + '個の合計です。</p>' : '') +
+      (evolution ? '<p>進化分は合計に含みます（' + evolution + '）。進化アイテムなどの条件は別途必要です。</p>' : '') +
+      (p.total == null ? '<p>系統アメの在庫が未入力です。一覧では無制限として扱います。</p>' : '') +
+      (level > p.goal ? '<p>長期目標を超える分は配分案の対象外です。</p>' : '')
+  }
+  panel.ontoggle = () => { if (panel.open) render() }
+  input.oninput = render
+  $('targetReset').onclick = () => {
+    input.value = p.goal
+    render()
+  }
+}
+
 function showOverview(p) {
   $('info').innerHTML =
     '<h2>' +
@@ -2192,7 +2262,7 @@ function showOverview(p) {
       : '今は現在のレベルを維持') +
     '<br>長期目標　Lv.' +
     p.goal +
-    '</div><p>メインスキルのたね ' +
+    '</div>' + $('targetTemplate').innerHTML + '<p>メインスキルのたね ' +
     p.gold +
     '点　サブスキルのたね ' +
     p.silver +
@@ -2200,6 +2270,7 @@ function showOverview(p) {
     '<button onclick="show(' +
     p.i +
     ',true)">詳しい計算を見る</button>' + externalTools()
+  setupTargetCost(p)
   $('detail').showModal()
 }
 

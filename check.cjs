@@ -218,6 +218,11 @@ assert.equal(evoOf(133),0) // イーブイは分岐進化のため対象外
  assert.equal(reach(off),30)
  cfg.strict=true
  const on=pricing(p,350,50000)
+ // #99 単体比較用の倍率指定は、設定を変更せず同じ予算打ち切りを再現する。
+ cfg.multi=1
+ assert.deepEqual(pricing(p,350,50000,4),on)
+ assert.equal(cfg.multi,1)
+ cfg.multi=4
  assert.equal(reach(on),31)
  assert(on.every(x=>x.h>50000||x.boosted<=350))
  // 打ち切り後はブースト数が増えず、かけらだけ通常分が増える。

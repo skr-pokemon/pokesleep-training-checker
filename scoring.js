@@ -234,7 +234,8 @@ const demandFor = (r) =>
 // かけら予算厳守（cfg.strict）がオンで予算が有限なら、累計かけらが予算を
 // 超える分はブーストを打ち切り（Lvの途中でも部分的に）、通常アメで続ける。
 // budget は配分案で個体ごとの残りかけらを渡す。オフ時は従来と完全一致する。
-function pricing(p, limit = cfg.limit, budget = cfg.shards) {
+// multi の指定はブースト未使用時の単体比較用。既存の計算は全体設定に従う。
+function pricing(p, limit = cfg.limit, budget = cfg.shards, multi = cfg.multi) {
   let c = 0,
     h = 0,
     rest = 0,
@@ -247,14 +248,14 @@ function pricing(p, limit = cfg.limit, budget = cfg.shards) {
     if (cfg.strict && Number.isFinite(budget)) {
       // ブースト1個増やすとかけらは単調に増える（multi は4か5）ため、
       // 予算内に収まる最大の b まで減らす。通常分だけでも超える場合は0。
-      const cost = (k) => (Math.max(0, Math.ceil(req / unit) - 2 * k) + k * cfg.multi) * sh[l]
+      const cost = (k) => (Math.max(0, Math.ceil(req / unit) - 2 * k) + k * multi) * sh[l]
       while (b > 0 && h + cost(b) > budget) b--
     }
     let n = Math.max(0, Math.ceil(req / unit) - 2 * b)
     rest = (n + 2 * b) * unit - req
     c += n + b
     used += b
-    h += (n + b * cfg.multi) * sh[l]
+    h += (n + b * multi) * sh[l]
     const evo = (p.evoSteps || []).reduce((sum, [level, candy]) => sum + (level <= l ? candy : 0), 0)
     a.push({ l, c: c + evo, evo, h, boosted: used })
   }
