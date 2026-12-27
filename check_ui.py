@@ -259,7 +259,7 @@ def check_ui_consistency(p, w):
     closes = p.evaluate("""() => [...document.querySelectorAll('.dialogClose')].map(b =>
         ({text: b.textContent.trim(), label: b.getAttribute('aria-label'),
           dialog: b.closest('dialog')?.id}))""")
-    assert len(closes) == 8, closes
+    assert len(closes) == 9, closes
     assert all(c["text"] == "×" and c["label"] == "閉じる" for c in closes), closes
     for c in closes:
         p.evaluate("id => document.getElementById(id).showModal()", c["dialog"])
@@ -292,6 +292,32 @@ def open_header_item(p, text):
     if p.is_visible("#headerMenuToggle") and not p.is_visible("#headerMenu"):
         p.click("#headerMenuToggle")
     p.locator("#headerMenu").get_by_text(text, exact=True).click()
+
+
+def check_about(p, w):
+    # #79 初回案内は空ボックス内だけ。開閉や出典の展開で保存状態を変えない。
+    assert "非公式のファンツールです。データはこの端末のブラウザ内にだけ保存されます" in p.inner_text("#emptyBox")
+    assert not p.is_visible("#about")
+    saved = p.evaluate("JSON.stringify(localStorage)")
+    open_header_item(p, "このツールについて")
+    assert p.is_visible("#about")
+    assert "制作者：即ラ（アイコンも自作）" in p.inner_text("#about")
+    assert p.locator("#about .aboutContacts a").evaluate_all("links => links.map(a => a.href)") == [
+        "https://misskey.io/channels/auvuoxz97dkp1heq",
+        "https://github.com/skr-pokemon/pokesleep-training-checker/issues",
+    ]
+    assert not p.locator("#about details").evaluate("d => d.open")
+    p.click("#about summary")
+    assert "ソフトウェア・ライセンス" in p.inner_text("#about")
+    assert p.locator("#about").evaluate("d => d.scrollWidth <= d.clientWidth && d.offsetWidth <= innerWidth")
+    assert p.evaluate("document.documentElement.scrollWidth") <= w
+    p.get_by_role("dialog", name="このツールについて").get_by_role("button", name="閉じる").click()
+    assert not p.is_visible("#about")
+    open_header_item(p, "このツールについて")
+    assert p.locator("#about").evaluate("d => d.scrollTop === 0 && !d.querySelector('details').open")
+    p.keyboard.press("Escape")
+    assert not p.is_visible("#about")
+    assert p.evaluate("JSON.stringify(localStorage)") == saved
 
 
 def check_header_menu_share(p, w):
@@ -454,6 +480,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.input_value("#berryPreset") == "1"
         assert p.input_value("#berryNature") == "3"
         assert p.input_value("#berryDeadline") == "70"
+        check_about(p, w)
         check_header_menu_share(p, w)
         # #72: 空ボックスでは追加・読み込みの案内を出し、導線が開く。
         assert p.is_visible("#emptyBox")
@@ -722,12 +749,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.11までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11']))")
+        # v0.17.12までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.12" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -742,7 +769,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.12" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1366,7 +1393,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.12" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.13" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
