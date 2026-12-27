@@ -575,7 +575,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     q.fill("#days","7")
     assert q.input_value("#boostCap") == "100"
     q.reload()
+    # #122: パラメータータブが復元される。配分案のあるボックスへ戻る。
+    assert q.is_visible("#paramsPanel")
     assert q.input_value("#boostCap") == "100"
+    q.click("#boxTab")
     # 「設定枠に戻す」で未設定に戻り、リロード後も未設定のまま。
     q.click("#allocation summary")
     q.click("#boostCapReset")

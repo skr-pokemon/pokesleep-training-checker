@@ -2084,7 +2084,11 @@ async function shareTool() {
 }
 
 const pageTabs = [$('boxTab'), $('rolesTab'), $('paramsTab')]
-function selectPage(tab) {
+// 最後に開いていたタブは表示状態として別キーに保存し、次回起動時に復元する（#122）。
+// 並び順・お知らせ既読と同じ低重要度で、保存失敗は無言で画面内保持。
+// 完全バックアップには含めない（端末ごとの表示状態のため）。
+const pageTabIds = { boxTab: 'box', rolesTab: 'roles', paramsTab: 'params' }
+function selectPage(tab, { focus = true, save = true } = {}) {
   closeHelp()
   const wasSticky = $('pageTabs').getBoundingClientRect().top <= 0
   for (const button of pageTabs) {
@@ -2094,8 +2098,18 @@ function selectPage(tab) {
     $(button.getAttribute('aria-controls')).hidden = !selected
   }
   if (tab === $('rolesTab')) renderRoles(roleBerryMode)
-  tab.focus({ preventScroll: true })
+  if (save) storageWrite(store5 + ':tab', pageTabIds[tab.id])
+  if (focus) tab.focus({ preventScroll: true })
   if (wasSticky) window.scrollTo(0, 0)
+}
+// 起動時に最後のタブを復元する。保存値が無い・未知の値は既定のボックスタブ。
+// ボックスが空のときは追加・読み込みの案内を見せるためボックスタブを優先し、
+// 保存済みのタブは上書きしない。
+function restorePageTab() {
+  if (!all.length) return
+  const saved = storageRead(store5 + ':tab').value
+  const tab = pageTabs.find((button) => pageTabIds[button.id] === saved)
+  if (tab && tab !== $('boxTab')) selectPage(tab, { focus: false, save: false })
 }
 for (const tab of pageTabs) {
   tab.onclick = () => selectPage(tab)
@@ -2869,6 +2883,8 @@ const defaultSettings = settingValues(), lastSettings = {...defaultSettings}
 initSettings()
 restoreSort()
 const boxRestored = boot5()
+// スクショ登録からの遷移時は結果表示のあるボックスタブを優先し、タブ復元はしない。
+if (!/^#reader-[a-f0-9]{32}$/.test(location.hash)) restorePageTab()
 
 // 登録ボタンからの同一タブの要求だけを一度消費する。再読み込みでは再登録しない。
 function receiveReaderEntry() {
