@@ -106,7 +106,7 @@ PCでは、完全バックアップ・設定共有用JSON、ボックスのTXT�
 本チェッカーに関するご質問、不具合の報告、機能のご要望は、次のどちらでも受け付けています。
 
 - [GitHub Issues](https://github.com/skr-pokemon/pokesleep-training-checker/issues)
-- [X（@sokra_pokemon）](https://x.com/sokra_pokemon)
+- [Misskeyチャンネル](https://misskey.io/channels/auvuoxz97dkp1heq)
 
 公開の投稿には個人情報やボックスデータを載せないでください。本チェッカーについて nitoyon 氏へのお問い合わせはお控えください。
 

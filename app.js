@@ -2041,6 +2041,14 @@ function closeHeaderMenu() {
   $('headerMenuToggle').setAttribute('aria-expanded','false')
   clearShareMsg()
 }
+$('openAbout').onclick = () => {
+  const dialog = $('about')
+  closeHeaderMenu()
+  if ($('headerMenuToggle').offsetWidth) $('headerMenuToggle').focus()
+  dialog.querySelector('details').open = false
+  dialog.showModal()
+  dialog.scrollTop = 0
+}
 $('headerMenuToggle').onclick = () => {
   const open = !$('headerMenu').classList.contains('open')
   $('headerMenu').classList.toggle('open',open)
