@@ -1081,6 +1081,7 @@ footer { margin-top: 20px }
   #boxPanel .compact :is(td,th) { padding:9px 5px }
 }
 @media (max-width:399px) {
+  #boxPanel .wrap.compact { margin-inline:-6px }
   #boxPanel .compact th[data-info="3"] { width:80px }
 }
 .compact .colRank { white-space:nowrap }
