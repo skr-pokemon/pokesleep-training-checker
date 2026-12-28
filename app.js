@@ -1223,13 +1223,15 @@ function draw() {
         '<i style="--w:' + p[keys[i]] + '%;--c:' + colors[i] + '"></i></td>'
       if (compact) {
         const extra = metric ? '<td class="colMetric">' + (k === 'delta' ? compareText(p) : p[k]) + '</td>' : ''
-        const sub = [p.nick ? dest(p) : p.steps ? '→ '+p.name : p.keepForm ? '進化なし' : '','Lv.' + p.L].filter(Boolean)
+        const species = p.nick ? dest(p) : p.steps ? '→ ' + p.name : p.keepForm ? '進化なし' : ''
         return '<tr data-i="' + p.i + '" onclick="show(' + p.i + ')">' +
           (scoreSort ? '<td class="colRank">' + ranks.get(p.i) + '</td>' : '') +
           '<td class="colMon"><button>' + familyName(p) +
-          '</button><small>' + sub.join(' ・ ') +
-          ' <span class="subSpec">・ ' + p.d + '</span>' +
-          (limitText(p) ? ' ・ ' + limitText(p) : '') + goalTag(p) + skillTag(p) + '</small></td>' +
+          '</button><small><span class="subStats">Lv.<span class="subLevel">' + p.L + '</span>' +
+          '<span class="subSpec">・' + p.d + '</span></span>' +
+          (species ? '<span class="subInfo">・' + species + '</span>' : '') +
+          (limitText(p) ? '<span class="subInfo">・' + limitText(p) + '</span>' : '') +
+          goalTag(p) + skillTag(p) + '</small></td>' +
           '<td class="colSpecies">' + dest(p) + limitBadge(p) + goalTag(p) + skillTag(p) + '</td>' +
           '<td class="colLevel">Lv.' + p.L + '</td>' +
           '<td class="colSpec"><span class="specBadge">' + p.d + '</span></td>' +
