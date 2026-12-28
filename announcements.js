@@ -1,7 +1,7 @@
 // 新しい順。date と expires は日本時間の YYYY-MM-DD。過去分は一覧のみ。
 const announcements = [
   {
-    id: 'v0.17.16', category: 'アップデート',
+    id: 'v0.17.15', category: 'アップデート',
     title: 'スマホのボックス一覧でレベルと得意の位置を揃えました',
     summary: 'ニックネームの有無にかかわらず、名前の下にレベルと得意を並べて表示します。',
     details: [
