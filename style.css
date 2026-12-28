@@ -1067,10 +1067,21 @@ footer { margin-top: 20px }
 .compact .colTotal { width:30% }
 .compact td.colMon { overflow-wrap:normal }
 .compact td.colMon small { overflow-wrap:anywhere }
+/* #159 Lvと得意は一緒に表示し、種族名・進化情報は必要なときだけ折り返す。 */
+.compact .subStats { white-space:nowrap }
+.compact .subLevel { display:inline-block; width:2ch; font-variant-numeric:tabular-nums }
+.compact .subInfo { display:inline-block; max-width:100%; vertical-align:top; text-wrap:balance }
 @media (max-width:720px) {
   .compact .colRank { width:34px }
-  .compact .colTotal { width:34% }
+  /* 総合点と並べ替え指標の列を確保し、残りを個体名に使う。 */
+  #boxPanel .compact th[data-info="3"] { width:24% }
+  .compact .colMetric { width:56px }
+  #boxPanel .compact td.colMon button { padding:0 }
+  .compact .colMon .familyName { font-size:clamp(12px,3.75vw,14px) }
   #boxPanel .compact :is(td,th) { padding:9px 5px }
+}
+@media (max-width:399px) {
+  #boxPanel .compact th[data-info="3"] { width:80px }
 }
 .compact .colRank { white-space:nowrap }
 

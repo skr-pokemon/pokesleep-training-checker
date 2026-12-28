@@ -259,6 +259,48 @@ def check_role_ranks(p, w):
     p.click("#boxTab")
 
 
+def check_compact_levels(p, w):
+    # #159 同じ一覧で桁数・ニックネーム・進化設定が異なってもLvと得意の位置を揃える。
+    names = ["", "ミルキー", "あいうえおか", "ABCDEFGHIJKL", "W" * 12, "あいうABCDEF", "W" * 40]
+    rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3,ニックネーム"]
+    for i, nick in enumerate(names):
+        species = "フシギダネ" if i in (2, 3, 5) else "フシギバナ"
+        rows.append(f"{species},{9 if i % 2 == 0 else 60},1,てれや,あまいミツ,あんみんトマト,ほっこりポテト,{nick}")
+    rows.append("ミュウツー,60,1,てれや,ワカクサ大豆,ワカクサコーン,ほっこりポテト,")
+    p.evaluate("""csv => {
+        $('evo').checked = true
+        $('allColumns').checked = false
+        // CSVでは0行目がヘッダー。3行目に上限、4行目に進化なしを指定。
+        readBox(csv, 'TEST', 'csv', false, [], [false,false,false,false,true], null, [null,null,null,29])
+    }""", "\n".join(rows))
+    assert p.evaluate("all.map(x => x.nick)") == names + [""]
+    for width in (320, 375, 390):
+        p.set_viewport_size(dict(width=width, height=900))
+        for sort in ("lv", "short", "name"):
+            p.select_option("#sort", sort)
+            layout = p.locator("#list .colMon").evaluate_all("""cells => cells.map(cell => {
+                const rect = s => cell.querySelector(s).getBoundingClientRect()
+                const lv = rect('.subLevel'), spec = rect('.subSpec')
+                return [lv.left, spec.left, Math.abs(lv.top - spec.top),
+                        cell.scrollWidth <= cell.clientWidth, rect('button').height]
+            })""")
+            assert len({tuple(row[:2]) for row in layout}) == 1, (width, sort, layout)
+            assert all(row[2] <= 2 and row[3] for row in layout), (width, sort, layout)
+            assert p.evaluate("document.documentElement.scrollWidth") <= width
+            if sort == "lv":
+                # ゲーム内の長さの名前は総合順で1行、既存の40文字名は折り返す。
+                assert sum(row[4] >= 30 for row in layout) == 1, layout
+                assert p.locator('#list tr[data-i="6"] button').inner_text() == names[6]
+                text = p.inner_text("#list")
+                for label in ("フシギダネ → フシギバナ", "進化なし", "上限Lv.29", "目標達成", "効果未計上"):
+                    assert label in text, (label, text)
+    p.set_viewport_size(dict(width=1440, height=900))
+    assert not p.locator("#list .subStats").first.is_visible()
+    for col in ("colLevel", "colSpecies", "colSpec"):
+        assert p.locator("#list ." + col).first.is_visible()
+    p.set_viewport_size(dict(width=w, height=900))
+
+
 def check_goal_display(p, w):
     # #54：目標到達タグ・優先候補除外・概要と詳しい計算の整合。
     rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
@@ -825,12 +867,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.13までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13']))")
+        # v0.17.14までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -845,7 +887,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1473,7 +1515,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.14" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
@@ -1550,6 +1592,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         check_first_ingredient_warning(p)
         if w == 390:
             check_detail_sections(p)
+        check_compact_levels(p, w)
         p.evaluate("localStorage.clear()")
         assert not errors, errors
         print("PASS", w)
