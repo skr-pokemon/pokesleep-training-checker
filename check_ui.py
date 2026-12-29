@@ -195,7 +195,7 @@ def check_score_guide(p, w):
 
 def check_external_tools(p, w):
     # #78：個体詳細末尾の「他のツールでも見てみる」（直上の「詳しい計算を見る」と意味を分ける見出し）。初期は閉、開くと文言と3リンク。
-    # 通常リンクのみで、個体情報がURLに含まれないことを確認する。
+    # #117：Wikiリンクは表示中個体の種族ページへ直リンクし、URLに含まれるのは種族名だけであることを確認する。
     rows = ["ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3",
             "フシギバナ,30,1,てれや,あまいミツ,あんみんトマト,ほっこりポテト"]
     p.evaluate("csv => readBox(csv, 'TEST', 'csv')", "\n".join(rows))
@@ -211,20 +211,49 @@ def check_external_tools(p, w):
     text = section.inner_text()
     assert "提携しているものではなく" in text
     assert "結果が一致しないことがあります" in text
-    assert "個体情報・ボックス・在庫が送信されることはありません" in text
+    assert "Wikiへのリンクには種族名だけが含まれ" in text
+    assert "ニックネーム・育成情報・ボックス・在庫は含まれません" in text
     assert "おすすめ" not in text
     links = section.evaluate("""el => [...el.querySelectorAll('a')].map(a =>
         ({href: a.href, target: a.target, rel: a.rel, text: a.textContent}))""")
     assert [link["href"] for link in links] == [
         "https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html",
         "https://pks.raenonx.cc/ja",
-        "https://wikiwiki.jp/poke_sleep/",
+        "https://wikiwiki.jp/poke_sleep/%E3%83%95%E3%82%B7%E3%82%AE%E3%83%90%E3%83%8A",
     ], links
     assert all(link["target"] == "_blank" and "noopener" in link["rel"] for link in links)
     assert "個体値計算機 for ポケモンスリープ（nitoyon）" in links[0]["text"]
     assert "条件を変えた期待値を確認する" in text
     assert "チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）" in text
-    assert "仕様や検証情報を確認する" in text
+    assert "表示中のポケモンの種族ページで仕様や検証情報を確認する" in text
+    # #117：全種族分の生成URLが通常規則・例外表・基本ページ化のいずれかに収まり、
+    # 未知の種族名はWikiトップへフォールバックすることを、外部アクセスなしで確認する。
+    wiki = p.evaluate("""() => {
+        const names = [...new Set(Object.values(db).map(row => row[0]))]
+        const urls = Object.fromEntries(names.map(name => [name, wikiSpeciesUrl(name)]))
+        return {names, urls, unknown: wikiSpeciesUrl('存在しないポケモン'), empty: wikiSpeciesUrl('')}
+    }""")
+    exceptions = {
+        "ロコン(アローラ)": "ロコン(アローラのすがた)",
+        "キュウコン(アローラ)": "キュウコン(アローラのすがた)",
+        "ウパー(パルデア)": "ウパー(パルデアのすがた)",
+        "ガーディ(ヒスイ)": "ガーディ(ヒスイのすがた)",
+        "ウインディ(ヒスイ)": "ウインディ(ヒスイのすがた)",
+        "ストリンダー(ハイ)": "ストリンダー(ハイなすがた)",
+        "ストリンダー(ロー)": "ストリンダー(ローなすがた)",
+    }
+    from urllib.parse import quote
+    for name in wiki["names"]:
+        if name in exceptions:
+            page = exceptions[name]
+        elif name.startswith(("バケッチャ(", "パンプジン(")):
+            page = name.split("(", 1)[0]
+        else:
+            page = name
+        expected = "https://wikiwiki.jp/poke_sleep/" + quote(page, safe="")
+        assert wiki["urls"][name] == expected, (name, wiki["urls"][name], expected)
+    assert wiki["unknown"] == "https://wikiwiki.jp/poke_sleep/"
+    assert wiki["empty"] == "https://wikiwiki.jp/poke_sleep/"
     assert p.evaluate("document.documentElement.scrollWidth") <= w
     p.click("#x")
 
@@ -867,12 +896,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.14までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14']))")
+        # v0.17.15までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14','v0.17.15']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -887,7 +916,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1515,7 +1544,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.15" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w

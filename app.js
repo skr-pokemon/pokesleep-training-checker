@@ -1333,7 +1333,7 @@ function show(i, full = false) {
   editIndex = i
   $('info').dataset.full = String(full)
   $('info').innerHTML = overview(p) + (full ? calculations(p) :
-    '<button class="wide" onclick="show(' + i + ',true)">詳しい計算を見る</button>') + externalTools()
+    '<button class="wide" onclick="show(' + i + ',true)">詳しい計算を見る</button>') + externalTools(p)
   if (full && p.choices.length) calc(i)
   if (!$('detail').open) {
     $('detail').showModal()
@@ -2148,21 +2148,48 @@ function col(title, i, key, k) {
     '</th>'
   )
 }
+// #117：Wikiの種族ページ名は原則として種族名そのままだが、表記が異なる姿と
+// サイズ別ページのないバケッチャ／パンプジンは対応表・基本ページへ寄せる。
+// 対応が不明な種族名はWikiトップへフォールバックする。
+const wikiPageNames = {
+  'ロコン(アローラ)': 'ロコン(アローラのすがた)',
+  'キュウコン(アローラ)': 'キュウコン(アローラのすがた)',
+  'ウパー(パルデア)': 'ウパー(パルデアのすがた)',
+  'ガーディ(ヒスイ)': 'ガーディ(ヒスイのすがた)',
+  'ウインディ(ヒスイ)': 'ウインディ(ヒスイのすがた)',
+  'ストリンダー(ハイ)': 'ストリンダー(ハイなすがた)',
+  'ストリンダー(ロー)': 'ストリンダー(ローなすがた)',
+}
+function wikiSpeciesUrl(name) {
+  const known = Object.values(db).some(row => row[0] === name)
+  if (!known) return 'https://wikiwiki.jp/poke_sleep/'
+  const size = /^(バケッチャ|パンプジン)\(.+\)$/.exec(name)
+  const page = wikiPageNames[name] || (size ? size[1] : name)
+  // encodeURIComponent は括弧を残すため、WikiのURL表記に合わせて %28 / %29 に揃える。
+  const encoded = encodeURIComponent(page).replace(/\(/g, '%28').replace(/\)/g, '%29')
+  return 'https://wikiwiki.jp/poke_sleep/' + encoded
+}
 // #78：育成候補を絞った後に目的別の外部ツールへ案内する。通常リンクのみで、
-// 個体情報・ボックス・在庫は渡さない。#77の詳細再編でも末尾の独立セクションとして維持する。
-function externalTools() {
+// Wikiリンクには種族名だけが含まれ、ニックネーム・育成情報・ボックス・在庫は渡さない。
+// #77の詳細再編でも末尾の独立セクションとして維持する。
+function externalTools(p) {
+  const wikiUrl = wikiSpeciesUrl(p.orig)
+  const wikiNote = wikiUrl === 'https://wikiwiki.jp/poke_sleep/'
+    ? '仕様や検証情報を確認する'
+    : '表示中のポケモンの種族ページで仕様や検証情報を確認する'
   return '<details class="externalTools"><summary>他のツールでも見てみる</summary>' +
     '<p>本ツールは、手持ち全体と限られた資源から「次に誰を、どこまで育てるか」の判断材料を示します。' +
     '個体の性能や実際の編成は、目的に合う外部ツールでも確認できます。</p>' +
     '<p>リンク先は本ツールと提携しているものではなく、計算条件や評価の重み付けが異なるため、' +
-    '結果が一致しないことがあります。リンクを開いても、個体情報・ボックス・在庫が送信されることはありません（通常のリンクです）。</p>' +
+    '結果が一致しないことがあります。Wikiへのリンクには種族名だけが含まれ、' +
+    'ニックネーム・育成情報・ボックス・在庫は含まれません（通常のリンクです）。</p>' +
     '<ul>' +
     '<li><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">' +
     '個体値計算機 for ポケモンスリープ（nitoyon）↗</a> — 個体の性能や、条件を変えた期待値を確認する</li>' +
     '<li><a href="https://pks.raenonx.cc/ja" target="_blank" rel="noopener noreferrer">' +
     'RaenonXポケスリ攻略ツール ↗</a> — チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）</li>' +
-    '<li><a href="https://wikiwiki.jp/poke_sleep/" target="_blank" rel="noopener noreferrer">' +
-    'ポケモンスリープ攻略・検証 Wiki ↗</a> — 仕様や検証情報を確認する</li>' +
+    '<li><a href="' + wikiUrl + '" target="_blank" rel="noopener noreferrer">' +
+    'ポケモンスリープ攻略・検証 Wiki ↗</a> — ' + wikiNote + '</li>' +
     '</ul></details>'
 }
 function overview(p) {
