@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=2">
 <link rel="stylesheet" href="./style.css?v=01715">
 <div id="bubble" hidden role="tooltip"></div>
-<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.16</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><button type="button" class="headerMenuItem" id="openAbout" data-order="6" aria-haspopup="dialog" aria-controls="about" aria-label="このツールについて" title="このツールについて"><span>このツールについて</span></button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
+<header><main><div class="headerTitle"><small>POKÉMON SLEEP　 /　 非公式　/　v<span id="appVersion">0.17.17</span></small><h1>ポケスリ育成推奨チェッカー</h1></div><div class="headerOps"><button id="headerMenuToggle" type="button" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="headerMenu" title="メニュー"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div id="headerMenu"><button type="button" class="headerMenuItem" data-order="1" onclick="closeHeaderMenu();openStock()">アメ在庫</button><button type="button" class="headerMenuItem" data-order="2" onclick="closeHeaderMenu();$('importer').showModal()">ボックス管理・読込</button><button type="button" class="headerMenuItem" data-order="4" onclick="closeHeaderMenu();openSettings()">設定</button><button type="button" class="headerMenuItem" id="shareTool" data-order="5" onclick="shareTool()">共有</button><button type="button" class="headerMenuItem" id="openAbout" data-order="6" aria-haspopup="dialog" aria-controls="about" aria-label="このツールについて" title="このツールについて"><span>このツールについて</span></button><p id="shareMsg" role="status" hidden><span id="shareMsgText"></span><button id="shareMsgClose" type="button" aria-label="共有結果を閉じる" hidden>×</button></p></div></div><button id="newsBell" aria-label="お知らせ" aria-haspopup="dialog" aria-controls="newsDialog" title="お知らせ">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg>
 </button></main></header>
 <main id="workspace">
@@ -294,6 +294,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <label id="normalFood">食材（Lv.1 / 30 / 60）<span id="mFoodMarks"></span><select id="mFood"></select></label>
 <div id="specialFood" hidden><b>食材（ひらめきのたね）</b>
 <small>ゲーム内の現在の食材を選択してください。未解放・不明の枠は計算に含めません。</small><div id="specialSlots"></div></div>
+<b>サブスキル</b><div id="mSubs"></div>
+<p>未定の枠は加点されません。進化後で比較する場合も、現在の姿とスキルレベルを入力してください。</p>
+<div class="line"><b>せいかく</b><label><input type="checkbox" id="mMint" onchange="renderTraits()"> まっしろミント</label></div>
+<button type="button" class="wide" id="mNature" onclick="pick(-1)"></button>
+<div id="mKeepRow" hidden>
+<label><input type="checkbox" id="mKeep"> 進化させない</label>
+<small id="mKeepNote"></small>
+</div>
+<div id="mPickRow" hidden>
+<label><input type="checkbox" id="mPick"> この個体で厳選終了</label>
+<small id="mPickNote"></small>
+</div>
 <fieldset class="limitField">
 <legend>育成上限</legend>
 <div class="limitChoices">
@@ -305,18 +317,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <label>上限を指定<input type="number" id="mLimit" min="1" max="70" step="1" inputmode="numeric" placeholder="任意"></label>
 <small id="limitNote" aria-live="polite"></small>
 </fieldset>
-<div id="mKeepRow" hidden>
-<label><input type="checkbox" id="mKeep"> 進化させない</label>
-<small id="mKeepNote"></small>
-</div>
-<div id="mPickRow" hidden>
-<label><input type="checkbox" id="mPick"> この個体で厳選終了</label>
-<small id="mPickNote"></small>
-</div>
-<div class="line"><b>せいかく</b><label><input type="checkbox" id="mMint" onchange="renderTraits()"> まっしろミント</label></div>
-<button type="button" class="wide" id="mNature" onclick="pick(-1)"></button>
-<b>サブスキル</b><div id="mSubs"></div>
-<p>未定の枠は加点されません。進化後で比較する場合も、現在の姿とスキルレベルを入力してください。</p>
 <p id="mErr" role="alert"></p><button class="primary wide" id="mSubmit">追加する</button></form>
 <button type="button" class="danger" id="deleteBtn" hidden onclick="deleteMon(monDraft.i)">この個体を削除</button></dialog>
 <dialog id="picker"><div class="line"><h2 id="pickTitle"></h2><button class="dialogBack" onclick="$('picker').close()">戻る</button></div>
@@ -459,8 +459,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script src="./parameters.js?v=0160"></script>
 <script src="./image-input.js?v=0172"></script>
 <script src="./item-colors.js?v=0178"></script>
-<script src="./app.js?v=01716"></script>
-<script src="./announcements.js?v=01716"></script>
+<script src="./app.js?v=01717"></script>
+<script src="./announcements.js?v=01717"></script>
 <script src="./candy-reader.js?v=091"></script>
 <script src="./candy-ui.js?v=091"></script>
 </html>

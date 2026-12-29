@@ -896,12 +896,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.15までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14','v0.17.15']))")
+        # v0.17.16までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14','v0.17.15','v0.17.16']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.17" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -916,7 +916,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.17" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1375,6 +1375,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
           readBox('ポケモン,レベル,スキルレベル,せいかく,食材1,食材2,食材3\\nキテルグマ,25,1,てれや,ワカクサコーン,マメミート,とくせんエッグ','TEST','csv')
           editMon(0)
         }""")
+        # #144：登録・編集フォームは能力→意思の順で、タブ移動も表示順に追随する。
+        order = p.evaluate("""['mNick','mLv','mSl','mRb','mFood','mSubs','mMint','mNature','mLimit']
+            .map(id => [...document.querySelectorAll('#manual form *')].indexOf(document.getElementById(id)))""")
+        assert order == sorted(order), order
+        p.focus('#mNick')
+        for expected in ('mLv', 'mSl', 'mRb', 'mFood'):
+            p.keyboard.press('Tab')
+            assert p.evaluate('document.activeElement.id') == expected
         assert p.get_attribute('#limitNone','aria-pressed') == 'true'
         assert p.locator('#mFoodMarks .itemDot').count() == 3
         p.click('#limit29')
@@ -1544,7 +1552,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.16" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.17" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
