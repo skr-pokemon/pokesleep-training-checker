@@ -313,8 +313,12 @@ function selectSpecies() {
   slots.replaceChildren()
   if (special) SpecialFood.controls(slots,key,[0,0,0])
   const pattern=document.getElementById('pattern')
-  for (const option of pattern.options)
+  for (const option of pattern.options) {
     option.disabled=!!key && db[key][5]==='―' && option.value.includes('C')
+    // 種族が決まったら食材名を併記し、未確定・特殊構成では前の種族の食材名を残さない。
+    option.textContent=!option.value ? '食材構成を選択' :
+      key && !special ? patternLabel(key,option.value) : option.value
+  }
   if (pattern.selectedOptions[0]?.disabled) {
     pattern.value=''
     pattern.onchange()

@@ -379,6 +379,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     assert page.is_disabled('#handoff')
     assert 'AAB はあったかジンジャー、AAC はあじわいキノコ' in page.inner_text('#food')
     assert page.input_value('#pattern') == ''
+    # #161：種族確定後は食材構成の選択肢に略称で食材名を併記し、種族を外すと残さない。
+    labels=page.evaluate("[...document.getElementById('pattern').options].map(o=>o.textContent)")
+    assert 'AAB（オイル / オイル / ジンジャー）' in labels, labels
+    assert 'AAC（オイル / オイル / キノコ）' in labels, labels
+    page.select_option('#chosen','')
+    labels=page.evaluate("[...document.getElementById('pattern').options].map(o=>o.textContent)")
+    assert labels[1:] == ['AAA','AAB','AAC','ABA','ABB','ABC'], labels
+    # C食材がない種族ではCを含む構成を選べないままにする。
+    page.select_option('#chosen','52')
+    assert page.evaluate("document.querySelector('#pattern option[value=AAC]').disabled")
+    assert page.evaluate("document.querySelector('#pattern option[value=AAC]').textContent") == 'AAC（ミルク / ミルク / ―）'
+    page.select_option('#chosen','354')
     # 同じ色と幅でも、四角と円の輪郭を区別する。
     assert page.evaluate('''()=>{
      const canvas=document.createElement('canvas')

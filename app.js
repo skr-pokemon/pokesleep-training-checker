@@ -2324,13 +2324,7 @@ function renderSpecies(sl = 1, pat = 'AAA', values) {
           .map((v, j) =>
             v.includes('C') && d[5] === '―'
               ? ''
-              : '<option value="' +
-                j +
-                '">' +
-                v +
-                '　' +
-                [...v].map((c) => d[3 + 'ABC'.indexOf(c)]).join(' / ') +
-                '</option>',
+              : '<option value="' + j + '">' + patternLabel(monDraft.key, v) + '</option>',
           )
           .join('')
   $('mFood').value = String(Math.max(0, patterns5.indexOf(pat)))
