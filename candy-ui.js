@@ -127,8 +127,12 @@ function stockTab(tab) {
       if (check.disabled) check.checked = false
       const warn = issue && !check.checked
       row.classList.toggle('needsCheck', !!warn)
+      // 個数の手入力だけ薄赤、選択・確認で済むものは薄黄（#114）。
+      row.classList.toggle('choice', !!warn && issue !== '個数を入力')
+      const label = issue === '個数を入力' ? '要入力' :
+        issue === '名前を確認' ? '要確認' : '要選択'
       info.textContent =
-        (warn ? issue : check.checked ? '取込対象' : '対象外') +
+        (warn ? label + '：' + issue : check.checked ? '取込対象' : '対象外') +
         (k ? '　現在 ' + (field(k).value || '不明') : '')
       if (warn) problems++
       if (check.checked) selected++

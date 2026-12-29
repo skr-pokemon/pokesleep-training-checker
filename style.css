@@ -633,6 +633,8 @@ button.danger:hover {
 .scanRow :is(input,select) {min-width:0;width:100%;padding:6px;font-size:16px}
 .scanRow.needsCheck {background:#fff1ef}
 .scanRow.needsCheck small {color:#ad261b;font-weight:bold}
+.scanRow.needsCheck.choice {background:#fff2dd}
+.scanRow.needsCheck.choice small {color:#895311}
 #scanApply:disabled {opacity:.5}
 @media(max-width:550px) {
   #stock,#candyReview {padding:12px}
