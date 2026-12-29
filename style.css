@@ -522,6 +522,12 @@ input:focus-visible {
   padding: 3px;
   align-content: start;
 }
+.pickHead {
+  grid-column: 1 / -1;
+  font-weight: bold;
+  color: #45606b;
+  padding: 6px 2px 0;
+}
 #mChoices button {
   white-space: normal;
   overflow-wrap: anywhere;

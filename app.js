@@ -2446,6 +2446,7 @@ function listChoices() {
     q = kana5($('mFind').value),
     now = i === -2 ? monDraft.key : i === -1 ? monDraft.N : monDraft.ss[i]
   let keys = i === -2 ? dex5 : i === -1 ? names.map((_, j) => j) : [31, ...fullSubs.map((_, j) => j)]
+  let lastHead = -1
   $('mChoices').innerHTML =
     keys
       .map((j) => {
@@ -2461,7 +2462,19 @@ function listChoices() {
                 ? 'Lv.' + levels[monDraft.ss.indexOf(j)] + ' で選択済み'
                 : ''
         if (!kana5(title + sub + (i === -2 ? d[6] + d[2] : i >= 0 ? subs[j] : '')).includes(q)) return ''
+        let head = ''
+        if (i === -1) {
+          let g = j < 5 ? 0 : 1 + Math.floor((j - 5) / 4)
+          if (g !== lastHead) {
+            lastHead = g
+            head =
+              '<div class="pickHead">' +
+              ['補正なし', 'げんき回復量↑', 'EXP↑', 'おてスピ↑', 'スキル確率↑', '食材確率↑'][g] +
+              '</div>'
+          }
+        }
         return (
+          head +
           '<button type="button" class="' +
           (i >= 0 ? tint5(j) : '') +
           '" aria-pressed="' +
