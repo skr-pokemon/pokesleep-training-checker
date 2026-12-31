@@ -26,9 +26,10 @@
 `.github/workflows/tests.yml` が、main向けのPull Request、mainへのpush、手動実行（workflow_dispatch）で既存テスト5本を実行する。パスによる実行除外はしない。
 
 - `regression-node`（上限10分）：Ubuntu 24.04、Node.js 24で `node check.cjs` を実行する。
-- `regression-browser`（上限30分）：Ubuntu 24.04、Python 3.12、Playwright 1.62.0の同梱Chromium、`fonts-noto-cjk` で、ブラウザ試験4本を個別のステップとして順に実行する。CIでは汎用フォント名の解決先をNoto Sans CJK JPにそろえ、合成画像と認識辞書の字形差を避ける。
+- `regression-browser (ui)` / `(parameters)` / `(candy)` / `(status-reader)`（各上限15分）：Ubuntu 24.04、Python 3.12、Playwright 1.62.0の同梱Chromium、`fonts-noto-cjk` で、ブラウザ試験4本をmatrixで並行実行する（`fail-fast: false` のため1本失敗しても残りの結果が分かる）。CIでは汎用フォント名の解決先をNoto Sans CJK JPにそろえ、合成画像と認識辞書の字形差を避ける。失敗した試験だけ、出力ログを保持3日のアーティファクト（`regression-browser-<試験>-attempt-<実行回数>`）として残す。試験は架空・合成データのみで、個人データは含まない。セットアップ段階で失敗した場合はログが無いことがある。
+- `regression-browser`（上限5分）：matrix4本の集約ジョブ。必須チェック名は従来どおり `regression-node` と `regression-browser` で、matrix側の個別名は必須チェックに含めない。
 - 権限は `contents: read` のみ。外部ActionはコミットSHAで固定し、checkoutの認証情報は保持しない。
-- mainへのpush後に失敗してもGitHub Pagesの配信は止まらない。必須チェック化は未実施で、成功が確認できた `regression-node` と `regression-browser` が候補。適用は所有者が別途判断する。
+- mainへのpush後に失敗してもGitHub Pagesの配信は止まらない。
 
 ## ファイル構成
 
