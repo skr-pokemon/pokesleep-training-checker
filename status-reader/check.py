@@ -501,8 +501,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
                 options.nth(i).select_option(num)
         assert not page.is_checked('#mint')
         assert page.input_value('#ribbon')=='なし'
+        assert not page.is_checked('#keepForm') and not page.is_checked('#pick')
         if key==23:
             page.check('#mint')
+            page.check('#keepForm')
+            page.check('#pick')
             page.select_option('#ribbon',index=3)
             page.fill('#rows input[type=number] >> nth=0','71')
             assert page.is_disabled('#handoff')
@@ -534,6 +537,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert page.evaluate('id=>all.find(p=>p.id===id).nick',key)=='ABA勇敢'
         if key==23:
             assert page.evaluate('all[0].pat==="ABA" && all[0].mint===1 && all[0].ribbon===3')
+            assert page.evaluate('all[0].keepForm===true && !!all[0].pick && all[0].pick===pickKey(all[0])')
+        else:
+            assert page.evaluate('id=>{const p=all.find(p=>p.id===id);return !p.keepForm && !p.pick}',key)
         page.reload()
         assert page.evaluate('all.length')==index+1
         assert not page.is_visible('#manual')
@@ -571,6 +577,33 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
         assert page.evaluate('all.length')==3
         assert page.evaluate('JSON.stringify(localStorage)')==saved
         assert page.evaluate('sessionStorage.getItem("reader:/")') is None
+    # #168：項目の無い旧ドラフト、主食材キー、型違いの拒否、クリアで未チェックに戻ること。
+    def send(extra):
+        draft=dict(token='0'*32,key=1,level=30,skill=1,nature='てれや',subs=['']*5,pattern='ABB',
+                   ribbon=0,mint=False,items=None,nick='',**extra)
+        page.evaluate("""d=>{sessionStorage.setItem('reader:/',JSON.stringify(d))
+            location.hash='reader-'+d.token;location.reload()}""",draft)
+        page.wait_for_load_state()
+        page.wait_for_function("typeof all!=='undefined' && !location.hash && !sessionStorage.getItem('reader:/')")
+    send({})
+    assert page.evaluate('all.length')==4
+    assert page.evaluate('(p=>!p.keepForm && !p.pick)(all.find(p=>p.i===3))')
+    send(dict(keepForm=False,pick=True))
+    assert page.evaluate('(p=>!p.keepForm && p.food && p.pick===pickKey(p))(all.find(p=>p.i===4))')
+    send(dict(keepForm=True,pick=False))
+    assert page.evaluate('(p=>p.keepForm && !p.pick)(all.find(p=>p.i===5))')
+    send(dict(pick='true'))
+    assert page.evaluate('all.length')==6
+    assert '登録できませんでした' in page.inner_text('#status')
+    page.click('#addMon')
+    page.click('.scanLink')
+    page.wait_for_url('**/status-reader/')
+    page.wait_for_load_state('load')
+    test(page,args,['14','ゆうかん']+['']*5)
+    page.check('#keepForm')
+    page.check('#pick')
+    page.click('#clear')
+    assert not page.is_checked('#keepForm') and not page.is_checked('#pick')
     print('PASS direct registration, ribbon, mint, special food, edit, reload, duplicate and cancel')
     assert not errors, errors
     browser.close()

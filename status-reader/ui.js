@@ -13,6 +13,7 @@ function reset() {
   chosen.value=''
   ribbon.selectedIndex=0
   mint.checked=false
+  keepForm.checked=pick.checked=false
   requirements.replaceChildren()
   registration.textContent=''
   duplicate.hidden=true
@@ -336,6 +337,8 @@ function selectSpecies() {
 }
 const ribbon=document.getElementById('ribbon')
 const mint=document.getElementById('mint')
+const keepForm=document.getElementById('keepForm')
+const pick=document.getElementById('pick')
 const registration=document.getElementById('registration')
 const duplicate=document.getElementById('duplicate')
 const target=new URL('../',location.href)
@@ -394,6 +397,7 @@ function updateRegistration() {
   requirements.textContent='必須項目がそろいました。'
   return {key,level,skill,nature,subs,pattern:special?null:pattern,
     ribbon:ribbon.selectedIndex,mint:mint.checked,
+    keepForm:keepForm.checked,pick:pick.checked,
     items:special?SpecialFood.read(slots):null,nick:rows.querySelector('input[type=text]').value}
 }
 loadExisting()

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <title>個体情報の読み取り｜ポケスリ育成推奨チェッカー</title>
 <link rel="icon" href="../icon.svg">
-<link rel="stylesheet" href="reader.css?v=0.6.0">
+<link rel="stylesheet" href="reader.css?v=01723">
 <header><div>
 <a href="../" class="back"><span aria-hidden="true">←</span> ボックスに戻る</a>
 <span>スクショ登録</span>
@@ -60,6 +60,8 @@
 <small>画像からは読み取れない項目です。該当する場合に設定してください。</small>
 <label class="line">おやすみリボン<select id="ribbon"><option>なし</option><option>200時間</option><option>500時間</option><option>1,000時間</option><option>2,000時間</option></select></label>
 <label><input type="checkbox" id="mint"> まっしろミント使用済み（性格補正なし）</label>
+<div><label><input type="checkbox" id="keepForm"> 進化させない</label></div>
+<div><label><input type="checkbox" id="pick"> この個体で厳選終了</label></div>
 </div>
 <p id="registration" aria-live="polite"></p>
 <p id="duplicate" role="status" hidden>同じ種族・レベル・ニックネームの個体がいます。追加すると別の個体として登録されます。</p>
@@ -80,5 +82,5 @@
 <script src="recognition.js?v=0.6.0"></script>
 <script src="ingredients.js?v=0.6.0"></script>
 <script src="../image-input.js?v=0.6.0"></script>
-<script src="ui.js?v=01718"></script>
+<script src="ui.js?v=01723"></script>
 </html>
