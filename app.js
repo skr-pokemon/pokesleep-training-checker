@@ -2174,6 +2174,7 @@ function wikiSpeciesUrl(name) {
 // #77の詳細再編でも末尾の独立セクションとして維持する。
 function externalTools(p) {
   const wikiUrl = wikiSpeciesUrl(p.orig)
+  const wikiPageLabel = wikiUrl === 'https://wikiwiki.jp/poke_sleep/' ? 'トップページ' : 'この種族のページ'
   const wikiNote = wikiUrl === 'https://wikiwiki.jp/poke_sleep/'
     ? '仕様や検証情報を確認する'
     : '表示中のポケモンの種族ページで仕様や検証情報を確認する'
@@ -2184,12 +2185,12 @@ function externalTools(p) {
     '結果が一致しないことがあります。Wikiへのリンクには種族名だけが含まれ、' +
     'ニックネーム・育成情報・ボックス・在庫は含まれません（通常のリンクです）。</p>' +
     '<ul>' +
-    '<li><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">' +
-    '個体値計算機 for ポケモンスリープ（nitoyon）↗</a> — 個体の性能や、条件を変えた期待値を確認する</li>' +
-    '<li><a href="https://pks.raenonx.cc/ja" target="_blank" rel="noopener noreferrer">' +
-    'RaenonXポケスリ攻略ツール ↗</a> — チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）</li>' +
     '<li><a href="' + wikiUrl + '" target="_blank" rel="noopener noreferrer">' +
-    'ポケモンスリープ攻略・検証 Wiki ↗</a> — ' + wikiNote + '</li>' +
+    'ポケモンスリープ攻略・検証 Wiki（' + wikiPageLabel + '）↗</a> — ' + wikiNote + '</li>' +
+    '<li><a href="https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html" target="_blank" rel="noopener noreferrer">' +
+    '個体値計算機 for ポケモンスリープ（nitoyon）（トップページ）↗</a> — 個体の性能や、条件を変えた期待値を確認する</li>' +
+    '<li><a href="https://pks.raenonx.cc/ja" target="_blank" rel="noopener noreferrer">' +
+    'RaenonXポケスリ攻略ツール（トップページ）↗</a> — チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）</li>' +
     '</ul></details>'
 }
 function overview(p) {

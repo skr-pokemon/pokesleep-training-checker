@@ -217,12 +217,24 @@ def check_external_tools(p, w):
     links = section.evaluate("""el => [...el.querySelectorAll('a')].map(a =>
         ({href: a.href, target: a.target, rel: a.rel, text: a.textContent}))""")
     assert [link["href"] for link in links] == [
+        "https://wikiwiki.jp/poke_sleep/%E3%83%95%E3%82%B7%E3%82%AE%E3%83%90%E3%83%8A",
         "https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html",
         "https://pks.raenonx.cc/ja",
-        "https://wikiwiki.jp/poke_sleep/%E3%83%95%E3%82%B7%E3%82%AE%E3%83%90%E3%83%8A",
     ], links
     assert all(link["target"] == "_blank" and "noopener" in link["rel"] for link in links)
-    assert "個体値計算機 for ポケモンスリープ（nitoyon）" in links[0]["text"]
+    assert [link["text"] for link in links] == [
+        "ポケモンスリープ攻略・検証 Wiki（この種族のページ）↗",
+        "個体値計算機 for ポケモンスリープ（nitoyon）（トップページ）↗",
+        "RaenonXポケスリ攻略ツール（トップページ）↗",
+    ], links
+    fallback = p.evaluate("""() => {
+        const box = document.createElement('div')
+        box.innerHTML = externalTools({orig: '存在しないポケモン'})
+        const a = box.querySelector('a')
+        return {href: a.href, text: a.textContent}
+    }""")
+    assert fallback == {"href": "https://wikiwiki.jp/poke_sleep/",
+                        "text": "ポケモンスリープ攻略・検証 Wiki（トップページ）↗"}, fallback
     assert "条件を変えた期待値を確認する" in text
     assert "チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）" in text
     assert "表示中のポケモンの種族ページで仕様や検証情報を確認する" in text
@@ -896,12 +908,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert p.evaluate("newsList.scrollWidth <= newsList.clientWidth")
         p.click("#newsDialog button")
         saved = p.evaluate("localStorage.getItem(store5)")
-        # v0.17.19までを既読の利用者にはベルだけで新着を通知する。
-        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14','v0.17.15','v0.17.16','v0.17.17','v0.17.18','v0.17.19']))")
+        # v0.17.20までを既読の利用者にはベルだけで新着を通知する。
+        p.evaluate("localStorage.setItem(store5+':news',JSON.stringify(['v0.7.0','v0.8.0','v0.9.0','v0.9.1','v0.10.0','v0.11.0','v0.12.0','v0.13.0','v0.14.0','v0.14.1','v0.14.2','v0.14.3','v0.14.4','v0.14.5','v0.14.6','v0.15.0','v0.15.1','v0.15.2','v0.16.0','v0.17.0','v0.17.1','v0.17.2','v0.17.3','v0.17.4','v0.17.5','v0.17.6','v0.17.7','v0.17.8','v0.17.9','v0.17.10','v0.17.11','v0.17.12','v0.17.13','v0.17.14','v0.17.15','v0.17.16','v0.17.17','v0.17.18','v0.17.19','v0.17.20']))")
         p.reload()
         assert not p.is_visible("#newsBanner") and p.is_visible("#newsBell.unread")
         p.click("#newsBell")
-        assert "v0.17.20" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.21" in p.locator("#newsList article").first.inner_text()
         assert p.locator("#newsList article span").count() == 1
         p.keyboard.press("Escape")
         p.reload()
@@ -916,7 +928,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if action == "newsDismiss":
                 assert p.is_visible("#newsBell.unread") and not p.is_visible("#newsBanner")
                 p.click("#newsBell")
-                assert "v0.17.20" in p.locator("#newsList article").first.inner_text()
+                assert "v0.17.21" in p.locator("#newsList article").first.inner_text()
                 p.keyboard.press("Escape")
             else:
                 assert "新着" in p.inner_text("#newsList")
@@ -1578,7 +1590,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         p.click("#sortDir")
         assert p.inner_text("#sortDir") == "▼"
         p.click("#newsBell")
-        assert "v0.17.20" in p.locator("#newsList article").first.inner_text()
+        assert "v0.17.21" in p.locator("#newsList article").first.inner_text()
         p.keyboard.press("Escape")
         assert p.evaluate("all.length") == 9
         assert p.evaluate("document.documentElement.scrollWidth") <= w
