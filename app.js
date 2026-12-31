@@ -2951,10 +2951,11 @@ function receiveReaderEntry() {
       $('status').textContent='保存済みのボックスを正常に復元できなかったため、追加を中止しました。'
       return
     }
-    const {key,level,skill,nature,subs,pattern,items,nick,mint,ribbon}=draft
+    const {key,level,skill,nature,subs,pattern,items,nick,mint,ribbon,keepForm=false,pick=false}=draft
     const special=SpecialFood.get(key)
     if (!dex5.includes(key) || !names.includes(nature) || typeof nick!=='string' ||
-        typeof mint!=='boolean' || !Number.isInteger(ribbon) || ribbon<0 || ribbon>4 ||
+        typeof mint!=='boolean' ||
+        typeof keepForm!=='boolean' || typeof pick!=='boolean' || !Number.isInteger(ribbon) || ribbon<0 || ribbon>4 ||
         !Number.isInteger(level) || level<1 || level>70 ||
         !Number.isInteger(skill) || skill<1 || skill>8 ||
         !Array.isArray(subs) || subs.length!==5 || subs.some(s=>s!=='' && !fullSubs.includes(s)) ||
@@ -2963,13 +2964,14 @@ function receiveReaderEntry() {
       if (!Array.isArray(items) || items.length!==3) throw Error()
       SpecialFood.pack(key,items)
     } else if (!patterns5.includes(pattern) || (db[key][5]==='―' && pattern.includes('C'))) throw Error()
-    monDraft={i:null,key,N:names.indexOf(nature),ss:subs.map(s=>s?fullSubs.indexOf(s):31)}
+    monDraft={i:null,key,N:names.indexOf(nature),ss:subs.map(s=>s?fullSubs.indexOf(s):31),keepForm}
     $('mNick').value=nick.slice(0,40)
     $('mLv').value=level
     initLevelLimit()
     $('mMint').checked=mint
     $('mRb').selectedIndex=ribbon
     renderSpecies(skill,pattern,items)
+    if (pick) monDraft.pick=pickKey(parse(encode5(), 0, $('evo').checked && !keepForm, monDraft.levelLimit))
     if (!saveMon()) throw Error()
   } catch {
     $('status').textContent='スクショから登録できませんでした。ボックスをご確認ください。'
