@@ -217,12 +217,24 @@ def check_external_tools(p, w):
     links = section.evaluate("""el => [...el.querySelectorAll('a')].map(a =>
         ({href: a.href, target: a.target, rel: a.rel, text: a.textContent}))""")
     assert [link["href"] for link in links] == [
+        "https://wikiwiki.jp/poke_sleep/%E3%83%95%E3%82%B7%E3%82%AE%E3%83%90%E3%83%8A",
         "https://nitoyon.github.io/pokesleep-tool/iv/index.ja.html",
         "https://pks.raenonx.cc/ja",
-        "https://wikiwiki.jp/poke_sleep/%E3%83%95%E3%82%B7%E3%82%AE%E3%83%90%E3%83%8A",
     ], links
     assert all(link["target"] == "_blank" and "noopener" in link["rel"] for link in links)
-    assert "個体値計算機 for ポケモンスリープ（nitoyon）" in links[0]["text"]
+    assert [link["text"] for link in links] == [
+        "ポケモンスリープ攻略・検証 Wiki（この種族のページ）↗",
+        "個体値計算機 for ポケモンスリープ（nitoyon）（トップページ）↗",
+        "RaenonXポケスリ攻略ツール（トップページ）↗",
+    ], links
+    fallback = p.evaluate("""() => {
+        const box = document.createElement('div')
+        box.innerHTML = externalTools({orig: '存在しないポケモン'})
+        const a = box.querySelector('a')
+        return {href: a.href, text: a.textContent}
+    }""")
+    assert fallback == {"href": "https://wikiwiki.jp/poke_sleep/",
+                        "text": "ポケモンスリープ攻略・検証 Wiki（トップページ）↗"}, fallback
     assert "条件を変えた期待値を確認する" in text
     assert "チーム分析や生産性比較、パーセンタイルで確認する（一部有料機能あり）" in text
     assert "表示中のポケモンの種族ページで仕様や検証情報を確認する" in text
