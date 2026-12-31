@@ -2635,7 +2635,8 @@ function saveMon() {
   if (readBox(codes.join('\n'), 'マイボックス', 'txt', true, picks, keepForms, teamSettings(), limits)) {
     $('manual').close()
     $('status').textContent =
-      (monDraft.i === null ? '追加しました　' : '更新しました　') + db[monDraft.key][0]
+      (monDraft.i === null ? '追加しました　' : '更新しました　') +
+      (draft.nick ? draft.nick + '（' + db[monDraft.key][0] + '）' : db[monDraft.key][0])
     persist5()
     return true
   }
